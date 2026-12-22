@@ -1,0 +1,359 @@
+/
+
+============================================================================
+
+CRA EdTech — Global Stylesheet & Design Tokens
+
+งานเทคโนโลยีการศึกษา ราชวิทยาลัยจุฬาภรณ์ (ปีงบประมาณ พ.ศ. 2570)
+
+============================================================================
+
+รองรับฟอนต์พระราชทาน ChulabhornLikitText (Light / Regular / Medium / Bold)
+
+จากโฟลเดอร์ ../fonts/ ด้วยชื่อไฟล์ตัวพิมพ์เล็ก พร้อม Fallback เป็น Sarabun
+
+รองรับ Light Mode & Dark Mode (ผ่านคลาส .dark บน )
+
+ออกแบบด้วยขนาดตัวอักษรมาตรฐาน 16px, Contrast สูง, ระยะห่างบรรทัด 1.6
+*/
+
+/* ============================================================================
+
+ฟอนต์พระราชทาน จุฬาภรณ์ลิขิต (Chulabhorn Likit Text Only)
+
+============================================================================ */
+@font-face {
+font-family: 'ChulabhornLikitText';
+src: url('../fonts/chulabhornlikittext-light.eot');
+src: url('../fonts/chulabhornlikittext-light.eot?#iefix') format('embedded-opentype'),
+url('../fonts/chulabhornlikittext-light.woff2') format('woff2'),
+url('../fonts/chulabhornlikittext-light.woff') format('woff');
+font-weight: 300;
+font-style: normal;
+font-display: swap;
+}
+
+@font-face {
+font-family: 'ChulabhornLikitText';
+src: url('../fonts/chulabhornlikittext-regular.eot');
+src: url('../fonts/chulabhornlikittext-regular.eot?#iefix') format('embedded-opentype'),
+url('../fonts/chulabhornlikittext-regular.woff2') format('woff2'),
+url('../fonts/chulabhornlikittext-regular.woff') format('woff');
+font-weight: 400;
+font-style: normal;
+font-display: swap;
+}
+
+@font-face {
+font-family: 'ChulabhornLikitText';
+src: url('../fonts/chulabhornlikittext-medium.eot');
+src: url('../fonts/chulabhornlikittext-medium.eot?#iefix') format('embedded-opentype'),
+url('../fonts/chulabhornlikittext-medium.woff2') format('woff2'),
+url('../fonts/chulabhornlikittext-medium.woff') format('woff');
+font-weight: 500;
+font-style: normal;
+font-display: swap;
+}
+
+@font-face {
+font-family: 'ChulabhornLikitText';
+src: url('../fonts/chulabhornlikittext-bold.eot');
+src: url('../fonts/chulabhornlikittext-bold.eot?#iefix') format('embedded-opentype'),
+url('../fonts/chulabhornlikittext-bold.woff2') format('woff2'),
+url('../fonts/chulabhornlikittext-bold.woff') format('woff');
+font-weight: 700;
+font-style: normal;
+font-display: swap;
+}
+
+/* ============================================================================
+
+CSS Design Tokens (Light & Dark Mode)
+
+============================================================================ */
+:root {
+--cra-navy: #0F172A;
+--cra-blue: #1D4ED8;
+--cra-blue-hover: #1E40AF;
+--cra-orange: #EA580C;
+--cra-orange-hover: #C2410C;
+
+--bg-page: #F8FAFC;
+--bg-surface: #FFFFFF;
+--bg-subtle: #F1F5F9;
+--border-color: #E2E8F0;
+--text-primary: #0F172A;
+--text-secondary: #475569;
+--text-muted: #64748B;
+
+--glass-bg: rgba(255, 255, 255, 0.78);
+--glass-border: rgba(255, 255, 255, 0.55);
+--shadow-soft: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+--shadow-hover: 0 20px 35px -12px rgba(29, 78, 216, 0.14), 0 8px 16px -6px rgba(15, 23, 42, 0.06);
+}
+
+html.dark {
+--bg-page: #0B1120;
+--bg-surface: #111827;
+--bg-subtle: #1E293B;
+--border-color: #1F2937;
+--text-primary: #F8FAFC;
+--text-secondary: #CBD5E1;
+--text-muted: #94A3B8;
+
+--glass-bg: rgba(17, 24, 39, 0.78);
+--glass-border: rgba(255, 255, 255, 0.08);
+--shadow-soft: 0 10px 30px -10px rgba(0, 0, 0, 0.45);
+--shadow-hover: 0 20px 35px -12px rgba(29, 78, 216, 0.25);
+}
+
+/* ============================================================================
+
+Base Typography & Layout
+
+============================================================================ */
+html {
+font-size: 16px;
+scroll-behavior: smooth;
+-webkit-font-smoothing: antialiased;
+-moz-osx-font-smoothing: grayscale;
+}
+
+body {
+font-family: 'ChulabhornLikitText', 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
+line-height: 1.6;
+background-color: var(--bg-page);
+color: var(--text-primary);
+transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* ลายพื้นหลัง Subtle Mesh สำหรับหน้า Login & Survey */
+.bg-cra-mesh {
+background-color: var(--bg-page);
+background-image:
+radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.09) 0px, transparent 50%),
+radial-gradient(at 100% 0%, rgba(234, 88, 12, 0.08) 0px, transparent 48%),
+radial-gradient(at 80% 100%, rgba(15, 23, 42, 0.06) 0px, transparent 50%);
+}
+
+html.dark .bg-cra-mesh {
+background-image:
+radial-gradient(at 0% 0%, rgba(29, 78, 216, 0.20) 0px, transparent 50%),
+radial-gradient(at 100% 0%, rgba(234, 88, 12, 0.14) 0px, transparent 48%),
+radial-gradient(at 50% 100%, rgba(30, 58, 138, 0.15) 0px, transparent 55%);
+}
+
+/* ============================================================================
+
+Bento Cards, Glassmorphism & Micro-interactions
+
+============================================================================ */
+.bento-card {
+background-color: var(--bg-surface);
+border: 1px solid var(--border-color);
+border-radius: 1.25rem;
+box-shadow: var(--shadow-soft);
+transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.bento-card-hover:hover {
+transform: translateY(-2px);
+box-shadow: var(--shadow-hover);
+border-color: rgba(29, 78, 216, 0.35);
+}
+
+.glass-panel {
+background: var(--glass-bg);
+backdrop-filter: blur(14px);
+-webkit-backdrop-filter: blur(14px);
+border: 1px solid var(--glass-border);
+box-shadow: var(--shadow-soft);
+}
+
+/* ฟอร์มมาตรฐาน */
+.cra-input {
+width: 100%;
+border-radius: 0.75rem;
+border: 1px solid var(--border-color);
+background-color: var(--bg-surface);
+color: var(--text-primary);
+padding: 0.68rem 0.95rem;
+font-size: 0.95rem;
+transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.cra-input:focus {
+outline: none;
+border-color: var(--cra-blue);
+box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16);
+}
+
+html.dark .cra-input {
+background-color: #0F172A;
+border-color: #334155;
+}
+
+html.dark .cra-input:focus {
+border-color: #3B82F6;
+box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+}
+
+/* ปุ่มหลักและปุ่มรอง */
+.btn-cra-primary {
+background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
+color: #FFFFFF;
+font-weight: 500;
+border-radius: 0.8rem;
+transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+box-shadow: 0 6px 16px -4px rgba(29, 78, 216, 0.42);
+}
+
+.btn-cra-primary:hover:not(:disabled) {
+filter: brightness(1.06);
+transform: translateY(-1px);
+box-shadow: 0 10px 20px -6px rgba(29, 78, 216, 0.5);
+}
+
+.btn-cra-primary:active:not(:disabled) {
+transform: translateY(0);
+}
+
+.btn-cra-primary:disabled {
+opacity: 0.6;
+cursor: not-allowed;
+}
+
+.btn-cra-accent {
+background: linear-gradient(135deg, #EA580C 0%, #C2410C 100%);
+color: #FFFFFF;
+font-weight: 500;
+border-radius: 0.8rem;
+transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+box-shadow: 0 6px 16px -4px rgba(234, 88, 12, 0.38);
+}
+
+.btn-cra-accent:hover:not(:disabled) {
+filter: brightness(1.06);
+transform: translateY(-1px);
+}
+
+/* ============================================================================
+
+ระบบดาวให้คะแนนแบบประเมินความพึงพอใจ (Interactive Star Rating)
+
+============================================================================ */
+.star-btn {
+transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.15s ease;
+cursor: pointer;
+}
+
+.star-btn:hover {
+transform: scale(1.18);
+}
+
+.star-btn.active svg {
+fill: #F59E0B;
+color: #F59E0B;
+}
+
+/* ============================================================================
+
+Toast Notifications & Modals & Animations
+
+============================================================================ */
+#cra-toast-container {
+position: fixed;
+bottom: 1.5rem;
+right: 1.5rem;
+z-index: 9999;
+display: flex;
+flex-direction: column;
+gap: 0.65rem;
+max-width: 24rem;
+width: calc(100vw - 2rem);
+pointer-events: none;
+}
+
+.cra-toast {
+pointer-events: auto;
+display: flex;
+align-items: flex-start;
+gap: 0.75rem;
+padding: 0.9rem 1.05rem;
+border-radius: 0.95rem;
+background-color: var(--bg-surface);
+color: var(--text-primary);
+border: 1px solid var(--border-color);
+box-shadow: 0 18px 35px -10px rgba(15, 23, 42, 0.22);
+animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.cra-toast.leaving {
+animation: toastSlideOut 0.22s ease forwards;
+}
+
+@keyframes toastSlideIn {
+from {
+opacity: 0;
+transform: translateY(14px) scale(0.96);
+}
+to {
+opacity: 1;
+transform: translateY(0) scale(1);
+}
+}
+
+@keyframes toastSlideOut {
+from {
+opacity: 1;
+transform: translateY(0) scale(1);
+}
+to {
+opacity: 0;
+transform: translateY(8px) scale(0.96);
+}
+}
+
+@keyframes fadeIn {
+from { opacity: 0; transform: translateY(6px); }
+to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+animation: fadeIn 0.28s ease-out forwards;
+}
+
+/* Custom Scrollbar ที่เรียบร้อยและเข้ากับโหมดมืด */
+::-webkit-scrollbar {
+width: 8px;
+height: 8px;
+}
+
+::-webkit-scrollbar-track {
+background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+background: rgba(148, 163, 184, 0.4);
+border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+background: rgba(100, 116, 139, 0.65);
+}
+
+/* รองรับการพิมพ์รายงาน Executive Dashboard */
+@media print {
+.no-print {
+display: none !important;
+}
+body {
+background: #FFFFFF !important;
+color: #0F172A !important;
+}
+.bento-card {
+box-shadow: none !important;
+border: 1px solid #CBD5E1 !important;
+break-inside: avoid;
+}
+}
