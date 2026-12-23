@@ -1603,52 +1603,95 @@
     document.getElementById('assign-modal').classList.remove('hidden');
   }
 
-  function renderAssignSubtasksRows() {
-    const listEl = document.getElementById('assign-subtasks-list');
-    if (!listEl) return;
+  function applyRolePermissionsToUi() {
+    const user = state.user || {};
+    const role = getRole();
+    const isAdmin = role === 'admin';
+    const isSupervisorOrAdmin = isAdminOrSupervisor();
 
-    const staffPool = state.staffList.length ? state.staffList : [];
+    const fullName = ((user.FirstName || '') + ' ' + (user.LastName || '')).trim() || user.Email || 'ผู้ใช้งาน';
+    const avatarEl = document.getElementById('sidebar-user-avatar');
+    const nameEl = document.getElementById('sidebar-user-name');
+    const roleEl = document.getElementById('sidebar-user-role');
 
-    listEl.innerHTML = state.assignSubtasksDraft.map(function (sub, idx) {
-      const assignedIds = (sub.assignees || []).map(function (a) { return a.userId; });
+    if (avatarEl) avatarEl.textContent = fullName.charAt(0).toUpperCase() || 'U';
+    if (nameEl) nameEl.textContent = fullName;
+    if (roleEl) {
+      const roleLabels = {
+        admin: 'ผู้ดูแลระบบ (Admin)',
+        supervisor: 'หัวหน้างาน',
+        staff: 'เจ้าหน้าที่ทีมงาน',
+        user: 'ผู้ขอรับบริการ'
+      };
+      roleEl.textContent = roleLabels[role] || role;
+    }
 
-      return (
-        '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">' +
-          '<div class="flex items-center gap-2">' +
-            '<input type="text" data-sub-title="' + idx + '" class="cra-input !text-sm font-semibold flex-1" value="' + window.CRA_UI.escapeHtml(sub.title) + '" />' +
-            (state.assignSubtasksDraft.length > 1 ? '<button type="button" data-remove-sub="' + idx + '" class="p-2 text-rose-600 hover:bg-rose-50 rounded-xl"><i data-lucide="trash-2" class="w-4 h-4"></i></button>' : '') +
-          '</div>' +
-          '<div class="flex flex-wrap gap-2">' +
-            staffPool.map(function (st) {
-              const checked = assignedIds.indexOf(st.User_ID) !== -1;
-              const fullName = st.FirstName + ' ' + st.LastName;
-              return (
-                '<label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-medium cursor-pointer">' +
-                  '<input type="checkbox" class="sub-assignee-cb w-4 h-4 rounded text-blue-600" data-sub-idx="' + idx + '" data-uid="' + window.CRA_UI.escapeHtml(st.User_ID) + '" data-name="' + window.CRA_UI.escapeHtml(fullName) + '" data-email="' + window.CRA_UI.escapeHtml(st.Email) + '"' + (checked ? ' checked' : '') + ' />' +
-                  '<span>' + window.CRA_UI.escapeHtml(fullName) + '</span>' +
-                '</label>'
-              );
-            }).join('') +
-          '</div>' +
-        '</div>'
-      );
-    }).join('');
+    const supNav = document.getElementById('supervisor-nav-group');
+    if (supNav) supNav.classList.toggle('hidden', !isSupervisorOrAdmin);
 
-    listEl.querySelectorAll('[data-sub-title]').forEach(function (inp) {
-      inp.addEventListener('input', function () {
-        const i = Number(inp.getAttribute('data-sub-title'));
-        state.assignSubtasksDraft[i].title = inp.value;
-        state.assignSubtasksDraft[i].service = inp.value;
-      });
-    });
+    const usersNavBtn = document.querySelector('.nav-item[data-nav="users"]');
+    const tplNavBtn = document.querySelector('.nav-item[data-nav="templates"]');
+    if (usersNavBtn) usersNavBtn.classList.toggle('hidden', !isAdmin);
+    if (tplNavBtn) tplNavBtn.classList.toggle('hidden', !isAdmin);
 
-    listEl.querySelectorAll('[data-remove-sub]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const i = Number(btn.getAttribute('data-remove-sub'));
-        state.assignSubtasksDraft.splice(i, 1);
-        renderAssignSubtasksRows();
-      });
-    });
+    const myTasksWrap = document.getElementById('filter-my-tasks-wrap');
+    const myTasksCb = document.getElementById('filter-my-tasks');
+    if (myTasksWrap) myTasksWrap.classList.toggle('hidden', role !== 'staff');
+    if (myTasksCb && role === 'staff' && myTasksCb.dataset.initialized !== 'true') {
+      myTasksCb.checked = true;
+      myTasksCb.dataset.initialized = 'true';
+    }
+
+    const navReqLabel = document.getElementById('nav-label-requests');
+    if (navReqLabel) {
+      navReqLabel.textContent = role === 'staff' ? 'งานที่ได้รับมอบหมาย' : 'รายการคำขอรับบริการ';
+    }
+
+    const demoSwitcher = document.getElementById('sidebar-demo-switcher');
+    if (demoSwitcher && window.CRA_API && window.CRA_API.isDemoMode()) {
+      demoSwitcher.classList.remove('hidden');
+    }
+  }
+
+  async function reloadAll() {
+    state.isLoading = true;
+    renderRequestsLoading();
+
+    const [reqRes, staffRes] = await Promise.all([
+      window.CRA_API.getRequests(),
+      window.CRA_API.getStaffList()
+    ]);
+
+    state.isLoading = false;
+
+    if (reqRes && reqRes.code === 'UNAUTHORIZED') {
+      window.CRA_API.clearSession();
+      window.location.href = 'index.html';
+      return;
+    }
+
+    if (reqRes && reqRes.success) {
+      state.requests = Array.isArray(reqRes.requests) ? reqRes.requests : [];
+    } else {
+      state.requests = [];
+      window.CRA_UI.showToast((reqRes && reqRes.error) || 'โหลดรายการคำขอไม่สำเร็จ', 'error');
+    }
+
+    if (staffRes && staffRes.success) {
+      state.staffList = Array.isArray(staffRes.staff) ? staffRes.staff : [];
+    }
+
+    renderRequestsSummaryCards();
+    renderRequestsList();
+    updateBadges();
+
+    if (getRole() === 'admin' && window.CRA_ADMIN && typeof window.CRA_ADMIN.refreshPendingUsersBadge === 'function') {
+      await window.CRA_ADMIN.refreshPendingUsersBadge();
+    }
+
+    if (state.currentView === 'calendar') {
+      renderCalendar();
+    }
 
     refreshIcons();
   }
