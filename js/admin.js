@@ -2,7 +2,7 @@
  * ============================================================================
  * CRA EdTech — โมดูลสำหรับหัวหน้างาน / ผู้ดูแลระบบ (admin.js)
  * 1. Executive Dashboard (KPI, Alerts, Team Workload, Chart.js, Anonymous Survey, CSV Export)
- * 2. User Management & Approval Queue
+ * 2. User Management & Approval Queue (รองรับ 4 บทบาท: admin, supervisor, staff, user)
  * 3. Email Template Editor (6 รูปแบบ + ตัวแปรแทรกอัตโนมัติ)
  * ============================================================================
  */
@@ -352,6 +352,7 @@
     };
 
     const roleBadges = {
+      admin: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">แอดมิน</span>',
       supervisor: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">หัวหน้างาน</span>',
       staff: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">เจ้าหน้าที่</span>',
       user: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">ผู้รับบริการ</span>'
