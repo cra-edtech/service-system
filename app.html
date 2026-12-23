@@ -92,7 +92,7 @@
       transition: background-color 0.15s ease;
     }
 
-    /* Fallback Styles สำหรับเปิดดูหน้าต่าง Preview แบบไฟล์เดี่ยว (ไม่กระทบ css/style.css บน GitHub Pages) */
+    /* Fallback Styles สำหรับเปิดดูหน้าต่าง Preview แบบไฟล์เดี่ยว */
     .bento-card {
       background-color: #FFFFFF;
       border: 1px solid #E2E8F0;
@@ -166,16 +166,12 @@
 </head>
 <body data-page="app" class="min-h-screen bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 antialiased">
 
-  <!-- ====================================================================
-       Mobile Sidebar Backdrop
-       ==================================================================== -->
+  <!-- Mobile Sidebar Backdrop -->
   <div id="mobile-drawer-backdrop" class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm lg:hidden"></div>
 
   <div class="min-h-screen flex">
 
-    <!-- ==================================================================
-         Sidebar Navigation (Desktop Fixed + Mobile Slide-over Drawer)
-         ================================================================== -->
+    <!-- Sidebar Navigation -->
     <aside id="app-sidebar" class="no-print fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-white dark:bg-[#0F172A] border-r border-slate-200/90 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shrink-0">
 
       <!-- Brand Header -->
@@ -200,7 +196,6 @@
 
       <!-- Navigation Links -->
       <nav class="flex-1 overflow-y-auto p-4 space-y-6">
-        <!-- หมวดงานบริการ -->
         <div class="space-y-1.5">
           <div class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">งานบริการสื่อดิจิทัล</div>
 
@@ -221,9 +216,9 @@
           </button>
         </div>
 
-        <!-- หมวดสำหรับหัวหน้างาน (Supervisor Only) -->
+        <!-- หมวดบริหารจัดการ (Supervisor & Admin) -->
         <div id="supervisor-nav-group" class="hidden space-y-1.5">
-          <div class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">บริหารจัดการ (หัวหน้างาน)</div>
+          <div class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">บริหารจัดการ (หัวหน้างาน / แอดมิน)</div>
 
           <button type="button" class="nav-item" data-nav="analytics">
             <i data-lucide="bar-chart-3" class="w-5 h-5 shrink-0"></i>
@@ -280,9 +275,7 @@
       </div>
     </aside>
 
-    <!-- ==================================================================
-         Main Content Wrapper
-         ================================================================== -->
+    <!-- Main Content Wrapper -->
     <div class="flex-1 min-w-0 flex flex-col">
 
       <!-- Top Header Bar -->
@@ -318,16 +311,10 @@
       <!-- Main Workspace Container -->
       <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
 
-        <!-- ==============================================================
-             VIEW 1: รายการคำขอรับบริการ (Requests Workspace)
-             ============================================================== -->
+        <!-- VIEW 1: รายการคำขอรับบริการ -->
         <section id="view-requests" class="space-y-6 animate-fade-in">
-          <!-- สรุปตัวเลขภาพรวม (Summary Bento Row) -->
-          <div id="requests-summary-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <!-- เติมด้วย js/app.js -->
-          </div>
+          <div id="requests-summary-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"></div>
 
-          <!-- แถบค้นหาและตัวกรอง -->
           <div class="bento-card p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center gap-3">
             <div class="relative flex-1">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
@@ -359,15 +346,12 @@
             </div>
           </div>
 
-          <!-- รายการคำขอรับบริการ -->
           <div id="requests-list-container" class="space-y-3.5">
             <div class="bento-card p-10 text-center text-slate-500">กำลังโหลดรายการคำขอรับบริการ...</div>
           </div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 2: แบบฟอร์มยื่นคำขอรับบริการใหม่ (Dynamic Multi-Service Form)
-             ============================================================== -->
+        <!-- VIEW 2: แบบฟอร์มยื่นคำขอรับบริการใหม่ -->
         <section id="view-new-request" class="hidden space-y-6 animate-fade-in">
           <div class="bento-card overflow-hidden">
             <div class="p-6 bg-gradient-to-r from-[#0F172A] via-[#1D4ED8] to-[#EA580C] text-white">
@@ -376,17 +360,13 @@
             </div>
 
             <form id="new-request-form" class="p-6 sm:p-8 space-y-7">
-              <!-- ส่วนที่ 1: เลือกประเภทบริการ -->
               <div class="space-y-3">
                 <label class="block text-base font-bold text-slate-900 dark:text-white">
                   1. เลือกประเภทบริการที่ต้องการ * <span class="text-xs font-normal text-slate-500">(เลือกได้มากกว่า 1 รายการ)</span>
                 </label>
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="service-selector-grid">
-                  <!-- เติมการ์ดบริการ 4 ด้านด้วย js/app.js -->
-                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="service-selector-grid"></div>
               </div>
 
-              <!-- ส่วนที่ 2: ข้อมูลทั่วไปของโครงการ/กิจกรรม -->
               <div class="space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <h3 class="text-base font-bold text-slate-900 dark:text-white">2. รายละเอียดโครงการ / กิจกรรม</h3>
 
@@ -441,11 +421,9 @@
                 </div>
               </div>
 
-              <!-- ส่วนที่ 3: รายละเอียดเฉพาะตามบริการที่เลือก (Dynamic Fields) -->
               <div id="dynamic-service-fields" class="hidden space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <h3 class="text-base font-bold text-slate-900 dark:text-white">3. ข้อมูลเฉพาะตามประเภทบริการที่เลือก</h3>
 
-                <!-- ถ่ายภาพนิ่ง -->
                 <div id="fields-photo" class="hidden p-4 sm:p-5 rounded-2xl bg-blue-50/60 dark:bg-blue-950/25 border border-blue-200/80 dark:border-blue-800/70 space-y-3">
                   <div class="font-bold text-sm text-blue-800 dark:text-blue-300 flex items-center gap-2">
                     <i data-lucide="camera" class="w-4 h-4"></i> รายละเอียดงานถ่ายภาพนิ่ง
@@ -467,7 +445,6 @@
                   </div>
                 </div>
 
-                <!-- วิดีโอ & ตัดต่อ -->
                 <div id="fields-video" class="hidden p-4 sm:p-5 rounded-2xl bg-orange-50/60 dark:bg-orange-950/25 border border-orange-200/80 dark:border-orange-800/70 space-y-3">
                   <div class="font-bold text-sm text-orange-800 dark:text-orange-300 flex items-center gap-2">
                     <i data-lucide="video" class="w-4 h-4"></i> รายละเอียดงานถ่ายวิดีโอและตัดต่อ
@@ -493,7 +470,6 @@
                   </div>
                 </div>
 
-                <!-- ผลิตสื่อกราฟิก -->
                 <div id="fields-graphic" class="hidden p-4 sm:p-5 rounded-2xl bg-purple-50/60 dark:bg-purple-950/25 border border-purple-200/80 dark:border-purple-800/70 space-y-3">
                   <div class="font-bold text-sm text-purple-800 dark:text-purple-300 flex items-center gap-2">
                     <i data-lucide="palette" class="w-4 h-4"></i> รายละเอียดงานผลิตสื่อกราฟิก
@@ -514,7 +490,6 @@
                   </div>
                 </div>
 
-                <!-- ข่าวประชาสัมพันธ์ -->
                 <div id="fields-pr" class="hidden p-4 sm:p-5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-800/70 space-y-3">
                   <div class="font-bold text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
                     <i data-lucide="megaphone" class="w-4 h-4"></i> รายละเอียดงานเผยแพร่ข่าวประชาสัมพันธ์
@@ -532,7 +507,6 @@
                 </div>
               </div>
 
-              <!-- ปุ่มส่งคำขอ -->
               <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-end gap-3">
                 <button type="button" id="btn-cancel-new-req" class="px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                   ยกเลิก
@@ -546,11 +520,8 @@
           </div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 3: ปฏิทินตารางงานทีม & เชื่อมต่อ Microsoft Outlook
-             ============================================================== -->
+        <!-- VIEW 3: ปฏิทินตารางงานทีม & Microsoft Outlook -->
         <section id="view-calendar" class="hidden space-y-5 animate-fade-in">
-          <!-- แถบเชื่อม Outlook Subscribe -->
           <div class="bento-card p-4 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-gradient-to-r from-blue-50/90 to-orange-50/70 dark:from-blue-950/35 dark:to-orange-950/20">
             <div class="flex items-start gap-3">
               <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -571,7 +542,6 @@
             </div>
           </div>
 
-          <!-- ตัวควบคุมปฏิทินรายเดือน -->
           <div class="bento-card p-4 sm:p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-2">
@@ -592,7 +562,6 @@
               </div>
             </div>
 
-            <!-- หัววัน จันทร์-อาทิตย์ -->
             <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
               <div class="py-2 text-rose-500">อา.</div>
               <div class="py-2">จ.</div>
@@ -603,18 +572,12 @@
               <div class="py-2 text-blue-600 dark:text-blue-400">ส.</div>
             </div>
 
-            <!-- ช่องวันที่ในเดือน -->
-            <div id="calendar-grid" class="grid grid-cols-7 gap-1.5">
-              <!-- เติมด้วย js/app.js -->
-            </div>
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
           </div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 4: Executive Dashboard (Supervisor Only — js/admin.js)
-             ============================================================== -->
+        <!-- VIEW 4: Executive Dashboard (Supervisor & Admin) -->
         <section id="view-analytics" class="hidden space-y-6 animate-fade-in">
-          <!-- แถบเครื่องมือส่งออกรายงาน -->
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-lg font-bold text-slate-900 dark:text-white">ภาพรวมประสิทธิภาพการให้บริการ (Executive Analytics)</h2>
@@ -632,13 +595,9 @@
             </div>
           </div>
 
-          <!-- การ์ดแจ้งเตือนเร่งด่วน (Alert Cards) -->
           <div id="analytics-alerts-row" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
-
-          <!-- การ์ด KPI หลัก 4 ด้าน -->
           <div id="analytics-kpi-row" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
 
-          <!-- กราฟ Chart.js (2 คอลัมน์) -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div class="lg:col-span-5 bento-card p-5 space-y-3">
               <h3 class="text-sm font-bold text-slate-900 dark:text-white">สัดส่วนประเภทบริการสื่อดิจิทัล</h3>
@@ -654,7 +613,6 @@
             </div>
           </div>
 
-          <!-- Team Workload Matrix & ความพึงพอใจแบบไม่ระบุตัวตน -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             <div class="lg:col-span-6 bento-card p-5 space-y-4">
               <div class="flex items-center justify-between">
@@ -678,14 +636,12 @@
           </div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 5: จัดการสมาชิก & อนุมัติบัญชี (Supervisor Only — js/admin.js)
-             ============================================================== -->
+        <!-- VIEW 5: จัดการสมาชิก & อนุมัติบัญชี (Admin Only) -->
         <section id="view-users" class="hidden space-y-5 animate-fade-in">
           <div class="bento-card p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-slate-900 dark:text-white">จัดการบัญชีผู้ใช้งานและอนุมัติสิทธิ์</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">ตรวจสอบบัญชีรออนุมัติ แก้ไขสังกัด หรือปรับบทบาท (User / Staff / Supervisor)</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">ตรวจสอบบัญชีรออนุมัติ แก้ไขสังกัด หรือปรับบทบาท (User / Staff / Supervisor / Admin)</p>
             </div>
             <div class="flex items-center gap-2">
               <select id="filter-user-status" class="cra-input sm:w-44">
@@ -709,17 +665,13 @@
                     <th class="py-3.5 px-4 text-right">จัดการ</th>
                   </tr>
                 </thead>
-                <tbody id="users-table-body" class="divide-y divide-slate-200/80 dark:divide-slate-800 text-sm">
-                  <!-- เติมด้วย js/admin.js -->
-                </tbody>
+                <tbody id="users-table-body" class="divide-y divide-slate-200/80 dark:divide-slate-800 text-sm"></tbody>
               </table>
             </div>
           </div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 6: ตั้งค่าแพทเทิร์นอีเมล 6 รูปแบบ (Supervisor Only — js/admin.js)
-             ============================================================== -->
+        <!-- VIEW 6: ตั้งค่าแพทเทิร์นอีเมล 6 รูปแบบ (Admin Only) -->
         <section id="view-templates" class="hidden space-y-5 animate-fade-in">
           <div class="bento-card p-5 space-y-2">
             <h2 class="text-base font-bold text-slate-900 dark:text-white">ปรับแต่งแพทเทิร์นอีเมลแจ้งเตือนอัตโนมัติ (6 รูปแบบ)</h2>
@@ -727,18 +679,14 @@
             <div id="template-placeholder-chips" class="flex flex-wrap gap-1.5 pt-2"></div>
           </div>
 
-          <div id="email-templates-container" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <!-- เติมด้วย js/admin.js -->
-          </div>
+          <div id="email-templates-container" class="grid grid-cols-1 lg:grid-cols-2 gap-5"></div>
         </section>
 
       </main>
     </div>
   </div>
 
-  <!-- ====================================================================
-       MODAL 1: รายละเอียดคำขอรับบริการ + Subtasks + Timeline
-       ==================================================================== -->
+  <!-- MODAL 1: รายละเอียดคำขอรับบริการ + Subtasks + Timeline -->
   <div id="request-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/65 backdrop-blur-sm">
     <div class="bento-card max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-fade-in">
       <div class="p-5 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white flex items-start justify-between gap-4">
@@ -755,19 +703,13 @@
         </button>
       </div>
 
-      <div id="detail-modal-body" class="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1">
-        <!-- เติมรายละเอียดด้วย js/app.js -->
-      </div>
+      <div id="detail-modal-body" class="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1"></div>
 
-      <div id="detail-modal-footer" class="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-3">
-        <!-- ปุ่มคำสั่งตามบทบาท (js/app.js) -->
-      </div>
+      <div id="detail-modal-footer" class="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-3"></div>
     </div>
   </div>
 
-  <!-- ====================================================================
-       MODAL 2: หัวหน้างานมอบหมายงานย่อย & ผู้รับผิดชอบหลายคน (Assign Subtasks)
-       ==================================================================== -->
+  <!-- MODAL 2: หัวหน้างานมอบหมายงานย่อย & ผู้รับผิดชอบหลายคน -->
   <div id="assign-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
     <div class="bento-card max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden animate-fade-in">
       <div class="p-5 bg-gradient-to-r from-[#1D4ED8] to-[#EA580C] text-white flex items-center justify-between">
@@ -806,9 +748,7 @@
     </div>
   </div>
 
-  <!-- ====================================================================
-       MODAL 3: หัวหน้างานขอข้อมูลเพิ่มเติม (Request More Info)
-       ==================================================================== -->
+  <!-- MODAL 3: ขอข้อมูลเพิ่มเติม -->
   <div id="more-info-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
     <div class="bento-card max-w-md w-full overflow-hidden animate-fade-in">
       <div class="p-5 bg-rose-600 text-white flex items-center justify-between">
@@ -831,9 +771,7 @@
     </div>
   </div>
 
-  <!-- ====================================================================
-       MODAL 4: ส่งมอบผลงาน & สร้างลิงก์แบบประเมิน (Deliver Work)
-       ==================================================================== -->
+  <!-- MODAL 4: ส่งมอบผลงาน -->
   <div id="deliver-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
     <div class="bento-card max-w-md w-full overflow-hidden animate-fade-in">
       <div class="p-5 bg-emerald-600 text-white flex items-center justify-between">
@@ -863,9 +801,7 @@
     </div>
   </div>
 
-  <!-- ====================================================================
-       MODAL 5: ผู้ขอแก้ไขข้อมูลเพิ่มเติม (Resubmit after Need_More_Info)
-       ==================================================================== -->
+  <!-- MODAL 5: ผู้ขอแก้ไขข้อมูลเพิ่มเติม -->
   <div id="resubmit-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
     <div class="bento-card max-w-lg w-full max-h-[88vh] flex flex-col overflow-hidden animate-fade-in">
       <div class="p-5 bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] text-white flex items-center justify-between">
@@ -903,9 +839,7 @@
     </div>
   </div>
 
-  <!-- ====================================================================
-       MODAL 6: แก้ไขข้อมูลผู้ใช้งาน (Supervisor Only — js/admin.js)
-       ==================================================================== -->
+  <!-- MODAL 6: แก้ไขข้อมูลผู้ใช้งาน (Admin Only) -->
   <div id="edit-user-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
     <div class="bento-card max-w-md w-full overflow-hidden animate-fade-in">
       <div class="p-5 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white flex items-center justify-between">
@@ -945,6 +879,7 @@
               <option value="user">ผู้ขอรับบริการ (user)</option>
               <option value="staff">เจ้าหน้าที่ทีมงาน (staff)</option>
               <option value="supervisor">หัวหน้างาน (supervisor)</option>
+              <option value="admin">ผู้ดูแลระบบ (admin)</option>
             </select>
           </div>
           <div>
@@ -969,177 +904,5 @@
   <script src="js/api.js"></script>
   <script src="js/admin.js"></script>
   <script src="js/app.js"></script>
-
-  <!-- Standalone Preview Fallback (ทำงานเฉพาะเมื่อเปิดดู Preview แบบไฟล์เดี่ยวโดยยังไม่มี js/app.js) -->
-  <script>
-    window.addEventListener('load', function () {
-      if (window.CRA_APP) return; // บน GitHub Pages ที่มี js/app.js จริง จะข้ามบล็อกนี้ทันที
-
-      function renderIcons() {
-        if (window.lucide && typeof window.lucide.createIcons === 'function') {
-          window.lucide.createIcons();
-        }
-      }
-
-      // ตั้งค่าโปรไฟล์ตัวอย่าง (หัวหน้างาน) เพื่อให้กดดูได้ครบทุกเมนู
-      document.getElementById('sidebar-user-name').textContent = 'ดร.ศิริพร วัฒนากูล';
-      document.getElementById('sidebar-user-role').textContent = 'หัวหน้างาน (Preview)';
-      document.getElementById('sidebar-user-avatar').textContent = 'ศ';
-      document.getElementById('supervisor-nav-group')?.classList.remove('hidden');
-      document.getElementById('sidebar-demo-switcher')?.classList.remove('hidden');
-
-      const badgeReview = document.getElementById('badge-pending-review');
-      if (badgeReview) { badgeReview.textContent = '1'; badgeReview.classList.remove('hidden'); }
-      const badgeUsers = document.getElementById('badge-pending-users');
-      if (badgeUsers) { badgeUsers.textContent = '2'; badgeUsers.classList.remove('hidden'); }
-
-      // ข้อมูลคำขอตัวอย่าง
-      const previewRequests = [
-        {
-          id: 'ED70-0001', title: 'พิธีมอบเสื้อกาวน์และปฐมนิเทศนักศึกษาแพทย์ชั้นปีที่ 4',
-          services: 'บริการถ่ายภาพนิ่ง, บริการถ่ายวิดีโอและตัดต่อ',
-          statusLabel: 'กำลังดำเนินการ', statusCls: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200 dark:border-blue-800',
-          priority: 'ด่วนมาก', priorityCls: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-          eventDate: '25 ธ.ค. 2569', deadline: '26 ธ.ค. 2569', requester: 'ผศ.นพ.สมชาย เกียรติขจร (คณะแพทยศาสตร์ฯ)',
-          staff: 'กิตติพงศ์, ปิยะนุช', done: 1, total: 2, pct: 50
-        },
-        {
-          id: 'ED70-0002', title: 'ผลิตอินโฟกราฟิกและประชาสัมพันธ์โครงการอบรม AI เพื่อการวิจัยทางการแพทย์',
-          services: 'บริการผลิตสื่อกราฟิก, บริการเผยแพร่ข่าวประชาสัมพันธ์',
-          statusLabel: 'รอหัวหน้างานคัดกรอง', statusCls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-800',
-          priority: 'ด่วน', priorityCls: 'bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300',
-          eventDate: '30 ธ.ค. 2569', deadline: '28 ธ.ค. 2569', requester: 'ผศ.นพ.สมชาย เกียรติขจร (คณะแพทยศาสตร์ฯ)',
-          staff: 'รอมอบหมาย', done: 0, total: 2, pct: 0
-        },
-        {
-          id: 'ED70-0003', title: 'งานประชุมวิชาการประจำปี ราชวิทยาลัยจุฬาภรณ์ ครั้งที่ 10 (Live & Photo)',
-          services: 'บริการถ่ายภาพนิ่ง, บริการถ่ายวิดีโอและตัดต่อ, ประชาสัมพันธ์',
-          statusLabel: 'ส่งมอบผลงานแล้ว', statusCls: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
-          priority: 'ปกติ', priorityCls: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-          eventDate: '15 ธ.ค. 2569', deadline: '18 ธ.ค. 2569', requester: 'สำนักงานราชวิทยาลัยจุฬาภรณ์',
-          staff: 'กิตติพงศ์, ปิยะนุช', done: 2, total: 2, pct: 100
-        }
-      ];
-
-      // 1. เติม Summary Cards + รายการคำขอ
-      document.getElementById('requests-summary-cards').innerHTML =
-        '<div class="bento-card p-4 flex items-center gap-3.5"><div class="w-11 h-11 rounded-2xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400 flex items-center justify-center"><i data-lucide="layers" class="w-5 h-5"></i></div><div><div class="text-xs text-slate-500">คำขอทั้งหมด</div><div class="text-2xl font-bold">5</div></div></div>' +
-        '<div class="bento-card p-4 flex items-center gap-3.5"><div class="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center"><i data-lucide="clock" class="w-5 h-5"></i></div><div><div class="text-xs text-slate-500">รอคัดกรอง / ข้อมูลเพิ่ม</div><div class="text-2xl font-bold">2</div></div></div>' +
-        '<div class="bento-card p-4 flex items-center gap-3.5"><div class="w-11 h-11 rounded-2xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 flex items-center justify-center"><i data-lucide="loader" class="w-5 h-5"></i></div><div><div class="text-xs text-slate-500">กำลังดำเนินการ</div><div class="text-2xl font-bold">1</div></div></div>' +
-        '<div class="bento-card p-4 flex items-center gap-3.5"><div class="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 flex items-center justify-center"><i data-lucide="check-circle-2" class="w-5 h-5"></i></div><div><div class="text-xs text-slate-500">ส่งมอบผลงานแล้ว</div><div class="text-2xl font-bold">2</div></div></div>';
-
-      document.getElementById('requests-list-container').innerHTML = previewRequests.map(function (r) {
-        return (
-          '<div class="bento-card bento-card-hover p-4 sm:p-5">' +
-            '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">' +
-              '<div class="space-y-2 flex-1">' +
-                '<div class="flex flex-wrap items-center gap-2">' +
-                  '<span class="px-2.5 py-0.5 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold">' + r.id + '</span>' +
-                  '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ' + r.statusCls + '">' + r.statusLabel + '</span>' +
-                  '<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium ' + r.priorityCls + '">' + r.priority + '</span>' +
-                '</div>' +
-                '<h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">' + r.title + '</h3>' +
-                '<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-slate-600 dark:text-slate-300">' +
-                  '<span class="inline-flex items-center gap-1.5"><i data-lucide="layers" class="w-4 h-4 text-blue-600"></i> ' + r.services + '</span>' +
-                  '<span class="inline-flex items-center gap-1.5"><i data-lucide="calendar" class="w-4 h-4 text-orange-500"></i> ' + r.eventDate + '</span>' +
-                  '<span class="inline-flex items-center gap-1.5"><i data-lucide="user" class="w-4 h-4 text-slate-400"></i> ' + r.requester + '</span>' +
-                '</div>' +
-              '</div>' +
-              '<div class="lg:min-w-[200px] space-y-1.5">' +
-                '<div class="text-xs text-slate-500 lg:text-right">กำหนดส่ง: <strong class="text-slate-800 dark:text-slate-200">' + r.deadline + '</strong></div>' +
-                '<div class="flex justify-between text-[11px] text-slate-500"><span>งานย่อย (' + r.done + '/' + r.total + ')</span><span class="font-bold text-blue-700 dark:text-blue-400">' + r.pct + '%</span></div>' +
-                '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-blue-600 to-orange-500" style="width:' + r.pct + '%"></div></div>' +
-                '<div class="text-[11px] text-slate-500">ทีมงาน: ' + r.staff + '</div>' +
-              '</div>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
-
-      // 2. เติมการ์ดบริการในหน้ายื่นคำขอใหม่
-      const previewServices = [
-        { id: 'photo', name: 'ถ่ายภาพนิ่ง', desc: 'บันทึกภาพพิธีการ การเรียนการสอน และกิจกรรม', icon: 'camera', color: '#1D4ED8' },
-        { id: 'video', name: 'วิดีโอ & ตัดต่อ', desc: 'คลิปสั้น สื่อการสอน e-Learning และ Live', icon: 'video', color: '#EA580C' },
-        { id: 'graphic', name: 'สื่อกราฟิก', desc: 'โปสเตอร์ อินโฟกราฟิก และสื่อออนไลน์', icon: 'palette', color: '#7C3AED' },
-        { id: 'pr', name: 'ข่าวประชาสัมพันธ์', desc: 'เผยแพร่ผ่าน Facebook, LINE OA, Intranet', icon: 'megaphone', color: '#059669' }
-      ];
-      document.getElementById('service-selector-grid').innerHTML = previewServices.map(function (s) {
-        return (
-          '<div class="service-select-card p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-2" data-preview-svc="' + s.id + '">' +
-            '<div class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background-color:' + s.color + '"><i data-lucide="' + s.icon + '" class="w-5 h-5"></i></div>' +
-            '<div class="font-bold text-sm">' + s.name + '</div>' +
-            '<p class="text-xs text-slate-500">' + s.desc + '</p>' +
-          '</div>'
-        );
-      }).join('');
-
-      document.querySelectorAll('[data-preview-svc]').forEach(function (card) {
-        card.addEventListener('click', function () {
-          card.classList.toggle('selected');
-          const id = card.getAttribute('data-preview-svc');
-          document.getElementById('fields-' + id)?.classList.toggle('hidden');
-          const anySelected = document.querySelectorAll('.service-select-card.selected').length > 0;
-          document.getElementById('dynamic-service-fields')?.classList.toggle('hidden', !anySelected);
-        });
-      });
-
-      // 3. เติมตัวอย่างปฏิทิน
-      document.getElementById('cal-month-title').textContent = 'ธันวาคม 2569';
-      let calHtml = '';
-      for (let d = 1; d <= 31; d++) {
-        const ev = d === 25 ? '<div class="px-1.5 py-1 rounded-lg bg-blue-100 dark:bg-blue-900/50 text-[11px] truncate text-blue-800 dark:text-blue-200">พิธีมอบเสื้อกาวน์</div>'
-          : (d === 30 ? '<div class="px-1.5 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-[11px] truncate text-amber-800 dark:text-amber-200">อบรม AI วิจัย</div>' : '');
-        calHtml += '<div class="cal-day-cell p-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/60 flex flex-col gap-1"><div class="text-xs font-bold">' + d + '</div>' + ev + '</div>';
-      }
-      document.getElementById('calendar-grid').innerHTML = calHtml;
-
-      // 4. เติม Executive Dashboard ตัวอย่าง
-      document.getElementById('analytics-alerts-row').innerHTML =
-        '<div class="bento-card p-4 border-l-4 border-l-rose-500"><div class="text-xs font-semibold text-rose-600">บัญชีผู้ใช้รออนุมัติ</div><div class="text-2xl font-bold mt-1">2 บัญชี</div></div>' +
-        '<div class="bento-card p-4 border-l-4 border-l-amber-500"><div class="text-xs font-semibold text-amber-600">คำขอใหม่รอคัดกรอง</div><div class="text-2xl font-bold mt-1">1 รายการ</div></div>' +
-        '<div class="bento-card p-4 border-l-4 border-l-orange-500"><div class="text-xs font-semibold text-orange-600">ใกล้ครบกำหนด (&le; 3 วัน)</div><div class="text-2xl font-bold mt-1">1 งาน</div></div>';
-
-      document.getElementById('analytics-kpi-row').innerHTML =
-        '<div class="bento-card p-4"><div class="text-xs text-slate-500">ปริมาณงานทั้งหมด</div><div class="text-2xl font-bold mt-1">5</div></div>' +
-        '<div class="bento-card p-4"><div class="text-xs text-slate-500">อัตราการส่งมอบตรงเวลา</div><div class="text-2xl font-bold text-emerald-600 mt-1">100%</div></div>' +
-        '<div class="bento-card p-4"><div class="text-xs text-slate-500">ระยะเวลาเฉลี่ย</div><div class="text-2xl font-bold text-orange-600 mt-1">4.5 วัน</div></div>' +
-        '<div class="bento-card p-4"><div class="text-xs text-slate-500">ความพึงพอใจเฉลี่ย</div><div class="text-2xl font-bold text-amber-500 mt-1">4.9 / 5</div></div>';
-
-      document.getElementById('analytics-workload-list').innerHTML =
-        '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60"><div class="flex justify-between text-sm font-bold"><span>กิตติพงศ์ แสงสุวรรณ</span><span class="text-emerald-600 text-xs">สมดุล</span></div><div class="text-xs text-slate-500 mt-1">กำลังทำ: 1 | เสร็จแล้ว: 2</div></div>' +
-        '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60"><div class="flex justify-between text-sm font-bold"><span>ปิยะนุช เจริญสุข</span><span class="text-emerald-600 text-xs">สมดุล</span></div><div class="text-xs text-slate-500 mt-1">กำลังทำ: 1 | เสร็จแล้ว: 1</div></div>' +
-        '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60"><div class="flex justify-between text-sm font-bold"><span>ธนากร พิทักษ์สกุล</span><span class="text-emerald-600 text-xs">สมดุล</span></div><div class="text-xs text-slate-500 mt-1">กำลังทำ: 1 | เสร็จแล้ว: 1</div></div>';
-
-      // 5. สลับเมนูและสลับโหมดมืด/สว่างในหน้า Preview
-      const views = ['requests', 'new-request', 'calendar', 'analytics', 'users', 'templates'];
-      function showPreviewView(name) {
-        views.forEach(function (v) {
-          document.getElementById('view-' + v)?.classList.toggle('hidden', v !== name);
-        });
-        document.querySelectorAll('[data-nav]').forEach(function (b) {
-          b.classList.toggle('active', b.getAttribute('data-nav') === name);
-        });
-        const label = document.querySelector('[data-nav="' + name + '"] span')?.textContent || 'CRA EdTech';
-        document.getElementById('topbar-title').textContent = label;
-        renderIcons();
-      }
-
-      document.querySelectorAll('[data-nav]').forEach(function (btn) {
-        btn.addEventListener('click', function () { showPreviewView(btn.getAttribute('data-nav')); });
-      });
-      document.getElementById('btn-quick-new-req')?.addEventListener('click', function () { showPreviewView('new-request'); });
-      document.getElementById('btn-cancel-new-req')?.addEventListener('click', function () { showPreviewView('requests'); });
-
-      document.querySelectorAll('[data-toggle-theme]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const isDark = document.documentElement.classList.toggle('dark');
-          document.querySelectorAll('[data-theme-icon="sun"]').forEach(function (el) { el.classList.toggle('hidden', !isDark); });
-          document.querySelectorAll('[data-theme-icon="moon"]').forEach(function (el) { el.classList.toggle('hidden', isDark); });
-        });
-      });
-
-      renderIcons();
-    });
-  </script>
 </body>
 </html>
