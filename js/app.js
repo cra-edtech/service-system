@@ -82,10 +82,21 @@
     if (hmMatch) {
       return String(hmMatch[1]).padStart(2, '0') + ':' + hmMatch[2];
     }
+    const isoTimeMatch = str.match(/T(\d{2}):(\d{2})/);
+    if (isoTimeMatch) {
+      return isoTimeMatch[1] + ':' + isoTimeMatch[2];
+    }
     const d = new Date(str);
-    if (!isNaN(d.getTime()) && (str.indexOf('T') > -1 || str.indexOf('1899') > -1 || str.indexOf('GMT') > -1 || str.indexOf('UTC') > -1)) {
-      const bkk = new Date(d.getTime() + 7 * 60 * 60 * 1000);
-      return String(bkk.getUTCHours()).padStart(2, '0') + ':' + String(bkk.getUTCMinutes()).padStart(2, '0');
+    if (!isNaN(d.getTime())) {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Bangkok',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(d);
+      const hh = (parts.find(function (p) { return p.type === 'hour'; }) || {}).value || '00';
+      const mm = (parts.find(function (p) { return p.type === 'minute'; }) || {}).value || '00';
+      return hh + ':' + mm;
     }
     return str;
   }
@@ -97,8 +108,16 @@
     if (isoMatch) return isoMatch[1];
     const d = new Date(str);
     if (!isNaN(d.getTime())) {
-      const bkk = new Date(d.getTime() + 7 * 60 * 60 * 1000);
-      return bkk.toISOString().slice(0, 10);
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Bangkok',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).formatToParts(d);
+      const y = (parts.find(function (p) { return p.type === 'year'; }) || {}).value || '';
+      const m = (parts.find(function (p) { return p.type === 'month'; }) || {}).value || '';
+      const day = (parts.find(function (p) { return p.type === 'day'; }) || {}).value || '';
+      if (y && m && day) return y + '-' + m + '-' + day;
     }
     return str;
   }
@@ -274,7 +293,7 @@
 
     const titles = {
       requests: [isStaff() ? 'งานที่ได้รับมอบหมาย' : 'รายการคำขอรับบริการ', isStaff() ? 'แสดงเฉพาะคำขอและงานย่อยที่หัวหน้ามอบหมายให้คุณ' : 'งานเทคโนโลยีการศึกษา ราชวิทยาลัยจุฬาภรณ์'],
-      'request-detail': ['รายละเอียดคำขอรับบริการ', 'แยกข้อมูลผู้ขอ สิ่งที่ต้องทำ และประวัติการดำเนินงาน'],
+      'request-detail': ['รายละเอียดคำขอรับบริการ', 'แยกข้อมูลผู้ขอ สิ่งที่ต้องทำ และเปิดดูประวัติได้ทันที'],
       'new-request': ['ยื่นคำขอรับบริการใหม่', 'แบบฟอร์ม 4 ขั้นตอน เลือกได้หลายบริการ'],
       calendar: ['ปฏิทินตารางงานทีม', 'ซิงก์ปฏิทินงานเข้า Microsoft Outlook ได้ทันที'],
       analytics: ['Executive Dashboard', 'สรุปปริมาณงาน ภาระงานทีม และคะแนนความพึงพอใจ'],
@@ -450,7 +469,7 @@
   }
 
   // ==========================================================================
-  // 6. Full-Page 3-Column Request Detail View
+  // 6. Full-Page Split Detail View (แนวทางที่ 1: 2 ฝั่ง + ลิ้นชักประวัติ)
   // ==========================================================================
   function formatServiceDetailsHtml(req) {
     const details = req.Service_Details || {};
@@ -494,11 +513,19 @@
 
     if (details.pr) {
       const ch = Array.isArray(details.pr.channels) ? details.pr.channels.join(', ') : '';
+      const copyText = String(details.pr.copy || '');
+      const isLong = copyText.split('\n').length > 8 || copyText.length > 460;
       blocks.push(
-        '<div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 space-y-1.5">' +
-          '<div class="text-xs font-bold text-emerald-800 dark:text-emerald-300">รายละเอียดงานประชาสัมพันธ์</div>' +
-          (ch ? '<div class="text-sm text-slate-700 dark:text-slate-200">ช่องทาง: ' + window.CRA_UI.escapeHtml(ch) + '</div>' : '') +
-          (details.pr.copy ? '<div class="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words">' + window.CRA_UI.escapeHtml(details.pr.copy) + '</div>' : '') +
+        '<div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 space-y-2">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div class="text-xs font-bold text-emerald-800 dark:text-emerald-300">รายละเอียดงานประชาสัมพันธ์</div>' +
+            (copyText ? '<button type="button" id="btn-copy-pr-copy" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-700 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50">คัดลอกข้อความ PR</button>' : '') +
+          '</div>' +
+          (ch ? '<div class="text-xs font-semibold text-emerald-900 dark:text-emerald-200">ช่องทาง: ' + window.CRA_UI.escapeHtml(ch) + '</div>' : '') +
+          (copyText
+            ? '<div id="pr-copy-text" class="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words ' + (isLong ? 'line-clamp-8' : '') + '">' + window.CRA_UI.escapeHtml(copyText) + '</div>' +
+              (isLong ? '<button type="button" id="btn-toggle-pr-copy" class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 underline">ดูทั้งหมด</button>' : '')
+            : '') +
         '</div>'
       );
     }
@@ -519,9 +546,13 @@
     document.getElementById('detail-page-priority-wrap').innerHTML = window.CRA_UI.renderPriorityBadge(req.Priority);
     document.getElementById('detail-page-project-name').textContent = req.Project_Name || '-';
 
-    // ปุ่ม Action ด้านบนขวา
+    const timeline = Array.isArray(req.Timeline) ? req.Timeline.slice().reverse() : [];
+
+    // ปุ่ม Action ด้านบนขวา (มีปุ่มเปิดประวัติเสมอ)
     const actionsEl = document.getElementById('detail-page-actions');
-    const actionBtns = [];
+    const actionBtns = [
+      '<button type="button" id="detail-btn-timeline" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">ประวัติ (' + timeline.length + ')</button>'
+    ];
     if (canManageRequest()) {
       actionBtns.push('<button type="button" id="detail-btn-outlook" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">Outlook Web</button>');
       actionBtns.push('<button type="button" id="detail-btn-ics" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">.ics</button>');
@@ -541,48 +572,61 @@
     }
     if (actionsEl) actionsEl.innerHTML = actionBtns.join('');
 
-    // คอลัมน์ 1: ข้อมูลที่ลูกค้าส่งมา
+    // ฝั่งซ้าย (7): ข้อมูลที่ลูกค้าส่งมา
     const evDate = formatSheetsDate(req.Event_Date);
     const startT = formatSheetsTime(req.Start_Time, '09:00');
     const endT = formatSheetsTime(req.End_Time, '12:00');
+    const hasSchedule = Boolean(evDate || req.Location);
+    const objText = String(req.Objective || '');
+    const isLongObj = objText.split('\n').length > 8 || objText.length > 460;
+
     const col1Html =
-      '<section class="lg:col-span-6 lg:pr-8 space-y-5 min-w-0">' +
+      '<section class="lg:col-span-7 lg:pr-8 space-y-5 min-w-0">' +
         '<div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">' +
           '<h3 class="text-base font-bold text-slate-900 dark:text-white">1. ข้อมูลที่ลูกค้าส่งมา</h3>' +
           '<span class="text-xs text-slate-400">ต้นฉบับจากฟอร์ม</span>' +
         '</div>' +
-        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm bg-slate-50/80 dark:bg-slate-900/50 rounded-2xl p-4">' +
+        '<div class="grid grid-cols-1 ' + (hasSchedule ? 'sm:grid-cols-2' : 'sm:grid-cols-1') + ' gap-4 text-sm bg-slate-50/80 dark:bg-slate-900/50 rounded-2xl p-4">' +
           '<div><div class="text-xs text-slate-400">ผู้ขอรับบริการ</div><div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(req.Requester_Name || '-') + '</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Requester_Dept || '-') + ' • ' + window.CRA_UI.escapeHtml(req.Requester_Email || '-') + '</div></div>' +
-          '<div><div class="text-xs text-slate-400">วันเวลาและสถานที่</div><div class="font-bold text-slate-900 dark:text-white">' + (evDate ? window.CRA_UI.formatThaiDate(evDate) + ' (' + startT + ' - ' + endT + ' น.)' : '-') + '</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div></div>' +
+          (hasSchedule
+            ? '<div><div class="text-xs text-slate-400">วันเวลาและสถานที่</div><div class="font-bold text-slate-900 dark:text-white">' + (evDate ? window.CRA_UI.formatThaiDate(evDate) + ' (' + startT + ' - ' + endT + ' น.)' : 'ไม่ระบุวันจัดงาน') + '</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div></div>'
+            : '') +
         '</div>' +
         formatServiceDetailsHtml(req) +
-        (req.Objective ? '<div class="space-y-1.5 pt-2 border-t border-slate-200/80 dark:border-slate-800"><div class="text-xs font-bold uppercase tracking-wide text-slate-400">วัตถุประสงค์ / รายละเอียด</div><div class="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line break-words leading-relaxed">' + window.CRA_UI.escapeHtml(req.Objective) + '</div></div>' : '') +
+        (objText
+          ? '<div class="space-y-1.5 pt-2 border-t border-slate-200/80 dark:border-slate-800">' +
+              '<div class="text-xs font-bold uppercase tracking-wide text-slate-400">วัตถุประสงค์ / รายละเอียด</div>' +
+              '<div id="req-objective-text" class="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line break-words leading-relaxed ' + (isLongObj ? 'line-clamp-8' : '') + '">' + window.CRA_UI.escapeHtml(objText) + '</div>' +
+              (isLongObj ? '<button type="button" id="btn-toggle-objective" class="text-xs font-semibold text-blue-700 dark:text-blue-400 underline">ดูทั้งหมด</button>' : '') +
+            '</div>'
+          : '') +
         (req.Reference_Link ? '<div class="text-sm"><span class="text-xs font-semibold text-slate-500">ลิงก์แนบ: </span><a href="' + escapeAttr(req.Reference_Link) + '" target="_blank" rel="noopener noreferrer" class="text-blue-700 dark:text-blue-400 underline break-all">' + window.CRA_UI.escapeHtml(req.Reference_Link) + '</a></div>' : '') +
       '</section>';
 
-    // คอลัมน์ 2: สิ่งที่ต้องทำ
+    // ฝั่งขวา (5): สิ่งที่ต้องทำ + Progress + กล่องส่งมอบผลงาน
     const subtasks = Array.isArray(req.Subtasks) ? req.Subtasks : [];
+    const doneCount = subtasks.filter(function (s) { return s.status === 'Completed'; }).length;
+    const pct = subtasks.length ? Math.round((doneCount / subtasks.length) * 100) : (req.Status === 'Completed' ? 100 : 0);
+
     const subtasksHtml = subtasks.length
       ? subtasks.map(function (st) {
           const assigneesText = (st.assignees || []).map(function (a) { return a.name; }).join(', ') || 'ยังไม่มอบหมาย';
           const canEditThisSubtask = isManagerOrAdmin() || isSubtaskAssignedToMe(st);
           const statusControl = canEditThisSubtask
-            ? '<select data-subtask-id="' + escapeAttr(st.id) + '" class="subtask-status-select cra-input !py-1.5 !px-2.5 !text-xs !w-auto">' +
+            ? '<select data-subtask-id="' + escapeAttr(st.id) + '" class="subtask-status-select cra-input !py-2 !px-3 !text-xs w-full">' +
                 '<option value="Pending"' + (st.status === 'Pending' ? ' selected' : '') + '>รอดำเนินการ</option>' +
                 '<option value="In_Progress"' + (st.status === 'In_Progress' ? ' selected' : '') + '>กำลังดำเนินการ</option>' +
                 '<option value="Completed"' + (st.status === 'Completed' ? ' selected' : '') + '>เสร็จแล้ว</option>' +
               '</select>'
-            : '<span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-semibold">' + window.CRA_UI.escapeHtml(st.status || 'Pending') + '</span>';
+            : '<div class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-semibold">' + window.CRA_UI.escapeHtml(st.status || 'Pending') + '</div>';
 
           return (
-            '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2">' +
-              '<div class="flex items-start justify-between gap-2">' +
-                '<div class="min-w-0">' +
-                  '<div class="text-sm font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.title || st.service) + '</div>' +
-                  '<div class="text-xs text-slate-500">ผู้รับผิดชอบ: ' + window.CRA_UI.escapeHtml(assigneesText) + '</div>' +
-                '</div>' +
-                statusControl +
+            '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">' +
+              '<div class="min-w-0">' +
+                '<div class="text-sm font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.title || st.service) + '</div>' +
+                '<div class="text-xs text-slate-500">ผู้รับผิดชอบ: ' + window.CRA_UI.escapeHtml(assigneesText) + '</div>' +
               '</div>' +
+              statusControl +
             '</div>'
           );
         }).join('')
@@ -600,45 +644,110 @@
       ? '<div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200"><strong>หมายเหตุหัวหน้างาน:</strong> ' + window.CRA_UI.escapeHtml(req.Supervisor_Note) + '</div>'
       : '';
 
+    const canDeliverRightPanel = canManageRequest() && req.Status !== 'Cancelled' && (isManagerOrAdmin() || isRequestAssignedToMe(req));
+    const quickDeliverForm = canDeliverRightPanel
+      ? '<form id="inline-deliver-form" class="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-emerald-200/90 dark:border-emerald-800/70 space-y-3">' +
+          '<div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">ส่งมอบผลงานด่วน</div>' +
+          '<input id="inline-deliver-link" type="url" required value="' + escapeAttr(req.Deliverable_Link || '') + '" placeholder="ลิงก์ OneDrive / Google Drive / URL" class="cra-input !py-2 !px-3 !text-xs" />' +
+          '<textarea id="inline-deliver-note" rows="2" placeholder="ข้อความส่งมอบถึงผู้รับบริการ (ไม่บังคับ)" class="cra-input !py-2 !px-3 !text-xs">' + window.CRA_UI.escapeHtml(req.Deliverable_Note || '') + '</textarea>' +
+          '<button type="submit" id="inline-btn-deliver" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">ยืนยันส่งมอบผลงาน</button>' +
+        '</form>'
+      : '';
+
     const col2Html =
-      '<section class="lg:col-span-3 lg:px-7 space-y-4 min-w-0">' +
+      '<section class="lg:col-span-5 lg:pl-8 space-y-4 min-w-0">' +
         '<div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">' +
           '<h3 class="text-base font-bold text-slate-900 dark:text-white">2. สิ่งที่ต้องทำ</h3>' +
-          '<span class="text-xs text-slate-400">' + subtasks.length + ' งานย่อย</span>' +
+          '<span class="text-xs text-slate-400">' + doneCount + '/' + subtasks.length + ' เสร็จแล้ว</span>' +
+        '</div>' +
+        '<div class="space-y-1.5">' +
+          '<div class="flex items-center justify-between text-xs text-slate-500">' +
+            '<span>ความคืบหน้างานย่อย</span>' +
+            '<span class="font-semibold text-blue-700 dark:text-blue-400">' + pct + '%</span>' +
+          '</div>' +
+          '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">' +
+            '<div class="h-full rounded-full bg-gradient-to-r from-blue-600 to-emerald-500" style="width:' + pct + '%"></div>' +
+          '</div>' +
         '</div>' +
         supervisorNoteBox +
         '<div class="space-y-2.5">' + subtasksHtml + '</div>' +
         deliverableBox +
-      '</section>';
-
-    // คอลัมน์ 3: ประวัติการดำเนินงาน
-    const timeline = Array.isArray(req.Timeline) ? req.Timeline.slice().reverse() : [];
-    const timelineHtml = timeline.length
-      ? '<ol class="relative border-l-2 border-blue-200 dark:border-blue-800 ml-2 space-y-4">' +
-          timeline.map(function (t) {
-            return (
-              '<li class="pl-4 relative">' +
-                '<span class="w-2.5 h-2.5 rounded-full bg-blue-600 absolute -left-[6px] top-1.5 ring-4 ring-white dark:ring-[#0B1120]"></span>' +
-                '<div class="text-xs font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(t.action || '-') + '</div>' +
-                '<div class="text-[11px] text-slate-500">โดย ' + window.CRA_UI.escapeHtml(t.by || '-') + ' • ' + window.CRA_UI.formatThaiDate(t.at, true) + '</div>' +
-                (t.note ? '<div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">' + window.CRA_UI.escapeHtml(t.note) + '</div>' : '') +
-              '</li>'
-            );
-          }).join('') +
-        '</ol>'
-      : '<p class="text-sm text-slate-400">ยังไม่มีประวัติการดำเนินงาน</p>';
-
-    const col3Html =
-      '<section class="lg:col-span-3 lg:pl-7 space-y-4 min-w-0">' +
-        '<div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">' +
-          '<h3 class="text-base font-bold text-slate-900 dark:text-white">3. ประวัติการดำเนินงาน</h3>' +
-          '<span class="text-xs text-slate-400">Timeline</span>' +
-        '</div>' +
-        timelineHtml +
+        quickDeliverForm +
       '</section>';
 
     const bodyEl = document.getElementById('detail-page-body');
-    if (bodyEl) bodyEl.innerHTML = col1Html + col2Html + col3Html;
+    if (bodyEl) bodyEl.innerHTML = col1Html + col2Html;
+
+    // ใส่ประวัติลงในลิ้นชักด้านขวา (กดปุ่ม "ประวัติ" ค่อยเปิด)
+    const drawerBody = document.getElementById('detail-timeline-drawer-body');
+    if (drawerBody) {
+      drawerBody.innerHTML = timeline.length
+        ? '<ol class="relative border-l-2 border-blue-200 dark:border-blue-800 ml-2 space-y-4">' +
+            timeline.map(function (t) {
+              return (
+                '<li class="pl-4 relative">' +
+                  '<span class="w-2.5 h-2.5 rounded-full bg-blue-600 absolute -left-[6px] top-1.5 ring-4 ring-white dark:ring-slate-900"></span>' +
+                  '<div class="text-xs font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(t.action || '-') + '</div>' +
+                  '<div class="text-[11px] text-slate-500">โดย ' + window.CRA_UI.escapeHtml(t.by || '-') + ' • ' + window.CRA_UI.formatThaiDate(t.at, true) + '</div>' +
+                  (t.note ? '<div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">' + window.CRA_UI.escapeHtml(t.note) + '</div>' : '') +
+                '</li>'
+              );
+            }).join('') +
+          '</ol>'
+        : '<p class="text-sm text-slate-400">ยังไม่มีประวัติการดำเนินงาน</p>';
+    }
+
+    const drawerEl = document.getElementById('detail-timeline-drawer');
+    document.getElementById('detail-btn-timeline')?.addEventListener('click', function () {
+      drawerEl?.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-timeline-drawer')?.addEventListener('click', function () {
+      drawerEl?.classList.add('hidden');
+    });
+    if (drawerEl && !drawerEl.dataset.boundBackdrop) {
+      drawerEl.dataset.boundBackdrop = '1';
+      drawerEl.addEventListener('click', function (e) {
+        if (e.target === drawerEl) drawerEl.classList.add('hidden');
+      });
+    }
+
+    // ปุ่มคัดลอก / ขยายข้อความ PR และวัตถุประสงค์
+    document.getElementById('btn-copy-pr-copy')?.addEventListener('click', function () {
+      window.CRA_UI.copyToClipboard((req.Service_Details && req.Service_Details.pr && req.Service_Details.pr.copy) || '', 'คัดลอกข้อความ PR แล้ว');
+    });
+    document.getElementById('btn-toggle-pr-copy')?.addEventListener('click', function (e) {
+      const box = document.getElementById('pr-copy-text');
+      if (!box) return;
+      const expanded = !box.classList.toggle('line-clamp-8');
+      e.currentTarget.textContent = expanded ? 'ย่อข้อความ' : 'ดูทั้งหมด';
+    });
+    document.getElementById('btn-toggle-objective')?.addEventListener('click', function (e) {
+      const box = document.getElementById('req-objective-text');
+      if (!box) return;
+      const expanded = !box.classList.toggle('line-clamp-8');
+      e.currentTarget.textContent = expanded ? 'ย่อข้อความ' : 'ดูทั้งหมด';
+    });
+
+    // ฟอร์มส่งมอบด่วนในฝั่งขวา
+    document.getElementById('inline-deliver-form')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = document.getElementById('inline-btn-deliver');
+      const link = document.getElementById('inline-deliver-link')?.value.trim() || '';
+      const note = document.getElementById('inline-deliver-note')?.value.trim() || '';
+      if (!link) {
+        window.CRA_UI.showToast('กรุณากรอกลิงก์ผลงานก่อนส่งมอบ', 'warning');
+        return;
+      }
+      btn.disabled = true;
+      const res = await window.CRA_API.deliverRequest(req.Req_ID, link, note);
+      btn.disabled = false;
+      if (!res.success) {
+        window.CRA_UI.showToast(res.error || 'ส่งมอบงานไม่สำเร็จ', 'error');
+        return;
+      }
+      window.CRA_UI.showToast(res.message, 'success');
+      await reloadAll();
+    });
 
     // ผูกปุ่ม Action
     document.getElementById('detail-btn-outlook')?.addEventListener('click', function () { window.CRA_UI.openOutlookWebCalendar(req); });
