@@ -330,29 +330,36 @@
                   <textarea id="req-objective" rows="3" required placeholder="ระบุรายละเอียดกลุ่มเป้าหมาย กำหนดการสำคัญ หรือข้อความที่ต้องการสื่อสาร..." class="cra-input"></textarea>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <div id="wrap-event-date">
-                    <label for="req-event-date" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">วันจัดกิจกรรม / วันถ่ายทำ *</label>
-                    <input id="req-event-date" type="date" required class="cra-input" />
+                <!-- แสดงเฉพาะเมื่อเลือกบริการลงพื้นที่ (ถ่ายภาพนิ่ง / วิดีโอและตัดต่อ) -->
+                <div id="onsite-schedule-section" class="hidden p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-3.5">
+                  <div class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <i data-lucide="map-pin" class="w-4 h-4 text-blue-600"></i>
+                    ข้อมูลวัน-เวลา และสถานที่จัดกิจกรรม / ถ่ายทำ
                   </div>
-                  <div id="wrap-start-time">
-                    <label for="req-start-time" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">เวลาเริ่ม</label>
-                    <input id="req-start-time" type="time" value="09:00" class="cra-input" />
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div id="wrap-event-date">
+                      <label for="req-event-date" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">วันจัดกิจกรรม / วันถ่ายทำ *</label>
+                      <input id="req-event-date" type="date" class="cra-input" />
+                    </div>
+                    <div id="wrap-start-time">
+                      <label for="req-start-time" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">เวลาเริ่ม</label>
+                      <input id="req-start-time" type="time" value="09:00" class="cra-input" />
+                    </div>
+                    <div id="wrap-end-time">
+                      <label for="req-end-time" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">เวลาสิ้นสุด</label>
+                      <input id="req-end-time" type="time" value="12:00" class="cra-input" />
+                    </div>
                   </div>
-                  <div id="wrap-end-time">
-                    <label for="req-end-time" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">เวลาสิ้นสุด</label>
-                    <input id="req-end-time" type="time" value="12:00" class="cra-input" />
-                  </div>
-                  <div id="wrap-deadline">
-                    <label id="label-deadline" for="req-deadline" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">กำหนดวันรับผลงาน (Deadline) *</label>
-                    <input id="req-deadline" type="date" required class="cra-input" />
+                  <div id="wrap-location">
+                    <label for="req-location" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">สถานที่จัดกิจกรรม / ถ่ายทำ *</label>
+                    <input id="req-location" type="text" placeholder="เช่น หอประชุมใหญ่ อาคารสำนักงานราชวิทยาลัยจุฬาภรณ์ หรือ ออนไลน์" class="cra-input" />
                   </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div id="wrap-location">
-                    <label for="req-location" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">สถานที่จัดกิจกรรม / ถ่ายทำ</label>
-                    <input id="req-location" type="text" placeholder="เช่น หอประชุมใหญ่ อาคารสำนักงานราชวิทยาลัยจุฬาภรณ์ หรือ ออนไลน์" class="cra-input" />
+                  <div id="wrap-deadline">
+                    <label id="label-deadline" for="req-deadline" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">กำหนดวันรับผลงาน (Deadline) *</label>
+                    <input id="req-deadline" type="date" required class="cra-input" />
                   </div>
                   <div id="wrap-reference-link">
                     <label for="req-reference-link" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">ลิงก์ไฟล์ประกอบ / กำหนดการ / รูปภาพอ้างอิง <span class="font-normal text-slate-400">(ไม่บังคับ)</span></label>
