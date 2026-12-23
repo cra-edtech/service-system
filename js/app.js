@@ -726,10 +726,47 @@
 
         document.getElementById('fields-' + id)?.classList.toggle('hidden', !card.classList.contains('selected'));
         document.getElementById('dynamic-service-fields')?.classList.toggle('hidden', state.selectedServices.length === 0);
+
+        syncCommonFieldsByServices();
       });
     });
 
+    syncCommonFieldsByServices();
     refreshIcons();
+  }
+
+  /**
+   * แสดง/ซ่อนช่องวันถ่ายทำ เวลา และสถานที่ ตามประเภทบริการที่เลือก
+   * - ถ้าเลือกบริการลงพื้นที่ (ถ่ายภาพนิ่ง / วิดีโอและตัดต่อ) -> แสดงครบ
+   * - ถ้าเลือกเฉพาะสื่อกราฟิก หรือ ข่าวประชาสัมพันธ์ -> ซ่อนวันถ่ายทำ/เวลา/สถานที่
+   */
+  function syncCommonFieldsByServices() {
+    const hasOnsiteService = state.selectedServices.some(function (s) {
+      return s === 'บริการถ่ายภาพนิ่ง' || s === 'บริการถ่ายวิดีโอและตัดต่อ';
+    });
+    const showOnsite = state.selectedServices.length === 0 || hasOnsiteService;
+
+    const eventDateWrap = document.getElementById('wrap-event-date');
+    const startTimeWrap = document.getElementById('wrap-start-time');
+    const endTimeWrap = document.getElementById('wrap-end-time');
+    const locationWrap = document.getElementById('wrap-location');
+    const eventDateInput = document.getElementById('req-event-date');
+    const deadlineLabel = document.getElementById('label-deadline');
+
+    if (eventDateWrap) eventDateWrap.classList.toggle('hidden', !showOnsite);
+    if (startTimeWrap) startTimeWrap.classList.toggle('hidden', !showOnsite);
+    if (endTimeWrap) endTimeWrap.classList.toggle('hidden', !showOnsite);
+    if (locationWrap) locationWrap.classList.toggle('hidden', !showOnsite);
+
+    if (eventDateInput) {
+      eventDateInput.required = showOnsite;
+      if (!showOnsite) eventDateInput.value = '';
+    }
+
+    if (deadlineLabel) {
+      const onlyPr = state.selectedServices.length === 1 && state.selectedServices[0] === 'บริการเผยแพร่ข่าวประชาสัมพันธ์';
+      deadlineLabel.textContent = onlyPr ? 'วันที่ต้องการเผยแพร่ข่าว *' : 'กำหนดวันรับผลงาน (Deadline) *';
+    }
   }
 
   // ==========================================================================
@@ -962,7 +999,7 @@
         projectName: document.getElementById('req-project-name').value.trim(),
         priority: document.getElementById('req-priority').value,
         objective: document.getElementById('req-objective').value.trim(),
-        eventDate: document.getElementById('req-event-date').value,
+        eventDate: document.getElementById('req-event-date').value || document.getElementById('req-deadline').value,
         startTime: document.getElementById('req-start-time').value,
         endTime: document.getElementById('req-end-time').value,
         deadline: document.getElementById('req-deadline').value,
@@ -986,6 +1023,7 @@
       document.querySelectorAll('.service-select-card').forEach(function (c) { c.classList.remove('selected'); });
       ['photo', 'video', 'graphic', 'pr'].forEach(function (id) { document.getElementById('fields-' + id)?.classList.add('hidden'); });
       document.getElementById('dynamic-service-fields')?.classList.add('hidden');
+      syncCommonFieldsByServices();
       const gList = document.getElementById('graphic-items-list');
       if (gList) {
         gList.innerHTML = '';
