@@ -795,8 +795,12 @@
     const listEl = document.getElementById('assign-subtasks-list');
     if (!listEl) return;
 
+    const staffOnlyList = (appState.staffList || []).filter(function (st) {
+      return String(st.System_Role || '').trim().toLowerCase() === 'staff';
+    });
+
     listEl.innerHTML = appState.assignSubtasksDraft.map(function (sub, idx) {
-      const staffOptions = appState.staffList.map(function (st) {
+      const staffOptions = staffOnlyList.map(function (st) {
         const fullName = ((st.FirstName || '') + ' ' + (st.LastName || '')).trim() || st.Email;
         const checked = (sub.assignees || []).some(function (a) { return a.userId === st.User_ID || a.email === st.Email; });
         return (
@@ -815,7 +819,7 @@
               ? '<button type="button" data-remove-sub-idx="' + idx + '" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold">ลบ</button>'
               : '') +
           '</div>' +
-          '<div class="flex flex-wrap gap-2">' + (staffOptions || '<span class="text-xs text-slate-400">ไม่พบรายชื่อเจ้าหน้าที่</span>') + '</div>' +
+          '<div class="flex flex-wrap gap-2">' + (staffOptions || '<span class="text-xs text-slate-400">ไม่พบรายชื่อเจ้าหน้าที่ (staff)</span>') + '</div>' +
         '</div>'
       );
     }).join('');
