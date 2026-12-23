@@ -78,7 +78,6 @@
   function formatSheetsTime(val, fallback) {
     if (!val && val !== 0) return fallback || '';
     const str = String(val).trim();
-    // ป้องกันค่า Date serial ของ Google Sheets ที่ติดปี 1899 (เช่น 1899-12-30T02:17:56.000Z)
     if (str.indexOf('1899-12-30') > -1) return '';
     const hmMatch = str.match(/^(\d{1,2}):(\d{2})/);
     if (hmMatch) {
@@ -691,51 +690,69 @@
     }
 
     const drawerEl = document.getElementById('detail-timeline-drawer');
-    document.getElementById('detail-btn-timeline')?.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      drawerEl?.classList.remove('hidden');
-    });
-    document.getElementById('btn-close-timeline-drawer')?.addEventListener('click', function () {
-      drawerEl?.classList.add('hidden');
-    });
-    if (drawerEl && !drawerEl.dataset.boundBackdrop) {
-      drawerEl.dataset.boundBackdrop = '1';
-      drawerEl.addEventListener('click', function (e) {
-        if (e.target === drawerEl) drawerEl.classList.add('hidden');
+    if (actionsEl && !actionsEl.dataset.boundDetailActions) {
+      actionsEl.dataset.boundDetailActions = '1';
+      actionsEl.addEventListener('click', function (e) {
+        const target = e.target.closest('button');
+        if (!target) return;
+        const currentReq = appState.requests.find(function (r) { return r.Req_ID === appState.currentDetailReqId; });
+        if (!currentReq) return;
+
+        if (target.id === 'detail-btn-timeline') {
+          e.preventDefault();
+          e.stopPropagation();
+          drawerEl?.classList.remove('hidden');
+        } else if (target.id === 'detail-btn-outlook') {
+          window.CRA_UI.openOutlookWebCalendar(currentReq);
+        } else if (target.id === 'detail-btn-ics') {
+          window.CRA_UI.downloadRequestIcs(currentReq);
+        } else if (target.id === 'detail-btn-more-info') {
+          openMoreInfoModal(currentReq.Req_ID);
+        } else if (target.id === 'detail-btn-assign') {
+          openAssignModal(currentReq.Req_ID);
+        } else if (target.id === 'detail-btn-deliver') {
+          openDeliverModal(currentReq.Req_ID);
+        } else if (target.id === 'detail-btn-resubmit') {
+          openResubmitModal(currentReq);
+        }
       });
     }
 
-    // ปุ่มคัดลอก / ขยายข้อความ PR และวัตถุประสงค์
-    document.getElementById('btn-copy-pr-copy')?.addEventListener('click', function () {
-      window.CRA_UI.copyToClipboard((req.Service_Details && req.Service_Details.pr && req.Service_Details.pr.copy) || '', 'คัดลอกข้อความ PR แล้ว');
-    });
-    document.getElementById('btn-toggle-pr-copy')?.addEventListener('click', function (e) {
-      const box = document.getElementById('pr-copy-text');
-      if (!box) return;
-      const isExpanded = box.getAttribute('data-expanded') === '1';
-      box.setAttribute('data-expanded', isExpanded ? '0' : '1');
-      box.style.maxHeight = isExpanded ? '11.5rem' : 'none';
-      box.style.overflow = isExpanded ? 'hidden' : 'visible';
-      e.currentTarget.textContent = isExpanded ? 'ดูทั้งหมด' : 'ย่อข้อความ';
-    });
-    document.getElementById('btn-toggle-objective')?.addEventListener('click', function (e) {
-      const box = document.getElementById('req-objective-text');
-      if (!box) return;
-      const isExpanded = box.getAttribute('data-expanded') === '1';
-      box.setAttribute('data-expanded', isExpanded ? '0' : '1');
-      box.style.maxHeight = isExpanded ? '11.5rem' : 'none';
-      box.style.overflow = isExpanded ? 'hidden' : 'visible';
-      e.currentTarget.textContent = isExpanded ? 'ดูทั้งหมด' : 'ย่อข้อความ';
-    });
+    if (drawerEl && !drawerEl.dataset.boundDrawer) {
+      drawerEl.dataset.boundDrawer = '1';
+      drawerEl.addEventListener('click', function (e) {
+        if (e.target === drawerEl || e.target.closest('#btn-close-timeline-drawer')) {
+          drawerEl.classList.add('hidden');
+        }
+      });
+    }
 
-    // ผูกปุ่ม Action
-    document.getElementById('detail-btn-outlook')?.addEventListener('click', function () { window.CRA_UI.openOutlookWebCalendar(req); });
-    document.getElementById('detail-btn-ics')?.addEventListener('click', function () { window.CRA_UI.downloadRequestIcs(req); });
-    document.getElementById('detail-btn-more-info')?.addEventListener('click', function () { openMoreInfoModal(req.Req_ID); });
-    document.getElementById('detail-btn-assign')?.addEventListener('click', function () { openAssignModal(req.Req_ID); });
-    document.getElementById('detail-btn-deliver')?.addEventListener('click', function () { openDeliverModal(req.Req_ID); });
-    document.getElementById('detail-btn-resubmit')?.addEventListener('click', function () { openResubmitModal(req); });
+    // Event delegation สำหรับปุ่มคัดลอก PR และปุ่ม "ดูทั้งหมด / ย่อข้อความ" (กันปุ่มหลุดหลังเรนเดอร์ซ้ำ)
+    if (bodyEl && !bodyEl.dataset.boundDetailBody) {
+      bodyEl.dataset.boundDetailBody = '1';
+      bodyEl.addEventListener('click', function (e) {
+        const currentReq = appState.requests.find(function (r) { return r.Req_ID === appState.currentDetailReqId; });
+
+        if (e.target.closest('#btn-copy-pr-copy')) {
+          const prCopy = (currentReq && currentReq.Service_Details && currentReq.Service_Details.pr && currentReq.Service_Details.pr.copy) || '';
+          window.CRA_UI.copyToClipboard(prCopy, 'คัดลอกข้อความ PR แล้ว');
+          return;
+        }
+
+        const toggleBtn = e.target.closest('#btn-toggle-pr-copy, #btn-toggle-objective');
+        if (toggleBtn) {
+          const isPr = toggleBtn.id === 'btn-toggle-pr-copy';
+          const box = document.getElementById(isPr ? 'pr-copy-text' : 'req-objective-text');
+          if (!box) return;
+          const isExpanded = box.getAttribute('data-expanded') === '1';
+          const nextExpanded = !isExpanded;
+          box.setAttribute('data-expanded', nextExpanded ? '1' : '0');
+          box.style.setProperty('max-height', nextExpanded ? 'none' : '11.5rem', 'important');
+          box.style.setProperty('overflow', nextExpanded ? 'visible' : 'hidden', 'important');
+          toggleBtn.textContent = nextExpanded ? 'ย่อข้อความ' : 'ดูทั้งหมด';
+        }
+      });
+    }
 
     bodyEl?.querySelectorAll('.subtask-status-select').forEach(function (sel) {
       sel.addEventListener('change', async function () {
