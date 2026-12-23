@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRA EdTech | ระบบบริหารจัดการงานบริการเทคโนโลยีการศึกษา ราชวิทยาลัยจุฬาภรณ์</title>
+
+  <!-- Google Fonts Fallback: Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN (Zero-Build) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            craNavy: '#0F172A',
+            craBlue: '#1D4ED8',
+            craOrange: '#EA580C'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Custom Stylesheet & Chulabhorn Likit Font -->
+  <link rel="stylesheet" href="css/style.css" />
+
+  <style>
+    html {
+      font-size: 16px;
+    }
+
+    body {
+      font-family: 'ChulabhornLikitText', 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FFFFFF;
+      color: #0F172A;
+      line-height: 1.6;
+      overflow-x: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    html.dark body {
+      background-color: #0B1120;
+      color: #F8FAFC;
+    }
+
+    .auth-clean-panel {
+      background-color: #FFFFFF;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    html.dark .auth-clean-panel {
+      background-color: #0B1120;
+    }
+
+    .clean-email-input {
+      width: 100%;
+      border-radius: 0.95rem;
+      border: 1.5px solid #CBD5E1;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      padding: 0.85rem 1rem 0.85rem 2.9rem;
+      font-size: 1rem;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+
+    .clean-email-input::placeholder {
+      color: #94A3B8;
+    }
+
+    .clean-email-input:focus {
+      outline: none;
+      border-color: #1D4ED8;
+      background-color: #FFFFFF;
+      box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.12);
+    }
+
+    html.dark .clean-email-input {
+      background-color: #111827;
+      border-color: #334155;
+      color: #F8FAFC;
+    }
+
+    html.dark .clean-email-input:focus {
+      border-color: #3B82F6;
+      background-color: #0F172A;
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.22);
+    }
+
+    .otp-digit-box {
+      width: 100%;
+      height: 3.5rem;
+      border-radius: 0.9rem;
+      border: 1.5px solid #CBD5E1;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: 700;
+      caret-color: #EA580C;
+      transition: border-color 0.18s ease, transform 0.16s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .otp-digit-box:focus {
+      outline: none;
+      border-color: #1D4ED8;
+      background-color: #FFFFFF;
+      transform: translateY(-2px);
+      box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.15);
+    }
+
+    html.dark .otp-digit-box {
+      background-color: #111827;
+      border-color: #334155;
+      color: #FFFFFF;
+    }
+
+    html.dark .otp-digit-box:focus {
+      border-color: #3B82F6;
+      background-color: #0F172A;
+      box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.26);
+    }
+
+    .action-primary-btn {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, #1D4ED8 0%, #2563EB 100%);
+      color: #FFFFFF;
+      border-radius: 0.95rem;
+      box-shadow: 0 12px 24px -10px rgba(29, 78, 216, 0.55);
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  box-shadow 0.22s ease,
+                  filter 0.2s ease;
+    }
+
+    .action-primary-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -130%;
+      width: 65%;
+      height: 100%;
+      background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.28) 50%, transparent 80%);
+      transform: skewX(-22deg);
+      transition: left 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+
+    .action-primary-btn:hover:not(:disabled)::before {
+      left: 145%;
+    }
+
+    .action-primary-btn:hover:not(:disabled) {
+      filter: brightness(1.05);
+      transform: translateY(-2px);
+      box-shadow: 0 18px 30px -10px rgba(29, 78, 216, 0.62);
+    }
+
+    .action-primary-btn:active:not(:disabled) {
+      transform: translateY(0.5px) scale(0.99);
+    }
+
+    .action-primary-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .action-primary-btn:hover .ms-arrow {
+      transform: translateX(4px);
+    }
+
+    .ms-arrow {
+      transition: transform 0.22s ease;
+    }
+
+    .domain-chip {
+      transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.15s ease, color 0.18s ease;
+    }
+
+    .domain-chip:hover {
+      transform: translateY(-1px);
+    }
+
+    .visual-right-panel {
+      position: relative;
+      background: linear-gradient(142deg, #F8FBFF 0%, #EBF3FF 48%, #FFF4EB 100%);
+      overflow: hidden;
+    }
+
+    html.dark .visual-right-panel {
+      background: linear-gradient(142deg, #0D162C 0%, #111F42 52%, #1E1726 100%);
+    }
+
+    #edtech-stage-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    @keyframes floatSoft {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-9px); }
+    }
+
+    @keyframes floatSoftAlt {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(8px); }
+    }
+
+    @keyframes spinVerySlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes pulseDot {
+      0% { box-shadow: 0 0 0 0 rgba(234, 88, 12, 0.55); }
+      70% { box-shadow: 0 0 0 8px rgba(234, 88, 12, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(234, 88, 12, 0); }
+    }
+
+    @keyframes eqWave {
+      0%, 100% { transform: scaleY(0.38); }
+      50% { transform: scaleY(1); }
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(12px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .float-1 { animation: floatSoft 4.8s ease-in-out infinite; }
+    .float-2 { animation: floatSoftAlt 5.4s ease-in-out infinite; }
+    .float-3 { animation: floatSoft 5.1s ease-in-out 0.9s infinite; }
+    .float-4 { animation: floatSoftAlt 4.6s ease-in-out 0.5s infinite; }
+    .orbit-slow { animation: spinVerySlow 32s linear infinite; }
+    .orbit-reverse { animation: spinVerySlow 24s linear infinite reverse; }
+    .pulse-orange { animation: pulseDot 2.2s infinite; }
+    .eq-bar { transform-origin: bottom; animation: eqWave 1.25s ease-in-out infinite; }
+    .modal-pop { animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+    .service-float-chip {
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+    }
+
+    .service-float-chip:hover {
+      transform: translateY(-4px) scale(1.04);
+      box-shadow: 0 16px 32px -12px rgba(29, 78, 216, 0.28);
+    }
+
+    .cra-input {
+      width: 100%;
+      border-radius: 0.85rem;
+      border: 1.5px solid #CBD5E1;
+      background-color: #F8FAFC;
+      color: #0F172A;
+      padding: 0.72rem 0.95rem;
+      font-size: 0.95rem;
+      transition: all 0.2s ease;
+    }
+
+    .cra-input:focus {
+      outline: none;
+      border-color: #1D4ED8;
+      background-color: #FFFFFF;
+      box-shadow: 0 0 0 3.5px rgba(29, 78, 216, 0.14);
+    }
+
+    html.dark .cra-input {
+      background-color: #091021;
+      border-color: #334155;
+      color: #F8FAFC;
+    }
+
+    html.dark .cra-input:focus {
+      border-color: #3B82F6;
+      background-color: #0F172A;
+    }
+
+    /* ปุ่มเลือกสถานะผู้ใช้งาน (นักศึกษา / อาจารย์-บุคลากร) */
+    .usertype-option input:checked + span {
+      border-color: #1D4ED8;
+      background-color: #EFF6FF;
+      color: #1D4ED8;
+      box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+    }
+
+    html.dark .usertype-option input:checked + span {
+      border-color: #3B82F6;
+      background-color: rgba(30, 58, 138, 0.45);
+      color: #93C5FD;
+    }
+
+    .btn-cra-primary {
+      background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
+      color: #FFFFFF;
+      font-weight: 600;
+      border-radius: 0.85rem;
+      box-shadow: 0 10px 22px -8px rgba(29, 78, 216, 0.5);
+      transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .btn-cra-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1.5px);
+    }
+
+    .btn-cra-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .preview-toast {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 9999;
+      padding: 0.95rem 1.25rem;
+      border-radius: 1rem;
+      background: #0F172A;
+      color: #FFFFFF;
+      font-size: 0.92rem;
+      max-width: 25rem;
+      box-shadow: 0 18px 36px -10px rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(96, 165, 250, 0.25);
+      animation: modalPop 0.26s ease both;
+    }
+  </style>
+</head>
+<body data-page="auth" class="min-h-screen w-full antialiased">
+
+  <!-- ====================================================================
+       เลย์เอาต์เต็มจอ (Full-Screen Split Layout)
+       ฝั่งซ้าย: ชื่อระบบ + แอนิเมชัน EdTech | ฝั่งขวา: กล่องล็อกอินโทนคลีน
+       ==================================================================== -->
+  <main class="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12">
+
+    <!-- ==================================================================
+         ฝั่งซ้าย (7 คอลัมน์): Full-Screen Bright CRA EdTech Visual Showcase + ชื่อระบบ
+         ================================================================== -->
+    <section class="lg:col-span-7 visual-right-panel px-6 py-10 sm:px-12 sm:py-12 lg:px-14 xl:px-20 flex flex-col justify-between min-h-[560px] lg:min-h-screen">
+      <canvas id="edtech-stage-canvas" aria-hidden="true"></canvas>
+
+      <div class="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-orange-400/20 dark:bg-orange-500/15 blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-80 h-80 rounded-full bg-blue-500/20 dark:bg-blue-600/20 blur-3xl pointer-events-none"></div>
+
+      <!-- ส่วนบนฝั่งซ้าย: ชื่อระบบและคำอธิบายภาพรวม -->
+      <div class="relative z-10 max-w-2xl mx-auto lg:mx-0 space-y-5 text-center lg:text-left">
+        <div class="flex flex-wrap items-center justify-center lg:justify-start gap-3">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-slate-900/80 border border-blue-200/80 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-sm font-semibold shadow-sm">
+            <span class="w-2 h-2 rounded-full bg-orange-500 pulse-orange"></span>
+            งานเทคโนโลยีการศึกษา • ราชวิทยาลัยจุฬาภรณ์
+          </div>
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl xl:text-[2.5rem] font-bold tracking-normal text-slate-900 dark:text-white pt-1">
+          <span class="block leading-[1.32]">
+            ระบบบริหารจัดการงานบริการ
+          </span>
+          <span class="block leading-[1.35] pt-0.5 pb-1 text-transparent bg-clip-text bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#EA580C]">
+            เทคโนโลยีการศึกษา (CRA EdTech)
+          </span>
+        </h1>
+
+        <p class="text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-[1.75] max-w-xl mx-auto lg:mx-0">
+          ศูนย์รวมบริการผลิตสื่อดิจิทัลเพื่อการศึกษา ยื่นคำขอ ติดตามงานย่อย ซิงก์ปฏิทิน Outlook และรับผลงานออนไลน์ในที่เดียว
+        </p>
+      </div>
+
+      <!-- ส่วนกลางฝั่งซ้าย: เวทีแอนิเมชัน EdTech Hub + การ์ดบริการ 4 ด้านลอยตัว -->
+      <div class="relative z-10 my-8 lg:my-6 flex items-center justify-center">
+        <div class="relative w-full max-w-[560px] h-[320px] sm:h-[360px] flex items-center justify-center">
+
+          <div class="orbit-slow absolute w-64 h-64 sm:w-80 sm:h-80 rounded-full border border-dashed border-blue-400/50 dark:border-blue-400/30"></div>
+          <div class="orbit-reverse absolute w-48 h-48 sm:w-60 sm:h-60 rounded-full border border-orange-400/40 dark:border-orange-400/25"></div>
+
+          <div class="absolute w-40 h-40 rounded-full bg-gradient-to-br from-blue-600/20 via-sky-400/15 to-orange-500/25 blur-xl"></div>
+
+          <!-- ศูนย์กลาง EdTech Hub Card -->
+          <div class="relative z-20 w-40 h-40 sm:w-44 sm:h-44 rounded-[2.1rem] bg-gradient-to-br from-[#1D4ED8] via-[#2563EB] to-[#EA580C] p-[2.5px] shadow-2xl shadow-blue-700/25">
+            <div class="w-full h-full rounded-[31px] bg-white/95 dark:bg-[#0D162C]/95 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+              <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 text-white flex items-center justify-center shadow-lg shadow-blue-600/30 mb-2.5">
+                <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                  <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+                </svg>
+              </div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white leading-tight">CRA EdTech</div>
+              <div class="flex items-end gap-1.5 h-4 mt-2">
+                <span class="eq-bar w-1.5 h-full rounded-full bg-blue-600" style="animation-delay: 0s;"></span>
+                <span class="eq-bar w-1.5 h-full rounded-full bg-orange-500" style="animation-delay: 0.2s;"></span>
+                <span class="eq-bar w-1.5 h-full rounded-full bg-blue-500" style="animation-delay: 0.4s;"></span>
+                <span class="eq-bar w-1.5 h-full rounded-full bg-sky-500" style="animation-delay: 0.15s;"></span>
+                <span class="eq-bar w-1.5 h-full rounded-full bg-orange-400" style="animation-delay: 0.35s;"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- การ์ดลอย 1: ถ่ายภาพนิ่ง -->
+          <div class="float-1 service-float-chip absolute top-2 left-0 sm:left-2 px-4 py-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-blue-100 dark:border-blue-800/70 shadow-lg shadow-blue-900/10 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white leading-tight">ถ่ายภาพนิ่ง</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">พิธีการ &amp; กิจกรรม</div>
+            </div>
+          </div>
+
+          <!-- การ์ดลอย 2: วิดีโอ & ตัดต่อ -->
+          <div class="float-2 service-float-chip absolute top-4 right-0 sm:right-2 px-4 py-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-orange-100 dark:border-orange-800/70 shadow-lg shadow-orange-900/10 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m22 8-6 4 6 4V8Z"/>
+                <rect width="14" height="12" x="2" y="6" rx="2" ry="2"/>
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white leading-tight">วิดีโอ &amp; ตัดต่อ</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">สื่อการสอน &amp; Live</div>
+            </div>
+          </div>
+
+          <!-- การ์ดลอย 3: ผลิตสื่อกราฟิก -->
+          <div class="float-3 service-float-chip absolute bottom-2 left-0 sm:left-4 px-4 py-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-sky-100 dark:border-sky-800/70 shadow-lg shadow-blue-900/10 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/>
+                <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/>
+                <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/>
+                <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white leading-tight">ผลิตสื่อกราฟิก</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">โปสเตอร์ &amp; ออนไลน์</div>
+            </div>
+          </div>
+
+          <!-- การ์ดลอย 4: ข่าวประชาสัมพันธ์ -->
+          <div class="float-4 service-float-chip absolute bottom-3 right-0 sm:right-4 px-4 py-3 rounded-2xl bg-white/95 dark:bg-slate-900/95 border border-amber-100 dark:border-amber-800/70 shadow-lg shadow-orange-900/10 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3 11 18-5v12L3 14v-3z"/>
+                <path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white leading-tight">ประชาสัมพันธ์</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">FB, LINE, Intranet</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ส่วนล่างฝั่งซ้าย: แถบอัตลักษณ์ + ปุ่มประเมินความพึงพอใจ -->
+      <div class="relative z-10 flex flex-wrap items-center justify-center lg:justify-between gap-3 pt-4 border-t border-blue-200/50 dark:border-slate-800/80">
+        <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-[#1D4ED8] to-[#EA580C] text-white text-sm font-semibold shadow-md shadow-blue-600/20">
+          <span>ศูนย์บริการผลิตสื่อดิจิทัล • ราชวิทยาลัยจุฬาภรณ์</span>
+        </div>
+
+        <a href="survey.html?token=demo-survey-token-01" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-700 hover:border-amber-400 text-sm font-semibold text-slate-700 dark:text-slate-200 shadow-sm transition">
+          <svg class="w-4 h-4 text-amber-500 fill-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          แบบประเมินความพึงพอใจ
+        </a>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         ฝั่งขวา (5 คอลัมน์): Clean Light Login Panel
+         ================================================================== -->
+    <section class="lg:col-span-5 auth-clean-panel border-t lg:border-t-0 lg:border-l border-slate-200/80 dark:border-slate-800 px-6 py-6 sm:px-10 sm:py-8 lg:px-12 xl:px-16 flex flex-col justify-between min-h-[600px] lg:min-h-screen">
+
+      <!-- แถบบนฝั่งขวา: แบรนด์ย่อ + ปุ่มสลับธีม -->
+      <header class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1D4ED8] to-[#EA580C] flex items-center justify-center shadow-md shadow-blue-600/20 shrink-0">
+            <svg viewBox="0 0 28 28" class="w-5 h-5" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="3" y="4" width="10" height="10" rx="3" fill="#FFFFFF"/>
+              <circle cx="20" cy="9" r="5" fill="#FED7AA"/>
+              <rect x="3" y="16.5" width="22" height="7.5" rx="3.2" fill="#FFFFFF" fill-opacity="0.95"/>
+            </svg>
+          </div>
+          <div>
+            <div class="text-base font-bold text-slate-900 dark:text-white leading-tight">CRA EdTech</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">ราชวิทยาลัยจุฬาภรณ์</div>
+          </div>
+        </div>
+
+        <button type="button" data-toggle-theme class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium transition" aria-label="สลับโหมดมืด/สว่าง">
+          <svg data-theme-icon="sun" class="w-4 h-4 hidden text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg data-theme-icon="moon" class="w-4 h-4 text-slate-600 dark:text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+          </svg>
+          <span class="hidden sm:inline">สลับธีม</span>
+        </button>
+      </header>
+
+      <!-- พื้นที่กล่องเข้าสู่ระบบตรงกลางฝั่งขวา -->
+      <div class="w-full max-w-md mx-auto my-8 lg:my-auto space-y-6">
+        <div class="space-y-2">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200/80 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-orange-500 pulse-orange"></span>
+            ยืนยันตัวตนผ่านอีเมลองค์กร CRA
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white leading-snug">
+            เข้าสู่ระบบใช้งาน
+          </h2>
+          <p class="text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+            กรอกอีเมลองค์กรเพื่อรับรหัส OTP 6 หลัก ไม่ต้องจำรหัสผ่าน
+          </p>
+        </div>
+
+        <!-- แถบแจ้งเตือนสถานะ -->
+        <div id="auth-status-banner" class="hidden p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-100 text-sm leading-relaxed flex items-start gap-2.5">
+          <svg class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" x2="12" y1="8" y2="12"/>
+            <line x1="12" x2="12.01" y1="16" y2="16"/>
+          </svg>
+          <span id="auth-status-banner-text"></span>
+        </div>
+
+        <!-- ขั้นตอนที่ 1: กรอกอีเมลองค์กร -->
+        <div id="otp-step-email" class="space-y-4">
+          <form id="otp-request-form" class="space-y-4">
+            <div>
+              <label for="otp-email-input" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">
+                อีเมลองค์กรราชวิทยาลัยจุฬาภรณ์
+              </label>
+              <div class="relative">
+                <svg class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="20" height="16" x="2" y="4" rx="2"/>
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+                </svg>
+                <input id="otp-email-input" type="email" required autocomplete="email" placeholder="name@cra.ac.th" class="clean-email-input" />
+              </div>
+              <p id="otp-email-hint" class="hidden text-sm mt-2"></p>
+            </div>
+
+            <!-- ปุ่มลัดเติมโดเมน 1 คลิก -->
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+              <span class="text-slate-500 dark:text-slate-400 text-xs font-medium">เติมด่วน:</span>
+              <button type="button" data-domain-chip="@cra.ac.th" class="domain-chip px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-xs border border-blue-200/80 dark:border-blue-800">@cra.ac.th</button>
+              <button type="button" data-domain-chip="@edu.cra.ac.th" class="domain-chip px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-xs border border-blue-200/80 dark:border-blue-800">@edu.cra.ac.th</button>
+              <button type="button" data-domain-chip="@pccms.ac.th" class="domain-chip px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-xs border border-blue-200/80 dark:border-blue-800">@pccms.ac.th</button>
+            </div>
+
+            <button type="submit" id="btn-send-otp" class="action-primary-btn w-full py-3.5 px-5 flex items-center justify-center gap-2.5 text-base font-semibold">
+              <span>ส่งรหัส OTP 6 หลักทางอีเมล</span>
+              <svg class="ms-arrow w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14"/>
+                <path d="m12 5 7 7-7 7"/>
+              </svg>
+            </button>
+          </form>
+
+          <p class="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2 pt-1">
+            <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+            จดจำการเข้าสู่ระบบ 7 วัน ไม่ต้องกรอก OTP ซ้ำทุกครั้ง
+          </p>
+        </div>
+
+        <!-- ขั้นตอนที่ 2: กรอกรหัส OTP 6 หลัก -->
+        <div id="otp-step-verify" class="hidden space-y-4">
+          <div class="p-4 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs text-blue-700 dark:text-blue-300 font-medium">ส่งรหัส 6 หลักไปที่ Outlook แล้ว:</div>
+              <div id="otp-sent-email-display" class="text-base font-bold text-slate-900 dark:text-white truncate">name@cra.ac.th</div>
+            </div>
+            <button type="button" id="btn-change-email" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-blue-200 dark:border-slate-700 text-xs font-semibold text-blue-700 dark:text-blue-300 shrink-0 transition">
+              เปลี่ยนอีเมล
+            </button>
+          </div>
+
+          <div id="otp-demo-code-hint" class="hidden px-4 py-2.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-sm font-semibold text-center"></div>
+
+          <form id="otp-verify-form" class="space-y-4">
+            <div class="grid grid-cols-6 gap-2.5" aria-label="กรอกรหัส OTP 6 หลัก">
+              <input type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" class="otp-digit-box" aria-label="หลักที่ 1" />
+              <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" aria-label="หลักที่ 2" />
+              <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" aria-label="หลักที่ 3" />
+              <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" aria-label="หลักที่ 4" />
+              <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" aria-label="หลักที่ 5" />
+              <input type="text" inputmode="numeric" maxlength="1" class="otp-digit-box" aria-label="หลักที่ 6" />
+            </div>
+
+            <button type="submit" id="btn-verify-otp" class="action-primary-btn w-full py-3.5 px-5 text-base font-semibold">
+              ยืนยันรหัส OTP และเข้าสู่ระบบ
+            </button>
+
+            <div class="flex items-center justify-between text-sm text-slate-500 dark:text-slate-400">
+              <span>ไม่ได้รับอีเมล? เช็กโฟลเดอร์ Junk</span>
+              <button type="button" id="btn-resend-otp" class="text-blue-700 dark:text-blue-400 hover:underline font-semibold disabled:opacity-50 disabled:cursor-not-allowed">
+                ส่งรหัส OTP อีกครั้ง
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- แผง Demo Mode (แสดงอัตโนมัติเมื่อ API_URL ว่าง) -->
+        <div id="demo-mode-panel" class="hidden p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="inline-flex items-center gap-1.5 font-bold text-orange-600 dark:text-orange-400">
+              <span class="w-2 h-2 rounded-full bg-orange-500 animate-pulse"></span>
+              Demo Mode (ทดลองเข้าใช้งานด่วน)
+            </span>
+            <a href="survey.html?token=demo-survey-token-01" class="text-blue-700 dark:text-blue-400 font-semibold hover:underline">
+              แบบประเมิน →
+            </a>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-demo-role="user" class="py-2.5 px-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition">
+              ผู้ขอรับบริการ
+            </button>
+            <button type="button" data-demo-role="staff" class="py-2.5 px-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 transition">
+              ทีมงาน
+            </button>
+            <button type="button" data-demo-role="supervisor" class="py-2.5 px-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-xs sm:text-sm font-semibold text-white shadow-sm transition">
+              หัวหน้างาน
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- แถบล่างฝั่งขวา: ลิงก์เจ้าหน้าที่, นโยบาย PDPA, Clear Session -->
+      <footer class="pt-5 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500 dark:text-slate-400">
+        <div class="flex flex-wrap items-center gap-4">
+          <button type="button" id="btn-open-staff-login" class="hover:text-blue-700 dark:hover:text-blue-400 transition inline-flex items-center gap-1.5 font-medium">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            สำหรับเจ้าหน้าที่
+          </button>
+
+          <button type="button" data-open-pdpa class="hover:text-emerald-700 dark:hover:text-emerald-400 transition inline-flex items-center gap-1.5 font-medium">
+            <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+            นโยบาย PDPA
+          </button>
+        </div>
+
+        <button type="button" id="btn-clear-session" class="hover:text-rose-600 dark:hover:text-rose-400 transition inline-flex items-center gap-1.5 font-medium">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" x2="9" y1="12" y2="12"/>
+          </svg>
+          Clear session
+        </button>
+      </footer>
+    </section>
+
+  </main>
+
+  <!-- ====================================================================
+       Modal 1: ตั้งค่าโปรไฟล์สั้นๆ ครั้งแรก (สลับคณะ/สังกัดตามประเภทผู้ใช้อัตโนมัติ)
+       ==================================================================== -->
+  <div id="otp-onboarding-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="bg-white dark:bg-[#0D162C] border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl modal-pop">
+      <div class="p-5 sm:p-6 bg-gradient-to-r from-[#1D4ED8] to-[#EA580C] text-white flex items-center justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-lg leading-snug">ข้อมูลติดต่อครั้งแรก (ครั้งเดียวจบ)</h3>
+          <p class="text-sm text-blue-50 mt-0.5">ยืนยันอีเมลองค์กรสำเร็จแล้ว กรอกอีกเพียงเล็กน้อยครับ</p>
+        </div>
+        <button type="button" data-close-onboarding class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition" aria-label="ปิด">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="otp-onboarding-form" class="p-6 space-y-4">
+        <div class="px-4 py-3 rounded-2xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/70 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-xs text-blue-700 dark:text-blue-300 font-semibold">อีเมลองค์กรที่ยืนยันแล้ว</div>
+            <div id="otp-onb-email-display" class="text-base font-bold text-slate-900 dark:text-white truncate">user@cra.ac.th</div>
+          </div>
+          <span id="otp-onb-usertype-badge" class="px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold shrink-0">อาจารย์/บุคลากร</span>
+        </div>
+
+        <!-- เลือกสถานะผู้ใช้งาน -> เปลี่ยนตัวเลือกคณะ/สังกัดอัตโนมัติ -->
+        <div>
+          <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">สถานะผู้ใช้งาน *</label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <label class="usertype-option cursor-pointer">
+              <input type="radio" name="otp-onb-usertype" value="นักศึกษา" class="sr-only" />
+              <span class="flex items-center justify-center py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-semibold text-slate-700 dark:text-slate-300 transition">
+                นักศึกษา
+              </span>
+            </label>
+            <label class="usertype-option cursor-pointer">
+              <input type="radio" name="otp-onb-usertype" value="อาจารย์/บุคลากร" checked class="sr-only" />
+              <span class="flex items-center justify-center py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-semibold text-slate-700 dark:text-slate-300 transition">
+                อาจารย์ / บุคลากร
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="otp-onb-fullname" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">ชื่อ - นามสกุล *</label>
+          <input id="otp-onb-fullname" type="text" required placeholder="เช่น สมชาย ใจดี" class="cra-input" />
+        </div>
+
+        <div>
+          <label id="otp-onb-dept-label" for="otp-onb-department" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">สังกัด *</label>
+          <select id="otp-onb-department" required class="cra-input">
+            <option value="">-- เลือกสังกัด --</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="otp-onb-phone" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">เบอร์โทรติดต่อ <span class="font-normal text-slate-400">(ไม่บังคับ)</span></label>
+          <input id="otp-onb-phone" type="tel" placeholder="เช่น 08X-XXX-XXXX หรือเบอร์ภายใน" class="cra-input" />
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+          <label class="flex items-start gap-3 cursor-pointer">
+            <input id="otp-onb-pdpa" type="checkbox" required class="mt-1 w-4 h-4 rounded text-blue-700 border-slate-300 focus:ring-blue-600" />
+            <span class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+              ยอมรับ
+              <button type="button" data-open-pdpa class="text-blue-700 dark:text-blue-400 font-bold underline">นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)</button>
+              เพื่อใช้ประสานงานบริการสื่อดิจิทัล
+            </span>
+          </label>
+        </div>
+
+        <button type="submit" id="btn-otp-onboarding-submit" class="btn-cra-primary w-full py-3.5 text-base">
+          บันทึกและเริ่มใช้งานทันที
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       Modal 2: สำหรับเจ้าหน้าที่ (เข้าสู่ระบบด้วยอีเมลและรหัสผ่านสำรอง)
+       ==================================================================== -->
+  <div id="staff-login-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="bg-white dark:bg-[#0D162C] border border-slate-200 dark:border-slate-800 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl modal-pop">
+      <div class="p-5 sm:p-6 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-lg">เข้าสู่ระบบสำหรับเจ้าหน้าที่</h3>
+          <p class="text-sm text-blue-100 mt-0.5">ช่องทางสำรองด้วยอีเมลและรหัสผ่าน (Admin / Staff)</p>
+        </div>
+        <button type="button" data-close-staff-modal class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition" aria-label="ปิด">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <form id="login-form" class="p-6 space-y-4">
+        <div>
+          <label for="login-email" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">อีเมลองค์กร</label>
+          <input id="login-email" type="email" required autocomplete="email" placeholder="supervisor@cra.ac.th" class="cra-input" />
+        </div>
+        <div>
+          <label for="login-password" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">รหัสผ่าน</label>
+          <input id="login-password" type="password" required autocomplete="current-password" placeholder="กรอกรหัสผ่าน" class="cra-input" />
+        </div>
+        <button type="submit" id="btn-login-submit" class="btn-cra-primary w-full py-3.5 text-base">
+          เข้าสู่ระบบ
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       Modal 3: นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)
+       ==================================================================== -->
+  <div id="pdpa-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="bg-white dark:bg-[#0D162C] border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl modal-pop">
+      <div class="p-5 sm:p-6 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+            <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="font-bold text-lg leading-snug">นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)</h3>
+            <p class="text-sm text-blue-100">งานเทคโนโลยีการศึกษา ราชวิทยาลัยจุฬาภรณ์</p>
+          </div>
+        </div>
+        <button type="button" data-close-pdpa class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition" aria-label="ปิด">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4 text-base text-slate-700 dark:text-slate-300 leading-relaxed">
+        <div>
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">1. การยืนยันตัวตนด้วยรหัส OTP ผ่านอีเมลองค์กร</h4>
+          <p>ระบบส่งรหัสใช้ครั้งเดียว (OTP 6 หลัก) ไปยังอีเมลองค์กรของท่าน (@cra.ac.th, @edu.cra.ac.th, @pccms.ac.th) เพื่อยืนยันความเป็นเจ้าของบัญชีโดยไม่ต้องจัดเก็บรหัสผ่าน พร้อมจัดเก็บเฉพาะชื่อ-นามสกุล สังกัด เบอร์ติดต่อ และวันเวลาที่ยินยอม PDPA</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">2. วัตถุประสงค์การใช้งาน</h4>
+          <p>ใช้เพื่อประสานงานการผลิตสื่อดิจิทัล ถ่ายภาพนิ่ง วิดีโอ กราฟิก ข่าวประชาสัมพันธ์ แจ้งเตือนสถานะผ่านอีเมลองค์กร ซิงก์ปฏิทิน Outlook และส่งมอบลิงก์ผลงานอย่างถูกต้องตรงตัวผู้รับบริการ</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">3. ความเป็นส่วนตัวของแบบประเมินความพึงพอใจ</h4>
+          <p>แบบประเมินความพึงพอใจออกแบบให้ใช้งานได้โดยไม่ต้องเข้าสู่ระบบ และ<strong>ไม่จัดเก็บหรือเปิดเผยชื่อ-อีเมลของผู้ประเมิน</strong>ให้เจ้าหน้าที่ผู้ปฏิบัติงานเห็น เพื่อส่งเสริมการประเมินอย่างตรงไปตรงมาตามมาตรฐาน PDPA</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">4. สิทธิของเจ้าของข้อมูลส่วนบุคคล</h4>
+          <p>ท่านสามารถติดต่อหัวหน้างานเทคโนโลยีการศึกษา เพื่อขอเข้าถึง แก้ไข หรือขอลบข้อมูลบัญชีผู้ใช้งานของท่านได้ตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562</p>
+        </div>
+      </div>
+
+      <div class="p-5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3 bg-slate-50 dark:bg-slate-900/60">
+        <button type="button" data-close-pdpa class="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          ปิดหน้าต่าง
+        </button>
+        <button type="button" id="btn-accept-pdpa-modal" class="btn-cra-primary px-6 py-2.5 text-sm">
+          รับทราบและยอมรับนโยบาย PDPA
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Core Scripts (GitHub Pages) -->
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+
+  <!-- Motion Canvas & Standalone Preview Support -->
+  <script>
+    window.addEventListener('load', function () {
+      // 1. แคนวาสอนุภาคแสงเคลื่อนไหวบนเวทีฝั่งซ้าย (60fps)
+      (function initStageCanvas() {
+        const canvas = document.getElementById('edtech-stage-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const parent = canvas.parentElement;
+        let width = 0, height = 0, dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const nodes = Array.from({ length: 24 }, function (_, i) {
+          return {
+            x: Math.random(),
+            y: Math.random(),
+            r: 2.2 + Math.random() * 2.8,
+            vx: (Math.random() - 0.5) * 0.00042,
+            vy: (Math.random() - 0.5) * 0.00042,
+            isOrange: i % 3 === 0
+          };
+        });
+
+        function resize() {
+          const rect = parent.getBoundingClientRect();
+          width = rect.width;
+          height = rect.height;
+          canvas.width = Math.max(1, Math.floor(width * dpr));
+          canvas.height = Math.max(1, Math.floor(height * dpr));
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        resize();
+        window.addEventListener('resize', resize);
+
+        function draw() {
+          ctx.clearRect(0, 0, width, height);
+          const isDark = document.documentElement.classList.contains('dark');
+
+          for (let i = 0; i < nodes.length; i++) {
+            const a = nodes[i];
+            a.x += a.vx;
+            a.y += a.vy;
+            if (a.x < 0 || a.x > 1) a.vx *= -1;
+            if (a.y < 0 || a.y > 1) a.vy *= -1;
+
+            const ax = a.x * width;
+            const ay = a.y * height;
+
+            for (let j = i + 1; j < nodes.length; j++) {
+              const b = nodes[j];
+              const bx = b.x * width;
+              const by = b.y * height;
+              const dist = Math.hypot(ax - bx, ay - by);
+              if (dist < 125) {
+                ctx.beginPath();
+                ctx.moveTo(ax, ay);
+                ctx.lineTo(bx, by);
+                ctx.strokeStyle = isDark
+                  ? 'rgba(96, 165, 250, ' + (0.14 * (1 - dist / 125)) + ')'
+                  : 'rgba(29, 78, 216, ' + (0.10 * (1 - dist / 125)) + ')';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
+            }
+
+            ctx.beginPath();
+            ctx.arc(ax, ay, a.r, 0, Math.PI * 2);
+            ctx.fillStyle = a.isOrange
+              ? (isDark ? 'rgba(251, 146, 60, 0.45)' : 'rgba(234, 88, 12, 0.28)')
+              : (isDark ? 'rgba(96, 165, 250, 0.45)' : 'rgba(29, 78, 216, 0.26)');
+            ctx.fill();
+          }
+
+          requestAnimationFrame(draw);
+        }
+
+        draw();
+      })();
+
+      // 2. Standalone Preview Fallback (ทำงานเมื่อเปิดดู Preview โดยยังไม่มี js/api.js)
+      if (!window.CRA_API) {
+        const PREVIEW_STUDENT_DEPTS = [
+          'คณะพยาบาลศาสตร์อัครราชกุมารี',
+          'คณะเทคโนโลยีวิทยาศาสตร์สุขภาพ',
+          'คณะแพทยศาสตร์ศรีสวางควัฒน',
+          'คณะวิทยาศาสตร์',
+          'คณะนวัตกรรมอาหารและโภชนาการ',
+          'คณะวิศวกรรมศาสตร์',
+          'โครงการจัดตั้งคณะเภสัชศาสตร์'
+        ];
+        const PREVIEW_STAFF_DEPTS = [
+          'สำนักงานราชวิทยาลัยจุฬาภรณ์',
+          'วิทยาลัยวิทยาศาสตร์การแพทย์เจ้าฟ้าจุฬาภรณ์',
+          'โรงพยาบาลจุฬาภรณ์',
+          'คณะพยาบาลศาสตร์อัครราชกุมารี',
+          'คณะเทคโนโลยีวิทยาศาสตร์สุขภาพ',
+          'คณะแพทยศาสตร์ศรีสวางควัฒน',
+          'คณะวิทยาศาสตร์',
+          'คณะนวัตกรรมอาหารและโภชนาการ',
+          'คณะวิศวกรรมศาสตร์',
+          'โครงการจัดตั้งคณะเภสัชศาสตร์'
+        ];
+
+        function showPreviewToast(msg) {
+          const old = document.querySelector('.preview-toast');
+          if (old) old.remove();
+          const el = document.createElement('div');
+          el.className = 'preview-toast';
+          el.textContent = msg;
+          document.body.appendChild(el);
+          setTimeout(function () { if (el.parentNode) el.remove(); }, 3600);
+        }
+
+        const demoPanel = document.getElementById('demo-mode-panel');
+        if (demoPanel) demoPanel.classList.remove('hidden');
+
+        const deptSelect = document.getElementById('otp-onb-department');
+        const deptLabel = document.getElementById('otp-onb-dept-label');
+        const badgeEl = document.getElementById('otp-onb-usertype-badge');
+        const typeRadios = document.querySelectorAll('input[name="otp-onb-usertype"]');
+
+        function populatePreviewDepts(userType) {
+          const isStudent = userType === 'นักศึกษา';
+          const list = isStudent ? PREVIEW_STUDENT_DEPTS : PREVIEW_STAFF_DEPTS;
+          if (deptLabel) deptLabel.textContent = isStudent ? 'คณะ *' : 'สังกัด *';
+          if (badgeEl) badgeEl.textContent = isStudent ? 'นักศึกษา' : 'อาจารย์/บุคลากร';
+          deptSelect.innerHTML = '';
+          const ph = document.createElement('option');
+          ph.value = '';
+          ph.textContent = isStudent ? '-- เลือกคณะ --' : '-- เลือกสังกัด --';
+          deptSelect.appendChild(ph);
+          list.forEach(function (d) {
+            const opt = document.createElement('option');
+            opt.value = d;
+            opt.textContent = d;
+            deptSelect.appendChild(opt);
+          });
+        }
+
+        function setPreviewUserType(userType) {
+          typeRadios.forEach(function (r) { r.checked = (r.value === userType); });
+          populatePreviewDepts(userType);
+        }
+
+        typeRadios.forEach(function (r) {
+          r.addEventListener('change', function () {
+            if (r.checked) populatePreviewDepts(r.value);
+          });
+        });
+        setPreviewUserType('อาจารย์/บุคลากร');
+
+        const emailInput = document.getElementById('otp-email-input');
+        const stepEmail = document.getElementById('otp-step-email');
+        const stepVerify = document.getElementById('otp-step-verify');
+        const sentDisplay = document.getElementById('otp-sent-email-display');
+        const demoHint = document.getElementById('otp-demo-code-hint');
+        const otpBoxes = Array.from(document.querySelectorAll('.otp-digit-box'));
+        const onboardingModal = document.getElementById('otp-onboarding-modal');
+        const staffModal = document.getElementById('staff-login-modal');
+        const pdpaModal = document.getElementById('pdpa-modal');
+        let previewEmail = '';
+
+        document.querySelectorAll('[data-domain-chip]').forEach(function (chip) {
+          chip.addEventListener('click', function () {
+            const domain = chip.getAttribute('data-domain-chip');
+            const val = emailInput.value.trim();
+            const prefix = val.indexOf('@') > -1 ? val.split('@')[0] : val;
+            emailInput.value = (prefix || 'somchai.k') + domain;
+            emailInput.focus();
+          });
+        });
+
+        document.getElementById('otp-request-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          const em = emailInput.value.trim().toLowerCase();
+          if (!/@(cra\.ac\.th|edu\.cra\.ac\.th|pccms\.ac\.th)$/.test(em)) {
+            showPreviewToast('กรุณาใช้อีเมล @cra.ac.th, @edu.cra.ac.th หรือ @pccms.ac.th เท่านั้น');
+            return;
+          }
+          previewEmail = em;
+          sentDisplay.textContent = em;
+          demoHint.textContent = 'โหมดพรีวิว: กรอกรหัส OTP ทดลอง 123456';
+          demoHint.classList.remove('hidden');
+          stepEmail.classList.add('hidden');
+          stepVerify.classList.remove('hidden');
+          otpBoxes.forEach(function (b) { b.value = ''; });
+          otpBoxes[0].focus();
+          showPreviewToast('ส่งรหัส OTP 6 หลักไปยัง ' + em + ' เรียบร้อยแล้ว');
+        });
+
+        function checkPreviewOtp() {
+          const code = otpBoxes.map(function (b) { return b.value.trim(); }).join('');
+          if (code.length < 6) return;
+          if (code !== '123456') {
+            showPreviewToast('รหัส OTP ไม่ถูกต้อง (โหมดพรีวิวให้พิมพ์ 123456)');
+            otpBoxes.forEach(function (b) { b.value = ''; });
+            otpBoxes[0].focus();
+            return;
+          }
+          document.getElementById('otp-onb-email-display').textContent = previewEmail;
+          setPreviewUserType(previewEmail.endsWith('@cra.ac.th') ? 'อาจารย์/บุคลากร' : 'นักศึกษา');
+          onboardingModal.classList.remove('hidden');
+        }
+
+        otpBoxes.forEach(function (box, idx) {
+          box.addEventListener('input', function () {
+            const digits = box.value.replace(/\D/g, '');
+            if (digits.length > 1) {
+              digits.slice(0, 6).split('').forEach(function (ch, o) {
+                if (otpBoxes[idx + o]) otpBoxes[idx + o].value = ch;
+              });
+            } else {
+              box.value = digits;
+              if (digits && idx < 5) otpBoxes[idx + 1].focus();
+            }
+            checkPreviewOtp();
+          });
+          box.addEventListener('keydown', function (e) {
+            if (e.key === 'Backspace' && !box.value && idx > 0) otpBoxes[idx - 1].focus();
+          });
+          box.addEventListener('paste', function (e) {
+            e.preventDefault();
+            const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+            pasted.split('').forEach(function (ch, i) { if (otpBoxes[i]) otpBoxes[i].value = ch; });
+            checkPreviewOtp();
+          });
+        });
+
+        document.getElementById('otp-verify-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          checkPreviewOtp();
+        });
+
+        document.getElementById('btn-change-email').addEventListener('click', function () {
+          stepVerify.classList.add('hidden');
+          stepEmail.classList.remove('hidden');
+        });
+
+        document.getElementById('btn-resend-otp').addEventListener('click', function () {
+          showPreviewToast('ส่งรหัส OTP ใหม่ไปที่ ' + previewEmail + ' แล้ว (รหัสพรีวิว: 123456)');
+        });
+
+        document.querySelectorAll('[data-close-onboarding]').forEach(function (btn) {
+          btn.addEventListener('click', function () { onboardingModal.classList.add('hidden'); });
+        });
+        document.getElementById('otp-onboarding-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          onboardingModal.classList.add('hidden');
+          showPreviewToast('โหมดพรีวิว: บันทึกข้อมูลเรียบร้อย พร้อมเข้าสู่หน้า Workspace!');
+        });
+
+        document.getElementById('btn-open-staff-login').addEventListener('click', function () {
+          staffModal.classList.remove('hidden');
+        });
+        document.querySelectorAll('[data-close-staff-modal]').forEach(function (btn) {
+          btn.addEventListener('click', function () { staffModal.classList.add('hidden'); });
+        });
+        document.getElementById('login-form').addEventListener('submit', function (e) {
+          e.preventDefault();
+          staffModal.classList.add('hidden');
+          showPreviewToast('โหมดพรีวิว: ช่องทางเข้าสู่ระบบสำหรับเจ้าหน้าที่พร้อมเชื่อมต่อ js/api.js แล้ว');
+        });
+
+        document.querySelectorAll('[data-open-pdpa]').forEach(function (btn) {
+          btn.addEventListener('click', function () { pdpaModal.classList.remove('hidden'); });
+        });
+        document.querySelectorAll('[data-close-pdpa]').forEach(function (btn) {
+          btn.addEventListener('click', function () { pdpaModal.classList.add('hidden'); });
+        });
+        document.getElementById('btn-accept-pdpa-modal').addEventListener('click', function () {
+          const cb = document.getElementById('otp-onb-pdpa');
+          if (cb) cb.checked = true;
+          pdpaModal.classList.add('hidden');
+          showPreviewToast('บันทึกความยินยอมนโยบาย PDPA เรียบร้อยแล้ว');
+        });
+
+        document.getElementById('btn-clear-session').addEventListener('click', function () {
+          showPreviewToast('ล้างข้อมูลเซสชันเรียบร้อยแล้ว');
+        });
+
+        document.querySelectorAll('[data-demo-role]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            showPreviewToast('โหมดพรีวิว: ปุ่ม "' + btn.textContent.trim() + '" จะพาเข้าสู่หน้า Workspace (app.html) ทันทีเมื่ออัปโหลดครบทุกไฟล์');
+          });
+        });
+
+        document.querySelectorAll('[data-toggle-theme]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const isDark = document.documentElement.classList.toggle('dark');
+            document.querySelectorAll('[data-theme-icon="sun"]').forEach(function (el) { el.classList.toggle('hidden', !isDark); });
+            document.querySelectorAll('[data-theme-icon="moon"]').forEach(function (el) { el.classList.toggle('hidden', isDark); });
+          });
+        });
+      }
+    });
+  </script>
+</body>
+</html>
