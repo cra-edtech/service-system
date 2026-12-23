@@ -427,6 +427,10 @@
   function openEditUserModal(u) {
     document.getElementById('edit-user-id').value = u.User_ID;
     document.getElementById('edit-user-name-display').textContent = u.FirstName + ' ' + u.LastName + ' (' + u.User_ID + ')';
+    const firstInput = document.getElementById('edit-user-firstname');
+    const lastInput = document.getElementById('edit-user-lastname');
+    if (firstInput) firstInput.value = u.FirstName || '';
+    if (lastInput) lastInput.value = u.LastName || '';
     document.getElementById('edit-user-email').value = u.Email || '';
     document.getElementById('edit-user-role').value = u.System_Role || 'user';
     document.getElementById('edit-user-status').value = u.Account_Status || 'Approved';
@@ -550,6 +554,8 @@
       btn.disabled = true;
       const res = await window.CRA_API.updateUserStatus({
         userId: document.getElementById('edit-user-id').value,
+        firstName: document.getElementById('edit-user-firstname')?.value.trim(),
+        lastName: document.getElementById('edit-user-lastname')?.value.trim(),
         email: document.getElementById('edit-user-email').value.trim(),
         department: document.getElementById('edit-user-dept').value,
         systemRole: document.getElementById('edit-user-role').value,
