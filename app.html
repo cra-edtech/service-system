@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 
-  <!-- Tailwind CSS CDN (Zero-Build) + ตั้งค่าฟอนต์จุฬาภรณ์ลิขิตเป็นฟอนต์หลัก -->
+  <!-- Tailwind CSS CDN (Zero-Build) -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -34,10 +34,10 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
-  <!-- Custom Stylesheet & ฟอนต์พระราชทาน Chulabhorn Likit Text -->
-  <link rel="stylesheet" href="css/style.css?v=2572" />
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="css/style.css?v=2573" />
 
-  <!-- ตั้งค่า Dark Mode ตั้งแต่ก่อนเรนเดอร์เพื่อป้องกันหน้าจอกระพริบ -->
+  <!-- ตั้งค่า Dark Mode ก่อนเรนเดอร์เพื่อลดอาการกระพริบ -->
   <script>
     (function () {
       try {
@@ -53,9 +53,6 @@
   </script>
 
   <style>
-    /* ======================================================================
-       บังคับใช้ฟอนต์จุฬาภรณ์ลิขิต (ChulabhornLikitText) และสี Dark Mode ชัดเจน
-       ====================================================================== */
     html, body, input, select, textarea, button {
       font-family: 'ChulabhornLikitText', 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
     }
@@ -78,7 +75,6 @@
       border-color: #1E293B;
     }
 
-    /* เมนูด้านข้าง */
     .nav-item {
       display: flex;
       align-items: center;
@@ -102,7 +98,6 @@
       box-shadow: 0 8px 18px -6px rgba(29, 78, 216, 0.45);
     }
 
-    /* การ์ด Bento */
     .bento-card {
       background-color: #FFFFFF;
       border: 1px solid #E2E8F0;
@@ -121,7 +116,6 @@
       box-shadow: 0 18px 32px -12px rgba(29, 78, 216, 0.16);
     }
 
-    /* ช่องกรอกข้อมูลขนาดใหญ่ อ่านสบายตา */
     .cra-input {
       width: 100%;
       border-radius: 0.85rem;
@@ -148,7 +142,6 @@
       box-shadow: 0 0 0 3.5px rgba(59, 130, 246, 0.25);
     }
 
-    /* ปุ่มหลัก */
     .btn-cra-primary {
       background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
       color: #FFFFFF;
@@ -164,15 +157,11 @@
     }
     .btn-cra-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
-    /* การ์ดเลือกบริการ (Wizard ขั้นที่ 1) */
     .service-select-card {
       cursor: pointer;
       transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    .service-select-card:hover {
-      transform: translateY(-2px);
-      border-color: #93C5FD;
-    }
+    .service-select-card:hover { transform: translateY(-2px); border-color: #93C5FD; }
     .service-select-card.selected {
       border-color: #1D4ED8;
       background-color: #EFF6FF;
@@ -188,12 +177,8 @@
       transform: scale(0.7);
       transition: all 0.18s ease;
     }
-    .service-select-card.selected .svc-check-badge {
-      opacity: 1;
-      transform: scale(1);
-    }
+    .service-select-card.selected .svc-check-badge { opacity: 1; transform: scale(1); }
 
-    /* Stepper Indicator (Wizard 4 ขั้นตอน) */
     .wizard-step-btn {
       display: flex;
       flex-direction: column;
@@ -220,11 +205,7 @@
       color: #64748B;
       transition: all 0.22s ease;
     }
-    html.dark .wizard-step-circle {
-      border-color: #334155;
-      background-color: #0F172A;
-      color: #94A3B8;
-    }
+    html.dark .wizard-step-circle { border-color: #334155; background-color: #0F172A; color: #94A3B8; }
     .wizard-step-btn.active .wizard-step-circle {
       border-color: #1D4ED8;
       background-color: #1D4ED8;
@@ -237,20 +218,13 @@
       background-color: #10B981;
       color: #FFFFFF;
     }
-    .wizard-step-label {
-      font-size: 0.85rem;
-      font-weight: 600;
-      color: #64748B;
-      text-align: center;
-      transition: color 0.2s ease;
-    }
+    .wizard-step-label { font-size: 0.85rem; font-weight: 600; color: #64748B; text-align: center; }
     html.dark .wizard-step-label { color: #94A3B8; }
     .wizard-step-btn.active .wizard-step-label { color: #1D4ED8; }
     html.dark .wizard-step-btn.active .wizard-step-label { color: #60A5FA; }
     .wizard-step-btn.completed .wizard-step-label { color: #059669; }
     html.dark .wizard-step-btn.completed .wizard-step-label { color: #34D399; }
 
-    /* แท็บแยกบริการ (Wizard ขั้นที่ 3) */
     .svc-tab-btn {
       display: inline-flex;
       align-items: center;
@@ -265,19 +239,7 @@
       transition: all 0.18s ease;
       cursor: pointer;
     }
-    html.dark .svc-tab-btn {
-      border-color: #334155;
-      background-color: #0F172A;
-      color: #CBD5E1;
-    }
-    .svc-tab-btn:hover {
-      border-color: #93C5FD;
-      background-color: #FFFFFF;
-    }
-    html.dark .svc-tab-btn:hover {
-      border-color: #3B82F6;
-      background-color: #1E293B;
-    }
+    html.dark .svc-tab-btn { border-color: #334155; background-color: #0F172A; color: #CBD5E1; }
     .svc-tab-btn.active {
       border-color: #1D4ED8;
       background: linear-gradient(135deg, #1D4ED8 0%, #2563EB 100%);
@@ -285,7 +247,6 @@
       box-shadow: 0 6px 14px -5px rgba(29, 78, 216, 0.45);
     }
 
-    /* ปฏิทิน */
     .cal-day-cell { min-height: 6.2rem; transition: background-color 0.15s ease; }
     @media (max-width: 640px) {
       .cal-day-cell { min-height: 4.5rem; }
@@ -300,9 +261,7 @@
 
   <div class="min-h-screen flex">
 
-    <!-- ==================================================================
-         Sidebar Navigation
-         ================================================================== -->
+    <!-- Sidebar Navigation -->
     <aside id="app-sidebar" class="no-print fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-white dark:bg-[#0F172A] border-r border-slate-200/90 dark:border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shrink-0">
       <div class="p-5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2">
         <div class="flex items-center gap-3 min-w-0">
@@ -395,9 +354,7 @@
       </div>
     </aside>
 
-    <!-- ==================================================================
-         Main Content Wrapper
-         ================================================================== -->
+    <!-- Main Content Wrapper -->
     <div class="flex-1 min-w-0 flex flex-col">
       <header id="app-topbar" class="no-print sticky top-0 z-30 bg-white/90 dark:bg-[#0F172A]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
@@ -416,7 +373,6 @@
             <span class="hidden sm:inline">รีเฟรช</span>
           </button>
 
-          <!-- ปุ่มสลับ Night Mode แยกอิสระ (ไม่มี data-toggle-theme เพื่อป้องกันสลับเบิ้ลกับ api.js) -->
           <button type="button" id="btn-app-theme-toggle" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 text-sm font-medium transition" aria-label="สลับโหมดมืด/สว่าง">
             <svg id="app-theme-icon-sun" class="w-4 h-4 hidden text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="4"/>
@@ -435,11 +391,9 @@
         </div>
       </header>
 
-      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+      <main id="app-main" class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
 
-        <!-- ==============================================================
-             VIEW 1: รายการคำขอรับบริการ
-             ============================================================== -->
+        <!-- VIEW 1: รายการคำขอรับบริการ -->
         <section id="view-requests" class="space-y-6 animate-fade-in">
           <div id="requests-summary-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"></div>
 
@@ -477,13 +431,11 @@
           <div id="requests-list-container" class="space-y-4"></div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 1.5: หน้าดูรายละเอียดคำขอเต็มหน้า (3 คอลัมน์ ไม่ใช้กล่อง Modal)
-             ============================================================== -->
-        <section id="view-request-detail" class="hidden space-y-6 animate-fade-in max-w-none">
-          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+        <!-- VIEW 1.5: หน้าดูรายละเอียดคำขอเต็มหน้า (3 คอลัมน์) -->
+        <section id="view-request-detail" class="hidden space-y-6 animate-fade-in">
+          <div class="bento-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div class="flex flex-col sm:flex-row sm:items-start gap-3.5 min-w-0">
-              <button type="button" id="btn-back-from-detail" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm font-semibold inline-flex items-center gap-2 transition shrink-0 self-start">
+              <button type="button" id="btn-back-from-detail" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm font-semibold inline-flex items-center gap-2 transition shrink-0 self-start">
                 <i data-lucide="arrow-left" class="w-4 h-4"></i>
                 <span>กลับหน้ารายการ</span>
               </button>
@@ -499,16 +451,12 @@
             <div id="detail-page-actions" class="flex flex-wrap items-center gap-2 shrink-0"></div>
           </div>
 
-          <div id="detail-page-body" class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-0 items-start lg:divide-x lg:divide-slate-200 dark:lg:divide-slate-800"></div>
+          <div id="detail-page-body" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"></div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 2: ยื่นคำขอรับบริการใหม่ (Step-by-Step Wizard 4 ขั้นตอน + แท็บแยกบริการ)
-             ============================================================== -->
+        <!-- VIEW 2: ยื่นคำขอรับบริการใหม่ -->
         <section id="view-new-request" class="hidden space-y-6 animate-fade-in">
           <div id="wizard-card-container" class="bento-card overflow-hidden">
-
-            <!-- Header ของ Wizard -->
             <div class="p-6 sm:p-7 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -519,7 +467,6 @@
               </div>
             </div>
 
-            <!-- แถบ Progress Stepper 4 ขั้นตอน -->
             <div class="px-4 sm:px-10 py-6 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
               <div class="relative max-w-3xl mx-auto">
                 <div class="absolute top-5 left-[12.5%] right-[12.5%] h-1 rounded-full bg-slate-200 dark:bg-slate-700"></div>
@@ -547,10 +494,6 @@
             </div>
 
             <form id="new-request-form" novalidate class="p-5 sm:p-8 lg:p-10">
-
-              <!-- ========================================================
-                   ขั้นที่ 1: เลือกบริการที่ต้องการ
-                   ======================================================== -->
               <div id="wizard-panel-1" class="space-y-6 animate-fade-in">
                 <div class="text-center max-w-2xl mx-auto space-y-1.5">
                   <h3 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">วันนี้ต้องการให้ทีมงานช่วยด้านใดบ้าง?</h3>
@@ -575,9 +518,6 @@
                 </div>
               </div>
 
-              <!-- ========================================================
-                   ขั้นที่ 2: ข้อมูลทั่วไปของโครงการ
-                   ======================================================== -->
               <div id="wizard-panel-2" class="hidden space-y-6 animate-fade-in">
                 <div class="space-y-1">
                   <h3 class="text-xl font-bold text-slate-900 dark:text-white">กรอกข้อมูลทั่วไปของงาน / โครงการ</h3>
@@ -604,13 +544,11 @@
                   <textarea id="req-objective" rows="3" required placeholder="ระบุรายละเอียดกลุ่มเป้าหมาย กำหนดการสำคัญ หรือข้อความที่ต้องการสื่อสาร..." class="cra-input"></textarea>
                 </div>
 
-                <!-- แจ้งเมื่อเลือกเฉพาะงานออนไลน์ -->
                 <div id="online-only-notice" class="hidden p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 flex items-center gap-3 text-sm sm:text-base text-emerald-800 dark:text-emerald-200">
                   <i data-lucide="info" class="w-5 h-5 text-emerald-600 shrink-0"></i>
                   <span>บริการที่เลือกเป็น<strong>งานออนไลน์</strong> ไม่จำเป็นต้องระบุวันเวลาและสถานที่ลงพื้นที่ถ่ายทำครับ</span>
                 </div>
 
-                <!-- แสดงเฉพาะเมื่อเลือกงานลงพื้นที่ (ถ่ายภาพนิ่ง / วิดีโอและตัดต่อ) -->
                 <div id="onsite-schedule-section" class="hidden p-5 sm:p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4">
                   <div class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                     <i data-lucide="map-pin" class="w-5 h-5 text-blue-600"></i>
@@ -636,14 +574,13 @@
                   </div>
                 </div>
 
-                <!-- กำหนดวัน + ช่องแนบลิงก์รวมช่องเดียวเปลี่ยนชื่ออัตโนมัติ -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
-                    <label id="label-deadline" for="req-deadline" class="block text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 mb-2">กำหนดวันรับผลงาน (Deadline) *</label>
+                    <label for="req-deadline" class="block text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 mb-2">กำหนดวันรับผลงาน (Deadline) *</label>
                     <input id="req-deadline" type="date" required class="cra-input" />
                   </div>
                   <div>
-                    <label id="label-reference-link" for="req-reference-link" class="block text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 mb-2">ลิงก์ไฟล์ประกอบ / กำหนดการ / รูปภาพอ้างอิง <span class="font-normal text-slate-400 text-sm">(ไม่บังคับ)</span></label>
+                    <label for="req-reference-link" class="block text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 mb-2">ลิงก์ไฟล์ประกอบ / กำหนดการ / รูปภาพอ้างอิง <span class="font-normal text-slate-400 text-sm">(ไม่บังคับ)</span></label>
                     <input id="req-reference-link" type="url" placeholder="https://onedrive.live.com/... หรือ Google Drive" class="cra-input" />
                   </div>
                 </div>
@@ -659,9 +596,6 @@
                 </div>
               </div>
 
-              <!-- ========================================================
-                   ขั้นที่ 3: รายละเอียดเฉพาะแต่ละบริการ (แสดงทีละแท็บ!)
-                   ======================================================== -->
               <div id="wizard-panel-3" class="hidden space-y-6 animate-fade-in">
                 <div class="space-y-1.5">
                   <h3 class="text-xl font-bold text-slate-900 dark:text-white">ระบุสเปกงานทีละบริการ</h3>
@@ -670,16 +604,12 @@
 
                 <div id="wizard-service-tabs" class="flex flex-wrap items-center gap-2.5 pb-4 border-b border-slate-200 dark:border-slate-800"></div>
 
-                <div class="min-h-[260px]">
-                  <!-- แท็บ 1: ถ่ายภาพนิ่ง -->
-                  <div id="fields-photo" class="hidden p-6 sm:p-7 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/80 space-y-5">
-                    <div class="font-bold text-lg text-blue-800 dark:text-blue-300 flex items-center gap-2.5">
-                      <span class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center"><i data-lucide="camera" class="w-5 h-5"></i></span>
-                      รายละเอียดงานถ่ายภาพนิ่ง
-                    </div>
+                <div class="min-h-[240px]">
+                  <div id="fields-photo" class="hidden p-6 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/80 space-y-5">
+                    <div class="font-bold text-lg text-blue-800 dark:text-blue-300">รายละเอียดงานถ่ายภาพนิ่ง</div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                       <div>
-                        <label for="photo-style" class="block text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">รูปแบบบรรยากาศภาพ</label>
+                        <label for="photo-style" class="block text-sm font-semibold mb-2">รูปแบบบรรยากาศภาพ</label>
                         <select id="photo-style" class="cra-input">
                           <option value="พิธีการ/ทางการ">พิธีการ / ทางการ</option>
                           <option value="กิจกรรม/เป็นกันเอง">กิจกรรม / บรรยากาศเป็นกันเอง</option>
@@ -688,102 +618,34 @@
                         </select>
                       </div>
                       <div>
-                        <label for="photo-focus" class="block text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">จุดเน้นหรือภาพสำคัญที่ต้องเก็บ</label>
+                        <label for="photo-focus" class="block text-sm font-semibold mb-2">จุดเน้นหรือภาพสำคัญที่ต้องเก็บ</label>
                         <input id="photo-focus" type="text" placeholder="เช่น ภาพประธานเปิดงาน, ภาพรับรางวัล, ภาพหมู่" class="cra-input" />
                       </div>
                     </div>
                   </div>
 
-                  <!-- แท็บ 2: วิดีโอและตัดต่อ -->
-                  <div id="fields-video" class="hidden p-6 sm:p-7 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/80 space-y-5">
-                    <div class="font-bold text-lg text-orange-800 dark:text-orange-300 flex flex-wrap items-center gap-2.5">
-                      <span class="w-9 h-9 rounded-xl bg-orange-600 text-white flex items-center justify-center"><i data-lucide="video" class="w-5 h-5"></i></span>
-                      รายละเอียดงานถ่ายวิดีโอและตัดต่อ
-                      <span class="text-sm font-normal text-orange-700/80 dark:text-orange-400">(เลือกได้มากกว่า 1 รูปแบบ)</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <label class="flex items-start gap-3 p-4 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-orange-200/80 dark:border-orange-800/60 cursor-pointer hover:border-orange-400 transition">
-                        <input type="checkbox" class="video-format-cb mt-1 w-4 h-4 rounded text-orange-600" value="คลิปสั้น (Highlight / Reels)" data-target="video-short-extra" />
-                        <div class="flex-1 space-y-2">
-                          <div class="text-base font-semibold text-slate-800 dark:text-slate-100">คลิปสั้น (Highlight / Reels / TikTok)</div>
-                          <div id="video-short-extra" class="hidden flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                            <span>ความยาวไม่เกิน</span>
-                            <input id="video-short-max-min" type="number" min="1" placeholder="เช่น 2" class="cra-input !py-1.5 !px-2.5 !w-24 !text-sm" />
-                            <span>นาที</span>
-                          </div>
-                        </div>
+                  <div id="fields-video" class="hidden p-6 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/80 space-y-5">
+                    <div class="font-bold text-lg text-orange-800 dark:text-orange-300">รายละเอียดงานถ่ายวิดีโอและตัดต่อ</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
+                        <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="คลิปสั้น (Highlight / Reels)" />
+                        <span class="text-sm font-semibold">คลิปสั้น (Highlight / Reels / TikTok)</span>
                       </label>
-
-                      <label class="flex items-start gap-3 p-4 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-orange-200/80 dark:border-orange-800/60 cursor-pointer hover:border-orange-400 transition">
-                        <input type="checkbox" class="video-format-cb mt-1 w-4 h-4 rounded text-orange-600" value="บันทึกวิดีโอฉบับเต็มตลอดงาน" data-target="video-long-extra" />
-                        <div class="flex-1 space-y-2">
-                          <div class="text-base font-semibold text-slate-800 dark:text-slate-100">บันทึกวิดีโอฉบับเต็ม (Full Lecture / Event)</div>
-                          <div id="video-long-extra" class="hidden flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                            <span>ความยาวไม่เกิน</span>
-                            <input id="video-long-max-min" type="number" min="1" placeholder="เช่น 60" class="cra-input !py-1.5 !px-2.5 !w-24 !text-sm" />
-                            <span>นาที</span>
-                          </div>
-                        </div>
+                      <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
+                        <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="บันทึกวิดีโอฉบับเต็มตลอดงาน" />
+                        <span class="text-sm font-semibold">บันทึกวิดีโอฉบับเต็ม</span>
                       </label>
-
-                      <label class="flex items-start gap-3 p-4 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-orange-200/80 dark:border-orange-800/60 cursor-pointer hover:border-orange-400 transition">
-                        <input type="checkbox" class="video-format-cb mt-1 w-4 h-4 rounded text-orange-600" value="สื่อการสอน (e-Learning / สตูดิโอ)" data-target="video-elearn-extra" />
-                        <div class="flex-1 space-y-2">
-                          <div class="text-base font-semibold text-slate-800 dark:text-slate-100">สื่อการสอน / บรรยายในสตูดิโอ</div>
-                          <div id="video-elearn-extra" class="hidden flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                            <span>ความยาวไม่เกิน</span>
-                            <input id="video-elearn-max-min" type="number" min="1" placeholder="เช่น 30" class="cra-input !py-1.5 !px-2.5 !w-24 !text-sm" />
-                            <span>นาที</span>
-                          </div>
-                        </div>
+                      <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
+                        <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="สื่อการสอน (e-Learning / สตูดิโอ)" />
+                        <span class="text-sm font-semibold">สื่อการสอน / บรรยายในสตูดิโอ</span>
                       </label>
-
-                      <label class="flex items-start gap-3 p-4 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-orange-200/80 dark:border-orange-800/60 cursor-pointer hover:border-orange-400 transition">
-                        <input type="checkbox" class="video-format-cb mt-1 w-4 h-4 rounded text-orange-600" value="ถ่ายทอดสด (Live Streaming)" data-target="video-live-extra" />
-                        <div class="flex-1 space-y-3">
-                          <div class="text-base font-semibold text-slate-800 dark:text-slate-100">ถ่ายทอดสด (Live Streaming)</div>
-                          <div id="video-live-extra" class="hidden space-y-3 pt-1 text-sm text-slate-600 dark:text-slate-300">
-                            <div class="font-medium text-slate-700 dark:text-slate-200">เลือกช่องทางที่ต้องการถ่ายทอดสด (เลือกได้หลายช่องทาง):</div>
-
-                            <div class="space-y-1.5">
-                              <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox" class="live-channel-cb w-4 h-4 rounded text-orange-600" value="Facebook" data-detail-id="live-detail-facebook" />
-                                <span class="font-semibold text-blue-700 dark:text-blue-400">Facebook Live</span>
-                              </label>
-                              <input id="live-detail-facebook" type="text" placeholder="ระบุชื่อเพจ / ลิงก์เพจ เช่น เพจราชวิทยาลัยจุฬาภรณ์" class="hidden cra-input !py-2 !px-3 !text-sm" />
-                            </div>
-
-                            <div class="space-y-1.5">
-                              <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox" class="live-channel-cb w-4 h-4 rounded text-orange-600" value="YouTube" data-detail-id="live-detail-youtube" />
-                                <span class="font-semibold text-rose-600 dark:text-rose-400">YouTube Live</span>
-                              </label>
-                              <input id="live-detail-youtube" type="text" placeholder="ระบุชื่อช่อง / ลิงก์ช่อง YouTube" class="hidden cra-input !py-2 !px-3 !text-sm" />
-                            </div>
-
-                            <div class="space-y-1.5">
-                              <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox" class="live-channel-cb w-4 h-4 rounded text-orange-600" value="Microsoft Teams" data-detail-id="live-detail-teams" />
-                                <span class="font-semibold text-indigo-600 dark:text-indigo-400">Microsoft Teams</span>
-                              </label>
-                              <input id="live-detail-teams" type="text" placeholder="ระบุชื่อทีม / ห้องประชุม / ลิงก์ Teams" class="hidden cra-input !py-2 !px-3 !text-sm" />
-                            </div>
-
-                            <div class="space-y-1.5">
-                              <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="checkbox" class="live-channel-cb w-4 h-4 rounded text-orange-600" value="Zoom / อื่นๆ" data-detail-id="live-detail-other" />
-                                <span class="font-semibold text-slate-700 dark:text-slate-300">Zoom / ช่องทางอื่นๆ</span>
-                              </label>
-                              <input id="live-detail-other" type="text" placeholder="ระบุแพลตฟอร์มและรายละเอียดห้อง/ช่องทาง" class="hidden cra-input !py-2 !px-3 !text-sm" />
-                            </div>
-                          </div>
-                        </div>
+                      <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
+                        <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="ถ่ายทอดสด (Live Streaming)" />
+                        <span class="text-sm font-semibold">ถ่ายทอดสด (Live Streaming)</span>
                       </label>
                     </div>
-
-                    <div id="video-edit-wrap" class="hidden pt-4 border-t border-orange-200/70 dark:border-orange-800/50">
-                      <label for="video-edit" class="block text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">ความต้องการด้านการตัดต่อ</label>
+                    <div>
+                      <label for="video-edit" class="block text-sm font-semibold mb-2">ความต้องการด้านการตัดต่อ</label>
                       <select id="video-edit" class="cra-input sm:max-w-lg">
                         <option value="ต้องการให้ตัดต่อสำเร็จรูป">ต้องการให้ตัดต่อสำเร็จรูปพร้อมกราฟิก/ซับไตเติล</option>
                         <option value="รับไฟล์ต้นฉบับพร้อมตัดต่อย้อนหลัง">รับไฟล์ต้นฉบับและตัดต่อสรุปย้อนหลัง</option>
@@ -792,111 +654,52 @@
                     </div>
                   </div>
 
-                  <!-- แท็บ 3: สื่อกราฟิก -->
-                  <div id="fields-graphic" class="hidden p-6 sm:p-7 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/80 space-y-5">
+                  <div id="fields-graphic" class="hidden p-6 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/80 space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                      <div class="font-bold text-lg text-purple-800 dark:text-purple-300 flex items-center gap-2.5">
-                        <span class="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center"><i data-lucide="palette" class="w-5 h-5"></i></span>
-                        รายละเอียดงานผลิตสื่อกราฟิก
-                      </div>
-                      <button type="button" id="btn-add-graphic-item" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 shadow-sm transition">
-                        <i data-lucide="plus" class="w-4 h-4"></i> เพิ่มชิ้นงานกราฟิก
-                      </button>
+                      <div class="font-bold text-lg text-purple-800 dark:text-purple-300">รายละเอียดงานผลิตสื่อกราฟิก</div>
+                      <button type="button" id="btn-add-graphic-item" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold">+ เพิ่มชิ้นงานกราฟิก</button>
                     </div>
-                    <p class="text-sm text-purple-900/80 dark:text-purple-200/80">เลือกช่องทางเผยแพร่ก่อน แล้วระบบจะแสดงขนาดมาตรฐานของช่องทางนั้นให้เลือกอัตโนมัติ (เพิ่มได้หลายชิ้น)</p>
-                    <div id="graphic-items-list" class="space-y-3.5"></div>
+                    <div id="graphic-items-list" class="space-y-3"></div>
                   </div>
 
-                  <!-- แท็บ 4: ข่าวประชาสัมพันธ์ -->
-                  <div id="fields-pr" class="hidden p-6 sm:p-7 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/80 space-y-5">
-                    <div class="font-bold text-lg text-emerald-800 dark:text-emerald-300 flex items-center gap-2.5">
-                      <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center"><i data-lucide="megaphone" class="w-5 h-5"></i></span>
-                      รายละเอียดงานเผยแพร่ข่าวประชาสัมพันธ์
+                  <div id="fields-pr" class="hidden p-6 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/80 space-y-5">
+                    <div class="font-bold text-lg text-emerald-800 dark:text-emerald-300">รายละเอียดงานเผยแพร่ข่าวประชาสัมพันธ์</div>
+                    <div class="flex flex-wrap gap-2.5">
+                      <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 text-sm font-semibold cursor-pointer">
+                        <input type="checkbox" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="Facebook" /> Facebook
+                      </label>
+                      <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 text-sm font-semibold cursor-pointer">
+                        <input type="checkbox" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="Instagram" /> Instagram
+                      </label>
+                      <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 text-sm font-semibold cursor-pointer">
+                        <input type="checkbox" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="LINE OA" /> LINE OA
+                      </label>
+                      <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/60 text-sm font-semibold cursor-pointer">
+                        <input type="checkbox" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="Intranet" /> Intranet
+                      </label>
                     </div>
-
-                    <div class="space-y-4">
-                      <div>
-                        <label class="block text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200 mb-2.5">ช่องทางที่ต้องการเผยแพร่ (เลือกได้มากกว่า 1 ช่องทาง) *</label>
-                        <div class="space-y-3">
-                          <div class="p-4 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-emerald-200/80 dark:border-emerald-800/60 space-y-3">
-                            <label class="inline-flex items-center gap-2.5 text-base font-semibold cursor-pointer">
-                              <input type="checkbox" id="pr-channel-fb-cb" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="Facebook" />
-                              <span>Facebook</span>
-                            </label>
-                            <div id="pr-fb-pages-wrap" class="hidden pl-6 flex flex-wrap gap-2.5">
-                              <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-sm font-medium cursor-pointer">
-                                <input type="checkbox" class="pr-fb-page-cb w-4 h-4 rounded text-emerald-600" value="สำนักบริหารการศึกษาและบริการวิชาการ" />
-                                <span>เพจสำนักบริหารการศึกษาและบริการวิชาการ</span>
-                              </label>
-                              <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 text-sm font-medium cursor-pointer">
-                                <input type="checkbox" class="pr-fb-page-cb w-4 h-4 rounded text-emerald-600" value="CRA Library" />
-                                <span>เพจ CRA Library</span>
-                              </label>
-                            </div>
-                          </div>
-
-                          <div class="flex flex-wrap gap-2.5">
-                            <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-emerald-200/80 dark:border-emerald-800/60 text-sm sm:text-base font-semibold cursor-pointer hover:border-emerald-400 transition">
-                              <input type="checkbox" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="Instagram (CRA Library)" />
-                              <span>Instagram (CRA Library)</span>
-                            </label>
-                            <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-emerald-200/80 dark:border-emerald-800/60 text-sm sm:text-base font-semibold cursor-pointer hover:border-emerald-400 transition">
-                              <input type="checkbox" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="LINE OA (CRA Library)" />
-                              <span>LINE OA (CRA Library)</span>
-                            </label>
-                            <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-emerald-200/80 dark:border-emerald-800/60 text-sm sm:text-base font-semibold cursor-pointer hover:border-emerald-400 transition">
-                              <input type="checkbox" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="Intranet (สำนักบริหารการศึกษาและบริการ)" />
-                              <span>Intranet (สำนักบริหารการศึกษาและบริการ)</span>
-                            </label>
-                            <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-emerald-200/80 dark:border-emerald-800/60 text-sm sm:text-base font-semibold cursor-pointer hover:border-emerald-400 transition">
-                              <input type="checkbox" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="เว็บไซต์" />
-                              <span>เว็บไซต์</span>
-                            </label>
-                            <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-emerald-200/80 dark:border-emerald-800/60 text-sm sm:text-base font-semibold cursor-pointer hover:border-emerald-400 transition">
-                              <input type="checkbox" id="pr-channel-other-cb" class="pr-channel-cb w-4 h-4 rounded text-emerald-600" value="อื่นๆ" />
-                              <span>อื่นๆ</span>
-                            </label>
-                          </div>
-                        </div>
-                        <input id="pr-channel-other-text" type="text" placeholder="ระบุช่องทางอื่นๆ เพิ่มเติม..." class="hidden cra-input mt-3 sm:max-w-md" />
-                      </div>
-
-                      <div>
-                        <label for="pr-copy" class="block text-sm sm:text-base font-semibold text-slate-700 dark:text-slate-200 mb-2">ข้อความประชาสัมพันธ์เบื้องต้น (Caption)</label>
-                        <textarea id="pr-copy" rows="3" placeholder="สรุปใจความสำคัญ วันเวลา ลิงก์ลงทะเบียน หรือข้อความที่ต้องการโพสต์..." class="cra-input"></textarea>
-                      </div>
-
-                      <div class="p-3.5 rounded-xl bg-white/80 dark:bg-slate-900/60 border border-emerald-200/70 dark:border-emerald-800/50 text-sm text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
-                        <span>หากมีไฟล์โปสเตอร์/สื่อที่เตรียมมาเองแล้ว สามารถวางลิงก์ไว้ในช่องไฟล์แนบของ <strong>ขั้นตอนที่ 2 (ข้อมูลโครงการ)</strong></span>
-                        <button type="button" data-jump-step="2" class="text-emerald-700 dark:text-emerald-400 font-bold underline shrink-0">กลับไปวางลิงก์</button>
-                      </div>
+                    <div>
+                      <label for="pr-copy" class="block text-sm font-semibold mb-2">ข้อความประชาสัมพันธ์เบื้องต้น (Caption)</label>
+                      <textarea id="pr-copy" rows="3" placeholder="สรุปใจความสำคัญ วันเวลา ลิงก์ลงทะเบียน หรือข้อความที่ต้องการโพสต์..." class="cra-input"></textarea>
                     </div>
                   </div>
                 </div>
 
-                <!-- ปุ่มควบคุมขั้นที่ 3 -->
                 <div class="pt-5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                   <button type="button" id="btn-wizard-prev-3" class="px-6 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-base font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 inline-flex items-center gap-2 transition">
-                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
-                    <span id="btn-wizard-prev-3-text">ย้อนกลับ</span>
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i> ย้อนกลับ
                   </button>
                   <button type="button" id="btn-wizard-next-3" class="btn-cra-primary px-8 py-3.5 text-base font-semibold inline-flex items-center gap-2">
-                    <span id="btn-wizard-next-3-text">ถัดไป: ตรวจสอบก่อนส่ง</span>
+                    <span>ถัดไป: ตรวจสอบก่อนส่ง</span>
                     <i data-lucide="arrow-right" class="w-5 h-5"></i>
                   </button>
                 </div>
               </div>
 
-              <!-- ========================================================
-                   ขั้นที่ 4: ตรวจสอบข้อมูลสรุปทั้งหมดก่อนส่งคำขอ
-                   ======================================================== -->
               <div id="wizard-panel-4" class="hidden space-y-6 animate-fade-in">
                 <div class="text-center max-w-2xl mx-auto space-y-1.5">
-                  <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-2">
-                    <i data-lucide="clipboard-check" class="w-6 h-6"></i>
-                  </div>
                   <h3 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">ตรวจสอบความถูกต้องก่อนส่งคำขอ</h3>
-                  <p class="text-sm sm:text-base text-slate-500 dark:text-slate-400">หากต้องการแก้ไขข้อมูลส่วนใด สามารถคลิกปุ่ม "แก้ไข" ในแต่ละหัวข้อได้ทันที</p>
+                  <p class="text-sm sm:text-base text-slate-500 dark:text-slate-400">หากต้องการแก้ไขข้อมูลส่วนใด สามารถคลิกปุ่ม "แก้ไข" ได้ทันที</p>
                 </div>
 
                 <div id="wizard-review-container" class="space-y-4"></div>
@@ -910,14 +713,11 @@
                   </button>
                 </div>
               </div>
-
             </form>
           </div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 3: ปฏิทินตารางงานทีม
-             ============================================================== -->
+        <!-- VIEW 3: ปฏิทินตารางงานทีม -->
         <section id="view-calendar" class="hidden space-y-5 animate-fade-in">
           <div class="bento-card p-4 sm:p-5 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-gradient-to-r from-blue-50/90 to-orange-50/70 dark:from-blue-950/35 dark:to-orange-950/20">
             <div class="flex items-start gap-3">
@@ -956,9 +756,7 @@
           </div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 4: Executive Dashboard
-             ============================================================== -->
+        <!-- VIEW 4: Executive Dashboard -->
         <section id="view-analytics" class="hidden space-y-6 animate-fade-in">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1005,9 +803,7 @@
           </div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 5: จัดการสมาชิก & อนุมัติบัญชี (Admin Only)
-             ============================================================== -->
+        <!-- VIEW 5: จัดการสมาชิก & อนุมัติบัญชี -->
         <section id="view-users" class="hidden space-y-5 animate-fade-in">
           <div class="bento-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -1040,9 +836,7 @@
           </div>
         </section>
 
-        <!-- ==============================================================
-             VIEW 6: แพทเทิร์นอีเมลแจ้งเตือน (Admin Only)
-             ============================================================== -->
+        <!-- VIEW 6: แพทเทิร์นอีเมลแจ้งเตือน -->
         <section id="view-templates" class="hidden space-y-5 animate-fade-in">
           <div class="bento-card p-5 space-y-3">
             <div>
@@ -1063,60 +857,35 @@
     </div>
   </div>
 
-  <!-- ====================================================================
-       MODALS: รายละเอียดคำขอ, มอบหมายงาน, ขอข้อมูลเพิ่ม, ส่งมอบงาน, ตอบกลับ, แก้ไขผู้ใช้
-       ==================================================================== -->
-  <!-- Modal 1: รายละเอียดคำขอ (เต็มจอ) -->
-  <div id="request-detail-modal" class="hidden fixed inset-0 z-50 flex items-stretch justify-center p-0 bg-slate-950/65 backdrop-blur-sm">
-    <div class="bento-card !w-screen !h-screen !max-w-none !rounded-none flex flex-col overflow-hidden">
-      <div class="p-5 sm:px-8 sm:py-6 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white flex items-start justify-between gap-4 shrink-0">
-        <div class="space-y-1.5 min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="detail-req-id" class="px-2.5 py-0.5 rounded-lg bg-white/20 text-xs font-bold">ED70-XXXX</span>
-            <span id="detail-status-wrap"></span>
-            <span id="detail-priority-wrap"></span>
-          </div>
-          <h3 id="detail-project-name" class="text-lg sm:text-2xl font-bold leading-snug">-</h3>
-        </div>
-        <button type="button" data-close-modal="request-detail-modal" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25 transition shrink-0" aria-label="ปิด">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <div id="detail-modal-body" class="p-5 sm:px-8 sm:py-7 overflow-y-auto space-y-6 flex-1 w-full"></div>
-      <div id="detail-modal-footer" class="p-4 sm:px-8 sm:py-5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-3 shrink-0"></div>
-    </div>
-  </div>
-
-  <!-- Modal 2: มอบหมายงานย่อย (Supervisor / Admin — เต็มจอ) -->
-  <div id="assign-modal" class="hidden fixed inset-0 z-[60] flex items-stretch justify-center p-0 bg-slate-950/65 backdrop-blur-sm">
-    <div class="bento-card !w-screen !h-screen !max-w-none !rounded-none flex flex-col overflow-hidden">
-      <div class="p-5 sm:px-8 sm:py-6 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white flex items-center justify-between shrink-0">
+  <!-- Action Modals -->
+  <div id="assign-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="bento-card max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="p-5 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white flex items-center justify-between shrink-0">
         <div>
-          <h3 class="font-bold text-lg sm:text-2xl">อนุมัติและมอบหมายงานย่อย</h3>
-          <p class="text-xs sm:text-sm text-blue-100 mt-0.5">เลือกผู้รับผิดชอบได้หลายคนต่อ 1 งานย่อย หรือเพิ่มงานย่อยใหม่ได้</p>
+          <h3 class="font-bold text-lg">อนุมัติและมอบหมายงานย่อย</h3>
+          <p class="text-xs text-blue-100 mt-0.5">เลือกผู้รับผิดชอบได้หลายคนต่อ 1 งานย่อย หรือเพิ่มงานย่อยใหม่ได้</p>
         </div>
-        <button type="button" data-close-modal="assign-modal" class="p-2.5 rounded-xl bg-white/15 hover:bg-white/25" aria-label="ปิด"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" data-close-modal="assign-modal" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25" aria-label="ปิด"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <form id="assign-subtasks-form" class="p-5 sm:px-8 sm:py-7 overflow-y-auto space-y-5 flex-1 w-full flex flex-col">
+      <form id="assign-subtasks-form" class="p-5 overflow-y-auto space-y-4 flex-1">
         <input type="hidden" id="assign-req-id" />
         <div class="flex items-center justify-between">
-          <span class="text-sm sm:text-base font-bold">รายการงานย่อยและผู้รับผิดชอบ</span>
-          <button type="button" id="btn-add-subtask-row" class="px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs sm:text-sm font-semibold border border-blue-200 dark:border-blue-800">+ เพิ่มงานย่อย</button>
+          <span class="text-sm font-bold">รายการงานย่อยและผู้รับผิดชอบ</span>
+          <button type="button" id="btn-add-subtask-row" class="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-semibold border border-blue-200 dark:border-blue-800">+ เพิ่มงานย่อย</button>
         </div>
-        <div id="assign-subtasks-list" class="space-y-3.5"></div>
-        <div class="flex-1 flex flex-col">
-          <label for="assign-supervisor-note" class="block text-sm sm:text-base font-semibold mb-1.5">หมายเหตุ / คำสั่งการจากหัวหน้างาน</label>
-          <textarea id="assign-supervisor-note" rows="4" placeholder="ระบุข้อเน้นย้ำหรือกำหนดส่งภาพด่วนให้ทีมงาน..." class="cra-input flex-1 min-h-[120px]"></textarea>
+        <div id="assign-subtasks-list" class="space-y-3"></div>
+        <div>
+          <label for="assign-supervisor-note" class="block text-sm font-semibold mb-1.5">หมายเหตุ / คำสั่งการจากหัวหน้างาน</label>
+          <textarea id="assign-supervisor-note" rows="3" placeholder="ระบุข้อเน้นย้ำหรือกำหนดส่งภาพด่วนให้ทีมงาน..." class="cra-input"></textarea>
         </div>
-        <div class="flex justify-end gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <button type="button" data-close-modal="assign-modal" class="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">ยกเลิก</button>
-          <button type="submit" id="btn-confirm-assign" class="btn-cra-primary px-7 py-2.5 text-sm">ยืนยันมอบหมายงาน</button>
+        <div class="flex justify-end gap-2.5 pt-2">
+          <button type="button" data-close-modal="assign-modal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">ยกเลิก</button>
+          <button type="submit" id="btn-confirm-assign" class="btn-cra-primary px-6 py-2 text-sm">ยืนยันมอบหมายงาน</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- Modal 3: ขอข้อมูลเพิ่มเติม (Supervisor / Admin) -->
   <div id="more-info-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
     <div class="bento-card max-w-lg w-full overflow-hidden">
       <div class="p-5 bg-rose-600 text-white flex items-center justify-between">
@@ -1137,7 +906,6 @@
     </div>
   </div>
 
-  <!-- Modal 4: ส่งมอบผลงาน (Staff / Supervisor / Admin) -->
   <div id="deliver-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
     <div class="bento-card max-w-lg w-full overflow-hidden">
       <div class="p-5 bg-emerald-600 text-white flex items-center justify-between">
@@ -1162,7 +930,6 @@
     </div>
   </div>
 
-  <!-- Modal 5: ผู้ขอรับบริการแก้ไข/ส่งข้อมูลเพิ่มเติม -->
   <div id="resubmit-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
     <div class="bento-card max-w-lg w-full overflow-hidden">
       <div class="p-5 bg-blue-700 text-white flex items-center justify-between">
@@ -1196,7 +963,6 @@
     </div>
   </div>
 
-  <!-- Modal 6: แก้ไขข้อมูลผู้ใช้งาน (Admin Only — ครบทั้ง 4 บทบาท) -->
   <div id="edit-user-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
     <div class="bento-card max-w-md w-full overflow-hidden">
       <div class="p-5 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white flex items-center justify-between">
@@ -1253,10 +1019,10 @@
     </div>
   </div>
 
-  <!-- Core Scripts (เติม ?v=2572 เพื่อล้างแคชเบราว์เซอร์) -->
-  <script src="js/config.js?v=2572"></script>
-  <script src="js/api.js?v=2572"></script>
-  <script src="js/admin.js?v=2572"></script>
-  <script src="js/app.js?v=2572"></script>
+  <!-- Core Scripts -->
+  <script src="js/config.js?v=2573"></script>
+  <script src="js/api.js?v=2573"></script>
+  <script src="js/admin.js?v=2573"></script>
+  <script src="js/app.js?v=2573"></script>
 </body>
 </html>
