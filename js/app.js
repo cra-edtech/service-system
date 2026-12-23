@@ -55,6 +55,8 @@
     applyUserProfileUI(state.user);
     bindGlobalEvents();
     renderServiceSelectorCards();
+    initGraphicItemsBuilder();
+    initVideoOptionsBuilder();
 
     // ตรวจสอบ Session กับ Backend
     const verifyRes = await window.CRA_API.verifySession();
@@ -385,15 +387,55 @@
       : '';
 
     const supNoteBox = req.Supervisor_Note
-      ? '<div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-sm">' +
-          '<div class="font-bold text-amber-800 dark:text-amber-300 mb-0.5">หมายเหตุจากหัวหน้างาน</div>' +
-          '<p class="text-slate-700 dark:text-slate-200">' + window.CRA_UI.escapeHtml(req.Supervisor_Note) + '</p>' +
+      ? '<div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200"><strong>หมายเหตุจากหัวหน้างาน:</strong> ' + window.CRA_UI.escapeHtml(req.Supervisor_Note) + '</div>'
+      : '';
+
+    const graphicItemsHtml = (req.Service_Details && req.Service_Details.graphic && Array.isArray(req.Service_Details.graphic.items) && req.Service_Details.graphic.items.length)
+      ? '<div class="p-4 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/80 dark:border-purple-800 space-y-2">' +
+          '<div class="text-sm font-bold text-purple-800 dark:text-purple-300">รายการชิ้นงานกราฟิกที่ขอ</div>' +
+          '<div class="space-y-1.5">' +
+            req.Service_Details.graphic.items.map(function (g, i) {
+              return '<div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 flex flex-wrap items-center gap-2">' +
+                '<span class="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 font-bold">' + (i + 1) + '</span>' +
+                '<span class="font-semibold">' + window.CRA_UI.escapeHtml(g.channel || '-') + '</span>' +
+                '<span>ขนาด ' + window.CRA_UI.escapeHtml(g.size || '-') + '</span>' +
+                '<span class="text-slate-500">จำนวน ' + (g.quantity || 1) + ' ชิ้น</span>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+        '</div>'
+      : '';
+
+    const videoDetailsHtml = (req.Service_Details && req.Service_Details.video)
+      ? '<div class="p-4 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200/80 dark:border-orange-800 space-y-2">' +
+          '<div class="text-sm font-bold text-orange-800 dark:text-orange-300">รายละเอียดงานวิดีโอและตัดต่อ</div>' +
+          '<div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 space-y-1.5">' +
+            (Array.isArray(req.Service_Details.video.items)
+              ? req.Service_Details.video.items.map(function (v) {
+                  let extra = '';
+                  if (v.maxMinutes) extra += ' (ไม่เกิน ' + window.CRA_UI.escapeHtml(v.maxMinutes) + ' นาที)';
+                  if (Array.isArray(v.liveChannels) && v.liveChannels.length) {
+                    extra += '<div class="pl-4 pt-0.5 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">' +
+                      v.liveChannels.map(function (ch) {
+                        return '<div>- <strong>' + window.CRA_UI.escapeHtml(ch.channel) + ':</strong> ' + window.CRA_UI.escapeHtml(ch.detail || 'ไม่ระบุ') + '</div>';
+                      }).join('') +
+                    '</div>';
+                  } else if (v.liveChannel) {
+                    extra += ' — ช่องทาง: ' + window.CRA_UI.escapeHtml(v.liveChannel);
+                  }
+                  return '<div>• <strong>' + window.CRA_UI.escapeHtml(v.format) + '</strong>' + extra + '</div>';
+                }).join('')
+              : '<div>• ' + window.CRA_UI.escapeHtml(req.Service_Details.video.format || '-') + '</div>') +
+            (req.Service_Details.video.editOption ? '<div class="text-xs text-slate-500 pt-1">การตัดต่อ: ' + window.CRA_UI.escapeHtml(req.Service_Details.video.editOption) + '</div>' : '') +
+          '</div>' +
         '</div>'
       : '';
 
     bodyEl.innerHTML =
       supNoteBox +
       deliverableBox +
+      videoDetailsHtml +
+      graphicItemsHtml +
       '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">' +
         '<div><div class="text-xs text-slate-500">ผู้ขอรับบริการ</div><div class="font-semibold">' + window.CRA_UI.escapeHtml(req.Requester_Name) + '</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Requester_Dept) + ' • ' + window.CRA_UI.escapeHtml(req.Requester_Email) + '</div></div>' +
         '<div><div class="text-xs text-slate-500">วันเวลาและสถานที่</div><div class="font-semibold">' + window.CRA_UI.formatThaiDate(req.Event_Date) + ' (' + window.CRA_UI.escapeHtml(req.Start_Time || '09:00') + ' - ' + window.CRA_UI.escapeHtml(req.End_Time || '12:00') + ')</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div></div>' +
@@ -534,6 +576,126 @@
   // ==========================================================================
   // 6. Dynamic Service Selection Form (New Request)
   // ==========================================================================
+  function initVideoOptionsBuilder() {
+    const checkboxes = Array.from(document.querySelectorAll('.video-format-cb'));
+    const liveChannelCbs = Array.from(document.querySelectorAll('.live-channel-cb'));
+    const editWrap = document.getElementById('video-edit-wrap');
+    if (!checkboxes.length) return;
+
+    function syncVideoExtras() {
+      let needsEditOption = false;
+      checkboxes.forEach(function (cb) {
+        const targetId = cb.getAttribute('data-target');
+        const targetEl = targetId ? document.getElementById(targetId) : null;
+        if (targetEl) targetEl.classList.toggle('hidden', !cb.checked);
+        if (cb.checked && cb.value !== 'ถ่ายทอดสด (Live Streaming)') {
+          needsEditOption = true;
+        }
+      });
+      if (editWrap) editWrap.classList.toggle('hidden', !needsEditOption);
+    }
+
+    function syncLiveChannelDetails() {
+      liveChannelCbs.forEach(function (cb) {
+        const detailId = cb.getAttribute('data-detail-id');
+        const detailInput = detailId ? document.getElementById(detailId) : null;
+        if (detailInput) detailInput.classList.toggle('hidden', !cb.checked);
+      });
+    }
+
+    checkboxes.forEach(function (cb) {
+      cb.addEventListener('change', syncVideoExtras);
+    });
+    liveChannelCbs.forEach(function (cb) {
+      cb.addEventListener('change', syncLiveChannelDetails);
+    });
+
+    syncVideoExtras();
+    syncLiveChannelDetails();
+  }
+
+  const GRAPHIC_CHANNEL_SIZES = {
+    'Facebook': ['1080x1350 (4:5 แนวตั้ง)', '1080x1080 (1:1 จัตุรัส)'],
+    'IG': ['1080x1350 (4:5 แนวตั้ง)', '1080x1080 (1:1 จัตุรัส)'],
+    'LINE': ['1040x1350 (แนวตั้ง)', '1040x1040 (1:1 จัตุรัส)'],
+    'สไลด์': ['16:9 (1920x1080)'],
+    'อื่นๆ': ['ระบุขนาดเอง']
+  };
+
+  function initGraphicItemsBuilder() {
+    const listEl = document.getElementById('graphic-items-list');
+    const addBtn = document.getElementById('btn-add-graphic-item');
+    if (!listEl || !addBtn) return;
+
+    listEl.innerHTML = '';
+    appendGraphicItemRow();
+
+    addBtn.addEventListener('click', function () {
+      appendGraphicItemRow();
+    });
+  }
+
+  function appendGraphicItemRow() {
+    const listEl = document.getElementById('graphic-items-list');
+    if (!listEl) return;
+
+    const row = document.createElement('div');
+    row.className = 'graphic-item-row p-3 rounded-xl bg-white/90 dark:bg-slate-900/70 border border-purple-200/70 dark:border-purple-800/60 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end';
+    row.innerHTML =
+      '<div class="sm:col-span-4">' +
+        '<label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">ช่องทางเผยแพร่</label>' +
+        '<select class="graphic-channel cra-input !py-2 !text-sm">' +
+          '<option value="Facebook">Facebook</option>' +
+          '<option value="IG">IG (Instagram)</option>' +
+          '<option value="LINE">LINE</option>' +
+          '<option value="สไลด์">สไลด์ (16:9)</option>' +
+          '<option value="อื่นๆ">อื่นๆ (ระบุเอง)</option>' +
+        '</select>' +
+      '</div>' +
+      '<div class="sm:col-span-5">' +
+        '<label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">ขนาด / สัดส่วน</label>' +
+        '<select class="graphic-size-select cra-input !py-2 !text-sm"></select>' +
+        '<input type="text" class="graphic-size-custom cra-input !py-2 !text-sm mt-1.5 hidden" placeholder="เช่น A3 แนวตั้ง, จอ LED 3840x1080" />' +
+      '</div>' +
+      '<div class="sm:col-span-2">' +
+        '<label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">จำนวน (ชิ้น)</label>' +
+        '<input type="number" min="1" value="1" class="graphic-qty cra-input !py-2 !text-sm" />' +
+      '</div>' +
+      '<div class="sm:col-span-1 flex justify-end">' +
+        '<button type="button" class="btn-remove-graphic p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition" title="ลบรายการ">' +
+          '<i data-lucide="trash-2" class="w-4 h-4"></i>' +
+        '</button>' +
+      '</div>';
+
+    const channelSel = row.querySelector('.graphic-channel');
+    const sizeSel = row.querySelector('.graphic-size-select');
+    const customInput = row.querySelector('.graphic-size-custom');
+
+    function syncSizes() {
+      const ch = channelSel.value;
+      const options = GRAPHIC_CHANNEL_SIZES[ch] || ['ระบุขนาดเอง'];
+      sizeSel.innerHTML = options.map(function (opt) {
+        return '<option value="' + window.CRA_UI.escapeHtml(opt) + '">' + window.CRA_UI.escapeHtml(opt) + '</option>';
+      }).join('');
+      const isCustom = ch === 'อื่นๆ';
+      customInput.classList.toggle('hidden', !isCustom);
+      sizeSel.classList.toggle('hidden', isCustom);
+    }
+
+    channelSel.addEventListener('change', syncSizes);
+    row.querySelector('.btn-remove-graphic').addEventListener('click', function () {
+      if (listEl.querySelectorAll('.graphic-item-row').length <= 1) {
+        window.CRA_UI.showToast('ต้องมีอย่างน้อย 1 รายการกราฟิก', 'warning');
+        return;
+      }
+      row.remove();
+    });
+
+    syncSizes();
+    listEl.appendChild(row);
+    refreshIcons();
+  }
+
   function renderServiceSelectorCards() {
     const grid = document.getElementById('service-selector-grid');
     if (!grid) return;
@@ -702,6 +864,11 @@
       window.CRA_UI.showToast('รีเซ็ตข้อมูลทดลอง (Demo Data) เรียบร้อยแล้ว', 'success');
     });
 
+    // Toggle ช่องพิมพ์เพิ่มเติมเมื่อติ๊ก "อื่นๆ" ในงานประชาสัมพันธ์
+    document.getElementById('pr-channel-other-cb')?.addEventListener('change', function (e) {
+      document.getElementById('pr-channel-other-text')?.classList.toggle('hidden', !e.target.checked);
+    });
+
     // Submit New Request Form
     document.getElementById('new-request-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
@@ -722,21 +889,63 @@
         };
       }
       if (state.selectedServices.indexOf('บริการถ่ายวิดีโอและตัดต่อ') !== -1) {
+        const checkedVideos = Array.from(document.querySelectorAll('.video-format-cb:checked'));
+        const items = checkedVideos.map(function (cb) {
+          const val = cb.value;
+          const item = { format: val };
+          if (val === 'คลิปสั้น (Highlight / Reels)') {
+            item.maxMinutes = document.getElementById('video-short-max-min')?.value.trim() || '';
+          } else if (val === 'บันทึกวิดีโอฉบับเต็มตลอดงาน') {
+            item.maxMinutes = document.getElementById('video-long-max-min')?.value.trim() || '';
+          } else if (val === 'สื่อการสอน (e-Learning / สตูดิโอ)') {
+            item.maxMinutes = document.getElementById('video-elearn-max-min')?.value.trim() || '';
+          } else if (val === 'ถ่ายทอดสด (Live Streaming)') {
+            const liveChannels = Array.from(document.querySelectorAll('.live-channel-cb:checked')).map(function (lcb) {
+              const detailId = lcb.getAttribute('data-detail-id');
+              const detailVal = detailId ? (document.getElementById(detailId)?.value.trim() || '') : '';
+              return { channel: lcb.value, detail: detailVal };
+            });
+            item.liveChannels = liveChannels;
+            item.liveChannel = liveChannels.map(function (c) {
+              return c.channel + (c.detail ? ' (' + c.detail + ')' : '');
+            }).join(', ');
+          }
+          return item;
+        });
+        const needsEdit = items.some(function (it) { return it.format !== 'ถ่ายทอดสด (Live Streaming)'; });
         serviceDetails.video = {
-          format: document.getElementById('video-format')?.value || '',
-          editOption: document.getElementById('video-edit')?.value || ''
+          items: items,
+          format: items.map(function (it) { return it.format; }).join(', '),
+          editOption: needsEdit ? (document.getElementById('video-edit')?.value || '') : ''
         };
       }
       if (state.selectedServices.indexOf('บริการผลิตสื่อกราฟิก') !== -1) {
+        const graphicRows = Array.from(document.querySelectorAll('#graphic-items-list .graphic-item-row'));
+        const items = graphicRows.map(function (row) {
+          const channel = row.querySelector('.graphic-channel')?.value || 'Facebook';
+          const customVal = row.querySelector('.graphic-size-custom')?.value.trim() || '';
+          const sizeVal = channel === 'อื่นๆ'
+            ? (customVal || 'ระบุขนาดเอง')
+            : (row.querySelector('.graphic-size-select')?.value || '');
+          const qty = Math.max(1, Number(row.querySelector('.graphic-qty')?.value || 1));
+          return { channel: channel, size: sizeVal, quantity: qty };
+        });
         serviceDetails.graphic = {
-          size: document.getElementById('graphic-size')?.value || '',
-          quantity: Number(document.getElementById('graphic-qty')?.value || 1),
-          channels: document.getElementById('graphic-channels')?.value || ''
+          items: items,
+          channels: items.map(function (it) { return it.channel; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', '),
+          quantity: items.reduce(function (sum, it) { return sum + it.quantity; }, 0)
         };
       }
       if (state.selectedServices.indexOf('บริการเผยแพร่ข่าวประชาสัมพันธ์') !== -1) {
+        const selectedPrChannels = Array.from(document.querySelectorAll('.pr-channel-cb:checked')).map(function (cb) {
+          if (cb.value === 'อื่นๆ') {
+            const otherTxt = document.getElementById('pr-channel-other-text')?.value.trim();
+            return otherTxt ? 'อื่นๆ (' + otherTxt + ')' : 'อื่นๆ';
+          }
+          return cb.value;
+        });
         serviceDetails.pr = {
-          channels: document.getElementById('pr-channels')?.value || '',
+          channels: selectedPrChannels,
           copy: document.getElementById('pr-copy')?.value || ''
         };
       }
@@ -769,6 +978,11 @@
       document.querySelectorAll('.service-select-card').forEach(function (c) { c.classList.remove('selected'); });
       ['photo', 'video', 'graphic', 'pr'].forEach(function (id) { document.getElementById('fields-' + id)?.classList.add('hidden'); });
       document.getElementById('dynamic-service-fields')?.classList.add('hidden');
+      const gList = document.getElementById('graphic-items-list');
+      if (gList) {
+        gList.innerHTML = '';
+        appendGraphicItemRow();
+      }
 
       await reloadAll();
       switchView('requests');
