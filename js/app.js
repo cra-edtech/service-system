@@ -377,6 +377,20 @@
   // ==========================================================================
   // 4. Request Detail Modal + Role Actions
   // ==========================================================================
+  function formatTimeDisplay(timeVal) {
+    if (!timeVal) return '';
+    const str = String(timeVal).trim();
+    const hhmmMatch = str.match(/^(\d{1,2}:\d{2})/);
+    if (hhmmMatch && str.indexOf('T') === -1) return hhmmMatch[1] + ' น.';
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return hh + ':' + mm + ' น.';
+    }
+    return str;
+  }
+
   function openRequestDetailModal(req) {
     state.activeRequest = req;
     const isAdmin = state.user.System_Role === 'admin';
@@ -496,8 +510,11 @@
       : '';
 
     const hasScheduleInfo = Boolean(req.Location || (req.Start_Time && req.End_Time));
+    const startDisp = formatTimeDisplay(req.Start_Time);
+    const endDisp = formatTimeDisplay(req.End_Time);
+    const timeRangeText = (startDisp || endDisp) ? ' (' + [startDisp, endDisp].filter(Boolean).join(' - ') + ')' : '';
     const scheduleSummaryHtml = hasScheduleInfo
-      ? '<div><div class="text-xs text-slate-500">วันเวลาและสถานที่</div><div class="font-semibold">' + window.CRA_UI.formatThaiDate(req.Event_Date) + (req.Start_Time ? ' (' + window.CRA_UI.escapeHtml(req.Start_Time) + ' - ' + window.CRA_UI.escapeHtml(req.End_Time || '') + ')' : '') + '</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div></div>'
+      ? '<div><div class="text-xs text-slate-500">วันเวลาและสถานที่</div><div class="font-semibold">' + window.CRA_UI.formatThaiDate(req.Event_Date) + timeRangeText + '</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div></div>'
       : '<div><div class="text-xs text-slate-500">กำหนดวันรับผลงาน / เผยแพร่</div><div class="font-semibold">' + window.CRA_UI.formatThaiDate(req.Deadline || req.Event_Date) + '</div><div class="text-xs text-slate-500">งานออนไลน์ (ไม่ต้องลงพื้นที่ถ่ายทำ)</div></div>';
 
     bodyEl.innerHTML =
