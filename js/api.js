@@ -1,7 +1,7 @@
 /**
  * ============================================================================
  * CRA EdTech — ระบบเชื่อมต่อ GAS API, Demo Mode (Mock DB)
- * พร้อมลอจิกหน้าเข้าสู่ระบบ/สมัครสมาชิก (index.html) และแบบประเมิน (survey.html)
+ * พร้อมลอจิกหน้าเข้าสู่ระบบด้วย Email OTP (index.html) และแบบประเมิน (survey.html)
  * ============================================================================
  */
 
@@ -33,43 +33,43 @@
       users: [
         {
           User_ID: 'USR-0001', FirstName: 'ดร.ศิริพร', LastName: 'วัฒนากูล',
-          Email: 'supervisor@cra.ac.th', User_Type: 'บุคลากร', System_Role: 'supervisor',
-          Account_Status: 'Approved', Program_Department: 'งานเทคโนโลยีการศึกษา',
+          Email: 'supervisor@cra.ac.th', User_Type: 'อาจารย์/บุคลากร', System_Role: 'supervisor',
+          Account_Status: 'Approved', Program_Department: 'สำนักงานราชวิทยาลัยจุฬาภรณ์',
           Phone: '02-576-6000', Password_Plain: 'Admin@2570',
           PDPA_Consent_At: daysAgo(60), Created_At: daysAgo(60)
         },
         {
           User_ID: 'USR-0002', FirstName: 'กิตติพงศ์', LastName: 'แสงสุวรรณ',
-          Email: 'staff1@cra.ac.th', User_Type: 'บุคลากร', System_Role: 'staff',
-          Account_Status: 'Approved', Program_Department: 'งานเทคโนโลยีการศึกษา',
+          Email: 'staff1@cra.ac.th', User_Type: 'อาจารย์/บุคลากร', System_Role: 'staff',
+          Account_Status: 'Approved', Program_Department: 'สำนักงานราชวิทยาลัยจุฬาภรณ์',
           Phone: '02-576-6001', Password_Plain: 'Staff@2570',
           PDPA_Consent_At: daysAgo(60), Created_At: daysAgo(60)
         },
         {
           User_ID: 'USR-0003', FirstName: 'ปิยะนุช', LastName: 'เจริญสุข',
-          Email: 'staff2@cra.ac.th', User_Type: 'บุคลากร', System_Role: 'staff',
-          Account_Status: 'Approved', Program_Department: 'งานเทคโนโลยีการศึกษา',
+          Email: 'staff2@cra.ac.th', User_Type: 'อาจารย์/บุคลากร', System_Role: 'staff',
+          Account_Status: 'Approved', Program_Department: 'สำนักงานราชวิทยาลัยจุฬาภรณ์',
           Phone: '02-576-6002', Password_Plain: 'Staff@2570',
           PDPA_Consent_At: daysAgo(60), Created_At: daysAgo(60)
         },
         {
           User_ID: 'USR-0004', FirstName: 'ธนากร', LastName: 'พิทักษ์สกุล',
-          Email: 'staff3@cra.ac.th', User_Type: 'บุคลากร', System_Role: 'staff',
-          Account_Status: 'Approved', Program_Department: 'งานเทคโนโลยีการศึกษา',
+          Email: 'staff3@cra.ac.th', User_Type: 'อาจารย์/บุคลากร', System_Role: 'staff',
+          Account_Status: 'Approved', Program_Department: 'สำนักงานราชวิทยาลัยจุฬาภรณ์',
           Phone: '02-576-6003', Password_Plain: 'Staff@2570',
           PDPA_Consent_At: daysAgo(60), Created_At: daysAgo(60)
         },
         {
           User_ID: 'USR-0005', FirstName: 'ผศ.นพ.สมชาย', LastName: 'เกียรติขจร',
-          Email: 'somchai.k@cra.ac.th', User_Type: 'บุคลากร', System_Role: 'user',
-          Account_Status: 'Approved', Program_Department: 'วิทยาลัยแพทยศาสตร์ศรีสวางควัฒน',
+          Email: 'somchai.k@cra.ac.th', User_Type: 'อาจารย์/บุคลากร', System_Role: 'user',
+          Account_Status: 'Approved', Program_Department: 'คณะแพทยศาสตร์ศรีสวางควัฒน',
           Phone: '081-234-5678', Password_Plain: 'User@2570',
           PDPA_Consent_At: daysAgo(30), Created_At: daysAgo(30)
         },
         {
           User_ID: 'USR-0006', FirstName: 'กนกวรรณ', LastName: 'พรหมมา',
           Email: 'kanokwan.p@edu.cra.ac.th', User_Type: 'นักศึกษา', System_Role: 'user',
-          Account_Status: 'Pending', Program_Department: 'วิทยาลัยพยาบาลศาสตร์อัครราชกุมารี',
+          Account_Status: 'Pending', Program_Department: 'คณะพยาบาลศาสตร์อัครราชกุมารี',
           Phone: '089-445-1122', Password_Plain: 'User@2570',
           PDPA_Consent_At: daysAgo(1), Created_At: daysAgo(1)
         },
@@ -116,7 +116,7 @@
           Requester_ID: 'USR-0005',
           Requester_Name: 'ผศ.นพ.สมชาย เกียรติขจร',
           Requester_Email: 'somchai.k@cra.ac.th',
-          Requester_Dept: 'วิทยาลัยแพทยศาสตร์ศรีสวางควัฒน',
+          Requester_Dept: 'คณะแพทยศาสตร์ศรีสวางควัฒน',
           Requester_Phone: '081-234-5678',
           Status: 'In_Progress',
           Supervisor_Note: 'เน้นภาพคมชัดแสงสวย ส่งภาพด่วน 10 ภาพแรกภายในเย็นวันจัดงานเพื่อลงข่าว',
@@ -154,7 +154,7 @@
           Requester_ID: 'USR-0005',
           Requester_Name: 'ผศ.นพ.สมชาย เกียรติขจร',
           Requester_Email: 'somchai.k@cra.ac.th',
-          Requester_Dept: 'วิทยาลัยแพทยศาสตร์ศรีสวางควัฒน',
+          Requester_Dept: 'คณะแพทยศาสตร์ศรีสวางควัฒน',
           Requester_Phone: '081-234-5678',
           Status: 'Pending_Review',
           Supervisor_Note: '',
@@ -189,7 +189,7 @@
           Requester_ID: 'USR-0005',
           Requester_Name: 'ผศ.นพ.สมชาย เกียรติขจร',
           Requester_Email: 'somchai.k@cra.ac.th',
-          Requester_Dept: 'วิทยาลัยแพทยศาสตร์ศรีสวางควัฒน',
+          Requester_Dept: 'คณะแพทยศาสตร์ศรีสวางควัฒน',
           Requester_Phone: '081-234-5678',
           Status: 'Need_More_Info',
           Supervisor_Note: 'รบกวนแนบลิงก์ไฟล์สไลด์ PowerPoint และระบุจำนวนตอนที่ต้องการบันทึก เพื่อให้ทีมจัดเตรียมเวลาสตูดิโอได้ถูกต้องครับ',
@@ -236,7 +236,7 @@
           Requester_ID: 'USR-0005',
           Requester_Name: 'ผศ.นพ.สมชาย เกียรติขจร',
           Requester_Email: 'somchai.k@cra.ac.th',
-          Requester_Dept: 'วิทยาลัยแพทยศาสตร์ศรีสวางควัฒน',
+          Requester_Dept: 'คณะแพทยศาสตร์ศรีสวางควัฒน',
           Requester_Phone: '081-234-5678',
           Status: 'Completed',
           Supervisor_Note: 'งานสำคัญระดับองค์กร จัดเต็มทีม 2 ท่าน',
@@ -277,7 +277,7 @@
           Requester_ID: 'USR-0001',
           Requester_Name: 'ดร.ศิริพร วัฒนากูล',
           Requester_Email: 'supervisor@cra.ac.th',
-          Requester_Dept: 'งานเทคโนโลยีการศึกษา',
+          Requester_Dept: 'สำนักงานราชวิทยาลัยจุฬาภรณ์',
           Requester_Phone: '02-576-6000',
           Status: 'Completed',
           Supervisor_Note: 'คุมโทนสี Deep Navy และ CRA Royal Blue',
@@ -392,7 +392,6 @@
   // 2. Demo Mode Mock API Router (จำลองการทำงานเหมือน Code.gs 100%)
   // ==========================================================================
   async function handleDemoRequest(action, payload, token) {
-    // จำลองความหน่วงเครือข่ายเล็กน้อยให้ดูสมจริง
     await new Promise(function (r) { setTimeout(r, 180); });
 
     const db = loadDemoDb();
@@ -434,7 +433,7 @@
           FirstName: String(payload.firstName || '').trim(),
           LastName: String(payload.lastName || '').trim(),
           Email: email,
-          User_Type: payload.userType || 'บุคลากร',
+          User_Type: String(payload.userType || 'อาจารย์/บุคลากร'),
           System_Role: 'user',
           Account_Status: 'Pending',
           Program_Department: String(payload.department || '').trim(),
@@ -446,7 +445,105 @@
         saveDemoDb(db);
         return {
           success: true,
-          message: '[Demo Mode] สมัครสมาชิกสำเร็จ! บัญชีถูกส่งไปยังคิวรออนุมัติของหัวหน้างานแล้ว (ลองสลับเข้าสู่ระบบเป็นหัวหน้างานเพื่อกดอนุมัติได้ทันที)'
+          message: 'สมัครสมาชิกสำเร็จ! บัญชีของคุณอยู่ระหว่างรอหัวหน้างานตรวจสอบและอนุมัติ'
+        };
+      }
+
+      case 'requestEmailOtp': {
+        const email = String(payload.email || '').trim().toLowerCase();
+        if (!window.CRA_UI.isAllowedEmail(email)) {
+          return {
+            success: false,
+            error: 'อนุญาตเฉพาะอีเมลองค์กร (@cra.ac.th, @edu.cra.ac.th, @pccms.ac.th) เท่านั้น'
+          };
+        }
+        const existing = db.users.find(function (u) { return u.Email.toLowerCase() === email; });
+        if (existing && existing.Account_Status === 'Rejected') {
+          return { success: false, error: 'บัญชีของท่านไม่ได้รับการอนุมัติ กรุณาติดต่อเจ้าหน้าที่' };
+        }
+        const demoCode = '123456';
+        sessionStorage.setItem('cra_demo_otp_' + email, demoCode);
+        return {
+          success: true,
+          isExistingUser: Boolean(existing),
+          demoOtpCode: demoCode,
+          cooldownSeconds: 30,
+          message: '[Demo Mode] ส่งรหัส OTP ไปที่ ' + email + ' แล้ว (รหัสทดลองคือ ' + demoCode + ')'
+        };
+      }
+
+      case 'verifyEmailOtp': {
+        const email = String(payload.email || '').trim().toLowerCase();
+        const code = String(payload.code || '').replace(/\D/g, '').slice(0, 6);
+        const expected = sessionStorage.getItem('cra_demo_otp_' + email) || '123456';
+        if (code !== expected) {
+          return { success: false, error: 'รหัส OTP ไม่ถูกต้อง (ในโหมดทดลองให้กรอก ' + expected + ')' };
+        }
+        sessionStorage.removeItem('cra_demo_otp_' + email);
+
+        const existing = db.users.find(function (u) { return u.Email.toLowerCase() === email; });
+        if (existing) {
+          if (existing.Account_Status === 'Pending') {
+            return { success: false, error: 'บัญชีของท่านอยู่ระหว่างรอหัวหน้างานอนุมัติ' };
+          }
+          if (existing.Account_Status === 'Rejected') {
+            return { success: false, error: 'บัญชีของท่านไม่ได้รับการอนุมัติ' };
+          }
+          return {
+            success: true,
+            needsOnboarding: false,
+            token: 'demo-token-' + existing.User_ID,
+            user: sanitizeDemoUser(existing)
+          };
+        }
+
+        return {
+          success: true,
+          needsOnboarding: true,
+          onboardingToken: 'demo-onb-' + email,
+          profile: {
+            email: email,
+            userType: email.endsWith('@cra.ac.th') ? 'อาจารย์/บุคลากร' : 'นักศึกษา'
+          }
+        };
+      }
+
+      case 'completeOtpOnboarding': {
+        const rawTok = String(payload.onboardingToken || '');
+        const email = rawTok.indexOf('demo-onb-') === 0 ? rawTok.replace('demo-onb-', '') : '';
+        if (!email || !window.CRA_UI.isAllowedEmail(email)) {
+          return { success: false, error: 'เซสชันการยืนยันตัวตนหมดอายุ กรุณาขอรหัส OTP ใหม่' };
+        }
+        if (!payload.pdpaAccepted) {
+          return { success: false, error: 'กรุณายอมรับนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)' };
+        }
+        const fullName = String(payload.fullName || '').trim().replace(/\s+/g, ' ');
+        const parts = fullName.split(' ');
+        const resolvedType = payload.userType
+          ? String(payload.userType).trim()
+          : (email.endsWith('@cra.ac.th') ? 'อาจารย์/บุคลากร' : 'นักศึกษา');
+        const newId = 'USR-' + String(db.users.length + 1).padStart(4, '0');
+        const newUser = {
+          User_ID: newId,
+          FirstName: parts[0] || fullName,
+          LastName: parts.length > 1 ? parts.slice(1).join(' ') : '-',
+          Email: email,
+          User_Type: resolvedType,
+          System_Role: 'user',
+          Account_Status: 'Approved',
+          Program_Department: String(payload.department || '').trim(),
+          Phone: String(payload.phone || '').trim(),
+          Password_Plain: '',
+          PDPA_Consent_At: nowIso,
+          Created_At: nowIso
+        };
+        db.users.push(newUser);
+        saveDemoDb(db);
+        return {
+          success: true,
+          token: 'demo-token-' + newId,
+          user: sanitizeDemoUser(newUser),
+          message: 'ยืนยันข้อมูลเรียบร้อยแล้ว ยินดีต้อนรับสู่ CRA EdTech'
         };
       }
 
@@ -880,7 +977,6 @@
         const response = await fetch(window.CRA_CONFIG.API_URL, {
           method: 'POST',
           headers: {
-            // ใช้ text/plain เพื่อหลีกเลี่ยง CORS Preflight (OPTIONS) บน Google Apps Script
             'Content-Type': 'text/plain;charset=utf-8'
           },
           body: JSON.stringify({
@@ -910,6 +1006,9 @@
     // เมธอดย่อสำหรับเรียกใช้งานจากหน้าต่างๆ
     login: function (email, password) { return this.request('login', { email: email, password: password }, false); },
     register: function (data) { return this.request('register', data, false); },
+    requestEmailOtp: function (email) { return this.request('requestEmailOtp', { email: email }, false); },
+    verifyEmailOtp: function (email, code) { return this.request('verifyEmailOtp', { email: email, code: code }, false); },
+    completeOtpOnboarding: function (data) { return this.request('completeOtpOnboarding', data, false); },
     verifySession: function () { return this.request('verifySession', {}, true); },
     getRequests: function () { return this.request('getRequests', {}, true); },
     createRequest: function (data) { return this.request('createRequest', data, true); },
@@ -940,16 +1039,75 @@
   window.CRA_API = CRA_API;
 
   // ==========================================================================
-  // 4. ลอจิกหน้าเข้าสู่ระบบ & สมัครสมาชิก (index.html)
+  // 4. ลอจิกหน้าเข้าสู่ระบบด้วย Email OTP 6 หลัก (index.html)
   // ==========================================================================
   function initAuthPage() {
-    // หากล็อกอินค้างไว้แล้ว ให้พาไปหน้า Workspace ทันที
     if (CRA_API.getToken() && CRA_API.getCurrentUser()) {
       window.location.href = 'app.html';
       return;
     }
 
-    // แสดง Demo Mode Banner & Quick Role Buttons เมื่อ API_URL ว่าง
+    let currentOtpEmail = '';
+    let pendingOnboardingToken = '';
+    let resendTimerId = null;
+
+    // ฟังก์ชันสลับรายการคณะ (นักศึกษา 7 คณะ) / สังกัด (อาจารย์/บุคลากร 10 สังกัด)
+    const onbDeptSelect = document.getElementById('otp-onb-department');
+    const onbDeptLabel = document.getElementById('otp-onb-dept-label');
+    const onbTypeBadge = document.getElementById('otp-onb-usertype-badge');
+    const onbTypeRadios = document.querySelectorAll('input[name="otp-onb-usertype"]');
+
+    function populateOnboardingDepartments(userType) {
+      if (!onbDeptSelect) return;
+      const isStudent = userType === 'นักศึกษา';
+      const list = window.CRA_CONFIG.getDepartmentsByUserType(userType);
+
+      if (onbDeptLabel) {
+        onbDeptLabel.textContent = isStudent ? 'คณะ *' : 'สังกัด *';
+      }
+      if (onbTypeBadge) {
+        onbTypeBadge.textContent = isStudent ? 'นักศึกษา' : 'อาจารย์/บุคลากร';
+      }
+
+      onbDeptSelect.innerHTML = '';
+      const placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = isStudent ? '-- เลือกคณะ --' : '-- เลือกสังกัด --';
+      onbDeptSelect.appendChild(placeholder);
+
+      list.forEach(function (dept) {
+        const opt = document.createElement('option');
+        opt.value = dept;
+        opt.textContent = dept;
+        onbDeptSelect.appendChild(opt);
+      });
+    }
+
+    function getSelectedOnboardingUserType() {
+      const checked = document.querySelector('input[name="otp-onb-usertype"]:checked');
+      return checked ? checked.value : 'อาจารย์/บุคลากร';
+    }
+
+    function setOnboardingUserType(userType) {
+      const normalized = userType === 'นักศึกษา' ? 'นักศึกษา' : 'อาจารย์/บุคลากร';
+      onbTypeRadios.forEach(function (radio) {
+        radio.checked = (radio.value === normalized);
+      });
+      populateOnboardingDepartments(normalized);
+    }
+
+    onbTypeRadios.forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        if (radio.checked) {
+          populateOnboardingDepartments(radio.value);
+        }
+      });
+    });
+
+    // ตั้งค่าเริ่มต้นใน Dropdown
+    setOnboardingUserType('อาจารย์/บุคลากร');
+
+    // แสดงแผง Demo Mode เมื่อ API_URL ว่าง
     const demoBox = document.getElementById('demo-mode-panel');
     if (demoBox && CRA_API.isDemoMode()) {
       demoBox.classList.remove('hidden');
@@ -965,89 +1123,355 @@
       });
     }
 
-    // เติมรายชื่อหน่วยงานลง Dropdown
-    const deptSelect = document.getElementById('reg-department');
-    if (deptSelect) {
-      window.CRA_CONFIG.DEPARTMENTS.forEach(function (dept) {
-        const opt = document.createElement('option');
-        opt.value = dept;
-        opt.textContent = dept;
-        deptSelect.appendChild(opt);
-      });
+    const stepEmailEl = document.getElementById('otp-step-email');
+    const stepVerifyEl = document.getElementById('otp-step-verify');
+    const emailInput = document.getElementById('otp-email-input');
+    const emailHint = document.getElementById('otp-email-hint');
+    const sentEmailDisplay = document.getElementById('otp-sent-email-display');
+    const demoOtpHint = document.getElementById('otp-demo-code-hint');
+    const otpBoxes = Array.from(document.querySelectorAll('.otp-digit-box'));
+    const btnSendOtp = document.getElementById('btn-send-otp');
+    const btnVerifyOtp = document.getElementById('btn-verify-otp');
+    const btnResendOtp = document.getElementById('btn-resend-otp');
+    const btnChangeEmail = document.getElementById('btn-change-email');
+
+    const statusBanner = document.getElementById('auth-status-banner');
+    const statusBannerText = document.getElementById('auth-status-banner-text');
+    function showAuthBanner(msg) {
+      if (statusBanner && statusBannerText) {
+        statusBannerText.textContent = msg;
+        statusBanner.classList.remove('hidden');
+      }
+    }
+    function hideAuthBanner() {
+      if (statusBanner) statusBanner.classList.add('hidden');
     }
 
-    // สลับแท็บ เข้าสู่ระบบ / สมัครสมาชิก
-    const tabLogin = document.getElementById('tab-btn-login');
-    const tabRegister = document.getElementById('tab-btn-register');
-    const formLogin = document.getElementById('login-form');
-    const formRegister = document.getElementById('register-form');
-
-    function switchAuthTab(mode) {
-      const isLogin = (mode === 'login');
-      formLogin.classList.toggle('hidden', !isLogin);
-      formRegister.classList.toggle('hidden', isLogin);
-
-      tabLogin.className = isLogin
-        ? 'flex-1 py-2.5 text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400 shadow-sm transition-all'
-        : 'flex-1 py-2.5 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
-
-      tabRegister.className = !isLogin
-        ? 'flex-1 py-2.5 text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400 shadow-sm transition-all'
-        : 'flex-1 py-2.5 text-sm font-medium rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all';
-    }
-
-    if (tabLogin && tabRegister) {
-      tabLogin.addEventListener('click', function () { switchAuthTab('login'); });
-      tabRegister.addEventListener('click', function () { switchAuthTab('register'); });
-    }
-
-    // ตรวจสอบโดเมนอีเมลแบบ Real-time ในฟอร์มสมัครสมาชิก
-    const regEmailInput = document.getElementById('reg-email');
-    const regEmailHint = document.getElementById('reg-email-hint');
-    if (regEmailInput && regEmailHint) {
-      regEmailInput.addEventListener('input', function () {
-        const val = regEmailInput.value.trim();
-        if (!val) {
-          regEmailHint.textContent = 'รองรับเฉพาะ @cra.ac.th, @edu.cra.ac.th และ @pccms.ac.th';
-          regEmailHint.className = 'text-xs mt-1 text-slate-500 dark:text-slate-400';
-          return;
+    // ปุ่มลัดเติมโดเมนอีเมลองค์กร 1 คลิก
+    document.querySelectorAll('[data-domain-chip]').forEach(function (chip) {
+      chip.addEventListener('click', function () {
+        if (!emailInput) return;
+        const domain = chip.getAttribute('data-domain-chip');
+        const currentVal = emailInput.value.trim();
+        const localPart = currentVal.indexOf('@') > -1 ? currentVal.split('@')[0] : currentVal;
+        emailInput.value = (localPart || '') + domain;
+        emailInput.focus();
+        if (!localPart) {
+          emailInput.setSelectionRange(0, 0);
         }
-        if (window.CRA_UI.isAllowedEmail(val)) {
-          regEmailHint.textContent = '✓ โดเมนอีเมลองค์กรถูกต้อง';
-          regEmailHint.className = 'text-xs mt-1 text-emerald-600 dark:text-emerald-400 font-medium';
+        validateEmailVisual();
+      });
+    });
+
+    function validateEmailVisual() {
+      if (!emailInput || !emailHint) return;
+      const val = emailInput.value.trim();
+      if (!val) {
+        emailHint.classList.add('hidden');
+        return;
+      }
+      if (window.CRA_UI.isAllowedEmail(val)) {
+        emailHint.textContent = '✓ อีเมลองค์กรถูกต้อง พร้อมรับรหัส OTP';
+        emailHint.className = 'text-sm font-medium text-emerald-600 dark:text-emerald-400 mt-2';
+      } else {
+        emailHint.textContent = 'กรุณาใช้อีเมล @cra.ac.th, @edu.cra.ac.th หรือ @pccms.ac.th เท่านั้น';
+        emailHint.className = 'text-sm font-medium text-amber-600 dark:text-amber-400 mt-2';
+      }
+    }
+
+    if (emailInput) {
+      emailInput.addEventListener('input', validateEmailVisual);
+    }
+
+    function startResendCountdown(seconds) {
+      if (!btnResendOtp) return;
+      if (resendTimerId) clearInterval(resendTimerId);
+      let remaining = seconds || 45;
+      btnResendOtp.disabled = true;
+      btnResendOtp.textContent = 'ขอรหัสใหม่ได้ใน ' + remaining + ' วิ';
+      resendTimerId = setInterval(function () {
+        remaining--;
+        if (remaining <= 0) {
+          clearInterval(resendTimerId);
+          resendTimerId = null;
+          btnResendOtp.disabled = false;
+          btnResendOtp.textContent = 'ส่งรหัส OTP อีกครั้ง';
         } else {
-          regEmailHint.textContent = '✕ ไม่อนุญาตอีเมลส่วนตัว กรุณาใช้อีเมล @cra.ac.th, @edu.cra.ac.th หรือ @pccms.ac.th';
-          regEmailHint.className = 'text-xs mt-1 text-rose-600 dark:text-rose-400 font-medium';
+          btnResendOtp.textContent = 'ขอรหัสใหม่ได้ใน ' + remaining + ' วิ';
         }
+      }, 1000);
+    }
+
+    function getOtpCode() {
+      return otpBoxes.map(function (b) { return b.value.trim(); }).join('');
+    }
+
+    function clearOtpBoxes() {
+      otpBoxes.forEach(function (b) { b.value = ''; });
+    }
+
+    // ควบคุมกล่องกรอก OTP 6 หลัก
+    otpBoxes.forEach(function (box, idx) {
+      box.addEventListener('input', function () {
+        const digits = box.value.replace(/\D/g, '');
+        if (digits.length > 1) {
+          digits.slice(0, 6).split('').forEach(function (ch, offset) {
+            if (otpBoxes[idx + offset]) otpBoxes[idx + offset].value = ch;
+          });
+          const nextIdx = Math.min(idx + digits.length, otpBoxes.length - 1);
+          otpBoxes[nextIdx].focus();
+        } else {
+          box.value = digits;
+          if (digits && idx < otpBoxes.length - 1) {
+            otpBoxes[idx + 1].focus();
+          }
+        }
+        if (getOtpCode().length === 6) {
+          submitOtpVerification();
+        }
+      });
+
+      box.addEventListener('keydown', function (e) {
+        if (e.key === 'Backspace' && !box.value && idx > 0) {
+          otpBoxes[idx - 1].focus();
+        }
+      });
+
+      box.addEventListener('paste', function (e) {
+        e.preventDefault();
+        const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+        if (!pasted) return;
+        pasted.split('').forEach(function (ch, i) {
+          if (otpBoxes[i]) otpBoxes[i].value = ch;
+        });
+        const focusIdx = Math.min(pasted.length, otpBoxes.length - 1);
+        otpBoxes[focusIdx].focus();
+        if (pasted.length === 6) {
+          submitOtpVerification();
+        }
+      });
+    });
+
+    // ขั้นตอนที่ 1: ส่งคำขอรับรหัส OTP
+    async function triggerSendOtp() {
+      hideAuthBanner();
+      const email = emailInput ? emailInput.value.trim().toLowerCase() : '';
+      if (!window.CRA_UI.isAllowedEmail(email)) {
+        window.CRA_UI.showToast('กรุณากรอกอีเมลองค์กร (@cra.ac.th, @edu.cra.ac.th, @pccms.ac.th)', 'warning');
+        if (emailInput) emailInput.focus();
+        return;
+      }
+
+      if (btnSendOtp) {
+        btnSendOtp.disabled = true;
+        btnSendOtp.innerHTML = '<span>กำลังส่งรหัส OTP เข้าเมล...</span>';
+      }
+
+      const res = await CRA_API.requestEmailOtp(email);
+
+      if (btnSendOtp) {
+        btnSendOtp.disabled = false;
+        btnSendOtp.innerHTML = '<span>ส่งรหัส OTP 6 หลักทางอีเมล</span><svg class="ms-arrow w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+      }
+
+      if (!res.success) {
+        showAuthBanner(res.error || 'ส่งรหัส OTP ไม่สำเร็จ');
+        window.CRA_UI.showToast(res.error || 'ส่งรหัส OTP ไม่สำเร็จ', 'error');
+        return;
+      }
+
+      currentOtpEmail = email;
+      if (sentEmailDisplay) sentEmailDisplay.textContent = email;
+      if (demoOtpHint) {
+        if (res.demoOtpCode) {
+          demoOtpHint.textContent = 'Demo Mode: รหัส OTP ทดลองคือ ' + res.demoOtpCode;
+          demoOtpHint.classList.remove('hidden');
+        } else {
+          demoOtpHint.classList.add('hidden');
+        }
+      }
+
+      if (stepEmailEl) stepEmailEl.classList.add('hidden');
+      if (stepVerifyEl) stepVerifyEl.classList.remove('hidden');
+      clearOtpBoxes();
+      if (otpBoxes[0]) otpBoxes[0].focus();
+      startResendCountdown(res.cooldownSeconds || 45);
+      window.CRA_UI.showToast(res.message || 'ส่งรหัส OTP 6 หลักไปยังอีเมลของคุณแล้ว', 'success');
+    }
+
+    const formRequestOtp = document.getElementById('otp-request-form');
+    if (formRequestOtp) {
+      formRequestOtp.addEventListener('submit', function (e) {
+        e.preventDefault();
+        triggerSendOtp();
       });
     }
 
-    // จัดการ Modal นโยบาย PDPA
-    const pdpaModal = document.getElementById('pdpa-modal');
-    const openPdpaBtns = document.querySelectorAll('[data-open-pdpa]');
-    const closePdpaBtns = document.querySelectorAll('[data-close-pdpa]');
-    const acceptPdpaBtn = document.getElementById('btn-accept-pdpa-modal');
-    const pdpaCheckbox = document.getElementById('reg-pdpa');
+    if (btnResendOtp) {
+      btnResendOtp.addEventListener('click', triggerSendOtp);
+    }
 
-    openPdpaBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (pdpaModal) pdpaModal.classList.remove('hidden');
+    if (btnChangeEmail) {
+      btnChangeEmail.addEventListener('click', function () {
+        if (stepVerifyEl) stepVerifyEl.classList.add('hidden');
+        if (stepEmailEl) stepEmailEl.classList.remove('hidden');
+        clearOtpBoxes();
+        hideAuthBanner();
+        if (emailInput) emailInput.focus();
       });
-    });
-    closePdpaBtns.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (pdpaModal) pdpaModal.classList.add('hidden');
+    }
+
+    // ขั้นตอนที่ 2: ตรวจสอบรหัส OTP
+    let isVerifyingOtp = false;
+    async function submitOtpVerification() {
+      if (isVerifyingOtp) return;
+      const code = getOtpCode();
+      if (code.length !== 6) {
+        window.CRA_UI.showToast('กรุณากรอกรหัส OTP ให้ครบ 6 หลัก', 'warning');
+        return;
+      }
+
+      isVerifyingOtp = true;
+      hideAuthBanner();
+      if (btnVerifyOtp) {
+        btnVerifyOtp.disabled = true;
+        btnVerifyOtp.textContent = 'กำลังตรวจสอบรหัส...';
+      }
+
+      const res = await CRA_API.verifyEmailOtp(currentOtpEmail, code);
+
+      isVerifyingOtp = false;
+      if (btnVerifyOtp) {
+        btnVerifyOtp.disabled = false;
+        btnVerifyOtp.textContent = 'ยืนยันรหัส OTP และเข้าสู่ระบบ';
+      }
+
+      if (!res.success) {
+        showAuthBanner(res.error || 'รหัส OTP ไม่ถูกต้อง');
+        window.CRA_UI.showToast(res.error || 'รหัส OTP ไม่ถูกต้อง', 'error');
+        clearOtpBoxes();
+        if (otpBoxes[0]) otpBoxes[0].focus();
+        return;
+      }
+
+      if (res.needsOnboarding) {
+        pendingOnboardingToken = res.onboardingToken || '';
+        const emailDisplay = document.getElementById('otp-onb-email-display');
+        if (emailDisplay) emailDisplay.textContent = currentOtpEmail;
+
+        const defaultType = currentOtpEmail.endsWith('@cra.ac.th') ? 'อาจารย์/บุคลากร' : 'นักศึกษา';
+        setOnboardingUserType(defaultType);
+
+        const onboardingModal = document.getElementById('otp-onboarding-modal');
+        if (onboardingModal) onboardingModal.classList.remove('hidden');
+        const nameInput = document.getElementById('otp-onb-fullname');
+        if (nameInput) setTimeout(function () { nameInput.focus(); }, 100);
+        return;
+      }
+
+      CRA_API.saveSession(res.token, res.user);
+      window.CRA_UI.showToast('ยินดีต้อนรับ คุณ' + res.user.FirstName + ' ' + res.user.LastName, 'success');
+      setTimeout(function () { window.location.href = 'app.html'; }, 350);
+    }
+
+    const formVerifyOtp = document.getElementById('otp-verify-form');
+    if (formVerifyOtp) {
+      formVerifyOtp.addEventListener('submit', function (e) {
+        e.preventDefault();
+        submitOtpVerification();
       });
+    }
+
+    // จัดการ Modals
+    const onboardingModal = document.getElementById('otp-onboarding-modal');
+    const staffModal = document.getElementById('staff-login-modal');
+    const pdpaModal = document.getElementById('pdpa-modal');
+
+    document.querySelectorAll('[data-close-onboarding]').forEach(function (b) {
+      b.addEventListener('click', function () { if (onboardingModal) onboardingModal.classList.add('hidden'); });
     });
+    document.querySelectorAll('[data-close-staff-modal]').forEach(function (b) {
+      b.addEventListener('click', function () { if (staffModal) staffModal.classList.add('hidden'); });
+    });
+    document.querySelectorAll('[data-open-pdpa]').forEach(function (b) {
+      b.addEventListener('click', function () { if (pdpaModal) pdpaModal.classList.remove('hidden'); });
+    });
+    document.querySelectorAll('[data-close-pdpa]').forEach(function (b) {
+      b.addEventListener('click', function () { if (pdpaModal) pdpaModal.classList.add('hidden'); });
+    });
+
+    const acceptPdpaBtn = document.getElementById('btn-accept-pdpa-modal');
     if (acceptPdpaBtn) {
       acceptPdpaBtn.addEventListener('click', function () {
-        if (pdpaCheckbox) pdpaCheckbox.checked = true;
+        const cb = document.getElementById('otp-onb-pdpa');
+        if (cb) cb.checked = true;
         if (pdpaModal) pdpaModal.classList.add('hidden');
         window.CRA_UI.showToast('บันทึกความยินยอมตามนโยบาย PDPA เรียบร้อยแล้ว', 'info');
       });
     }
 
-    // ส่งฟอร์มเข้าสู่ระบบ
+    const openStaffBtn = document.getElementById('btn-open-staff-login');
+    if (openStaffBtn && staffModal) {
+      openStaffBtn.addEventListener('click', function () { staffModal.classList.remove('hidden'); });
+    }
+
+    const clearBtn = document.getElementById('btn-clear-session');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () {
+        CRA_API.clearSession();
+        sessionStorage.clear();
+        window.CRA_UI.showToast('ล้างข้อมูลเซสชันเรียบร้อยแล้ว', 'info');
+      });
+    }
+
+    // ขั้นตอนที่ 3 (เฉพาะผู้ใช้ใหม่ครั้งแรก): บันทึกชื่อ-สถานะ-คณะ/สังกัด-PDPA
+    const onbForm = document.getElementById('otp-onboarding-form');
+    if (onbForm) {
+      onbForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const submitBtn = document.getElementById('btn-otp-onboarding-submit');
+        const pdpaAccepted = document.getElementById('otp-onb-pdpa').checked;
+        if (!pdpaAccepted) {
+          window.CRA_UI.showToast('กรุณากดยอมรับนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)', 'warning');
+          return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'กำลังบันทึกข้อมูล...';
+
+        const res = await CRA_API.completeOtpOnboarding({
+          onboardingToken: pendingOnboardingToken,
+          userType: getSelectedOnboardingUserType(),
+          fullName: document.getElementById('otp-onb-fullname').value.trim(),
+          department: document.getElementById('otp-onb-department').value,
+          phone: document.getElementById('otp-onb-phone').value.trim(),
+          pdpaAccepted: pdpaAccepted
+        });
+
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'บันทึกและเริ่มใช้งานทันที';
+
+        if (!res.success) {
+          window.CRA_UI.showToast(res.error || 'บันทึกข้อมูลไม่สำเร็จ', 'error');
+          return;
+        }
+
+        if (onboardingModal) onboardingModal.classList.add('hidden');
+
+        if (res.pendingApproval) {
+          showAuthBanner(res.message);
+          window.CRA_UI.showToast('ยืนยันอีเมลสำเร็จ อยู่ระหว่างรอหัวหน้างานอนุมัติ', 'success');
+          return;
+        }
+
+        CRA_API.saveSession(res.token, res.user);
+        window.CRA_UI.showToast(res.message || 'เข้าสู่ระบบสำเร็จ', 'success');
+        setTimeout(function () { window.location.href = 'app.html'; }, 350);
+      });
+    }
+
+    // ส่งฟอร์มเข้าสู่ระบบสำรองสำหรับเจ้าหน้าที่ (Modal)
+    const formLogin = document.getElementById('login-form');
     if (formLogin) {
       formLogin.addEventListener('submit', async function (e) {
         e.preventDefault();
@@ -1072,72 +1496,6 @@
         setTimeout(function () { window.location.href = 'app.html'; }, 400);
       });
     }
-
-    // ส่งฟอร์มสมัครสมาชิก
-    if (formRegister) {
-      formRegister.addEventListener('submit', async function (e) {
-        e.preventDefault();
-        const firstName = document.getElementById('reg-firstname').value.trim();
-        const lastName = document.getElementById('reg-lastname').value.trim();
-        const email = document.getElementById('reg-email').value.trim();
-        const userType = document.getElementById('reg-usertype').value;
-        const department = document.getElementById('reg-department').value;
-        const phone = document.getElementById('reg-phone').value.trim();
-        const password = document.getElementById('reg-password').value;
-        const confirmPassword = document.getElementById('reg-password-confirm').value;
-        const pdpaAccepted = document.getElementById('reg-pdpa').checked;
-
-        if (!window.CRA_UI.isAllowedEmail(email)) {
-          window.CRA_UI.showToast('กรุณาใช้อีเมลองค์กร (@cra.ac.th, @edu.cra.ac.th, @pccms.ac.th) เท่านั้น', 'error');
-          return;
-        }
-        if (password.length < 6) {
-          window.CRA_UI.showToast('รหัสผ่านต้องมีความยาวอย่างน้อย 6 ตัวอักษร', 'error');
-          return;
-        }
-        if (password !== confirmPassword) {
-          window.CRA_UI.showToast('รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน', 'error');
-          return;
-        }
-        if (!pdpaAccepted) {
-          window.CRA_UI.showToast('กรุณาอ่านและกดยอมรับนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)', 'warning');
-          return;
-        }
-
-        const submitBtn = document.getElementById('btn-register-submit');
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'กำลังส่งคำขอลงทะเบียน...';
-
-        const res = await CRA_API.register({
-          firstName: firstName,
-          lastName: lastName,
-          email: email,
-          userType: userType,
-          department: department,
-          phone: phone,
-          password: password,
-          pdpaAccepted: pdpaAccepted
-        });
-
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'ยืนยันการสมัครสมาชิก';
-
-        if (!res.success) {
-          window.CRA_UI.showToast(res.error || 'สมัครสมาชิกไม่สำเร็จ', 'error');
-          return;
-        }
-
-        formRegister.reset();
-        const successBanner = document.getElementById('register-success-banner');
-        const successText = document.getElementById('register-success-text');
-        if (successBanner && successText) {
-          successText.textContent = res.message;
-          successBanner.classList.remove('hidden');
-        }
-        window.CRA_UI.showToast('ส่งคำขอสมัครสมาชิกสำเร็จ รอหัวหน้างานอนุมัติ', 'success');
-        switchAuthTab('login');
-      });
-    }
   }
 
   // ==========================================================================
@@ -1158,7 +1516,6 @@
       if (el) el.classList.remove('hidden');
     }
 
-    // ใน Demo Mode หากเปิดหน้านี้ตรงๆ โดยไม่มี ?token= ให้ใช้ token ตัวอย่างอัตโนมัติ
     if (!token && CRA_API.isDemoMode()) {
       token = 'demo-survey-token-01';
       const demoNotice = document.getElementById('survey-demo-notice');
@@ -1190,13 +1547,11 @@
       return;
     }
 
-    // แสดงข้อมูลอ้างอิงงาน (ไม่แสดงชื่อหรืออีเมลผู้ขอรับบริการ)
     document.getElementById('survey-req-id').textContent = info.reqId;
     document.getElementById('survey-project-name').textContent = info.projectName;
     document.getElementById('survey-services').textContent = info.servicesList || '-';
     showOnly(stateForm);
 
-    // ระบบให้คะแนน 5 ดาวแบบโต้ตอบทั้ง 4 หัวข้อ
     const ratingLabels = {
       1: '1 - ควรปรับปรุงอย่างยิ่ง',
       2: '2 - ควรปรับปรุง',
@@ -1227,7 +1582,6 @@
       });
     });
 
-    // ส่งแบบประเมินความพึงพอใจ
     const surveyForm = document.getElementById('anonymous-survey-form');
     if (surveyForm) {
       surveyForm.addEventListener('submit', async function (e) {
@@ -1266,20 +1620,17 @@
     }
   }
 
-  // เรียกใช้งานอัตโนมัติตามหน้าปัจจุบัน
   document.addEventListener('DOMContentLoaded', function () {
     const page = document.body.getAttribute('data-page');
     if (page === 'auth') initAuthPage();
     if (page === 'survey') initSurveyPage();
 
-    // ผูกปุ่มสลับโหมดสว่าง/มืด
     document.querySelectorAll('[data-toggle-theme]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         window.CRA_UI.toggleTheme();
       });
     });
 
-    // อัปเดตไอคอน Lucide หากโหลดแล้ว
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
       window.lucide.createIcons();
     }
