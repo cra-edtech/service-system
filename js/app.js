@@ -78,6 +78,8 @@
   function formatSheetsTime(val, fallback) {
     if (!val && val !== 0) return fallback || '';
     const str = String(val).trim();
+    // ป้องกันค่า Date serial ของ Google Sheets ที่ติดปี 1899 (เช่น 1899-12-30T02:17:56.000Z)
+    if (str.indexOf('1899-12-30') > -1) return '';
     const hmMatch = str.match(/^(\d{1,2}):(\d{2})/);
     if (hmMatch) {
       return String(hmMatch[1]).padStart(2, '0') + ':' + hmMatch[2];
@@ -88,6 +90,7 @@
     }
     const d = new Date(str);
     if (!isNaN(d.getTime())) {
+      if (d.getUTCFullYear() === 1899) return '';
       const parts = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Bangkok',
         hour: '2-digit',
@@ -523,7 +526,7 @@
           '</div>' +
           (ch ? '<div class="text-xs font-semibold text-emerald-900 dark:text-emerald-200">ช่องทาง: ' + window.CRA_UI.escapeHtml(ch) + '</div>' : '') +
           (copyText
-            ? '<div id="pr-copy-text" class="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words ' + (isLong ? 'line-clamp-8' : '') + '">' + window.CRA_UI.escapeHtml(copyText) + '</div>' +
+            ? '<div id="pr-copy-text" data-expanded="0" class="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line break-words" style="' + (isLong ? 'max-height:11.5rem;overflow:hidden;' : '') + '">' + window.CRA_UI.escapeHtml(copyText) + '</div>' +
               (isLong ? '<button type="button" id="btn-toggle-pr-copy" class="text-xs font-semibold text-emerald-700 dark:text-emerald-300 underline">ดูทั้งหมด</button>' : '')
             : '') +
         '</div>'
@@ -548,7 +551,7 @@
 
     const timeline = Array.isArray(req.Timeline) ? req.Timeline.slice().reverse() : [];
 
-    // ปุ่ม Action ด้านบนขวา (มีปุ่มเปิดประวัติเสมอ)
+    // ปุ่ม Action ด้านบนขวา
     const actionsEl = document.getElementById('detail-page-actions');
     const actionBtns = [
       '<button type="button" id="detail-btn-timeline" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">ประวัติ (' + timeline.length + ')</button>'
@@ -572,10 +575,11 @@
     }
     if (actionsEl) actionsEl.innerHTML = actionBtns.join('');
 
-    // ฝั่งซ้าย (7): ข้อมูลที่ผู้รับบริการส่งมา
+    // ฝั่งซ้าย (7): ข้อมูลที่ผู้ขอรับบริการส่งมา
     const evDate = formatSheetsDate(req.Event_Date);
-    const startT = formatSheetsTime(req.Start_Time, '09:00');
-    const endT = formatSheetsTime(req.End_Time, '12:00');
+    const startT = formatSheetsTime(req.Start_Time, '');
+    const endT = formatSheetsTime(req.End_Time, '');
+    const timeRangeText = (startT && endT) ? ' (' + startT + ' - ' + endT + ' น.)' : (startT ? ' (' + startT + ' น.)' : '');
     const hasSchedule = Boolean(evDate || req.Location);
     const objText = String(req.Objective || '');
     const isLongObj = objText.split('\n').length > 8 || objText.length > 460;
@@ -583,27 +587,27 @@
     const col1Html =
       '<section class="lg:col-span-7 lg:pr-8 space-y-5 min-w-0">' +
         '<div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">' +
-          '<h3 class="text-base font-bold text-slate-900 dark:text-white">1. ข้อมูลที่ผู้รับบริการส่งมา</h3>' +
+          '<h3 class="text-base font-bold text-slate-900 dark:text-white">1. ข้อมูลที่ผู้ขอรับบริการส่งมา</h3>' +
           '<span class="text-xs text-slate-400">ต้นฉบับจากฟอร์ม</span>' +
         '</div>' +
         '<div class="grid grid-cols-1 ' + (hasSchedule ? 'sm:grid-cols-2' : 'sm:grid-cols-1') + ' gap-4 text-sm bg-slate-50/80 dark:bg-slate-900/50 rounded-2xl p-4">' +
           '<div><div class="text-xs text-slate-400">ผู้ขอรับบริการ</div><div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(req.Requester_Name || '-') + '</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Requester_Dept || '-') + ' • ' + window.CRA_UI.escapeHtml(req.Requester_Email || '-') + '</div></div>' +
           (hasSchedule
-            ? '<div><div class="text-xs text-slate-400">วันเวลาและสถานที่</div><div class="font-bold text-slate-900 dark:text-white">' + (evDate ? window.CRA_UI.formatThaiDate(evDate) + ' (' + startT + ' - ' + endT + ' น.)' : 'ไม่ระบุวันจัดงาน') + '</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div></div>'
+            ? '<div><div class="text-xs text-slate-400">วันเวลาและสถานที่</div><div class="font-bold text-slate-900 dark:text-white">' + (evDate ? window.CRA_UI.formatThaiDate(evDate) + timeRangeText : 'ไม่ระบุวันจัดงาน') + '</div><div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div></div>'
             : '') +
         '</div>' +
         formatServiceDetailsHtml(req) +
         (objText
           ? '<div class="space-y-1.5 pt-2 border-t border-slate-200/80 dark:border-slate-800">' +
               '<div class="text-xs font-bold uppercase tracking-wide text-slate-400">วัตถุประสงค์ / รายละเอียด</div>' +
-              '<div id="req-objective-text" class="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line break-words leading-relaxed ' + (isLongObj ? 'line-clamp-8' : '') + '">' + window.CRA_UI.escapeHtml(objText) + '</div>' +
+              '<div id="req-objective-text" data-expanded="0" class="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-line break-words leading-relaxed" style="' + (isLongObj ? 'max-height:11.5rem;overflow:hidden;' : '') + '">' + window.CRA_UI.escapeHtml(objText) + '</div>' +
               (isLongObj ? '<button type="button" id="btn-toggle-objective" class="text-xs font-semibold text-blue-700 dark:text-blue-400 underline">ดูทั้งหมด</button>' : '') +
             '</div>'
           : '') +
         (req.Reference_Link ? '<div class="text-sm"><span class="text-xs font-semibold text-slate-500">ลิงก์แนบ: </span><a href="' + escapeAttr(req.Reference_Link) + '" target="_blank" rel="noopener noreferrer" class="text-blue-700 dark:text-blue-400 underline break-all">' + window.CRA_UI.escapeHtml(req.Reference_Link) + '</a></div>' : '') +
       '</section>';
 
-    // ฝั่งขวา (5): สิ่งที่ต้องทำ + Progress + กล่องส่งมอบผลงาน
+    // ฝั่งขวา (5): สิ่งที่ต้องทำ + Progress + ลิงก์ผลงาน
     const subtasks = Array.isArray(req.Subtasks) ? req.Subtasks : [];
     const doneCount = subtasks.filter(function (s) { return s.status === 'Completed'; }).length;
     const pct = subtasks.length ? Math.round((doneCount / subtasks.length) * 100) : (req.Status === 'Completed' ? 100 : 0);
@@ -644,16 +648,6 @@
       ? '<div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200"><strong>หมายเหตุหัวหน้างาน:</strong> ' + window.CRA_UI.escapeHtml(req.Supervisor_Note) + '</div>'
       : '';
 
-    const canDeliverRightPanel = canManageRequest() && req.Status !== 'Cancelled' && (isManagerOrAdmin() || isRequestAssignedToMe(req));
-    const quickDeliverForm = canDeliverRightPanel
-      ? '<form id="inline-deliver-form" class="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-emerald-200/90 dark:border-emerald-800/70 space-y-3">' +
-          '<div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">ส่งมอบผลงานด่วน</div>' +
-          '<input id="inline-deliver-link" type="url" required value="' + escapeAttr(req.Deliverable_Link || '') + '" placeholder="ลิงก์ OneDrive / Google Drive / URL" class="cra-input !py-2 !px-3 !text-xs" />' +
-          '<textarea id="inline-deliver-note" rows="2" placeholder="ข้อความส่งมอบถึงผู้รับบริการ (ไม่บังคับ)" class="cra-input !py-2 !px-3 !text-xs">' + window.CRA_UI.escapeHtml(req.Deliverable_Note || '') + '</textarea>' +
-          '<button type="submit" id="inline-btn-deliver" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">ยืนยันส่งมอบผลงาน</button>' +
-        '</form>'
-      : '';
-
     const col2Html =
       '<section class="lg:col-span-5 lg:pl-8 space-y-4 min-w-0">' +
         '<div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">' +
@@ -672,7 +666,6 @@
         supervisorNoteBox +
         '<div class="space-y-2.5">' + subtasksHtml + '</div>' +
         deliverableBox +
-        quickDeliverForm +
       '</section>';
 
     const bodyEl = document.getElementById('detail-page-body');
@@ -698,7 +691,9 @@
     }
 
     const drawerEl = document.getElementById('detail-timeline-drawer');
-    document.getElementById('detail-btn-timeline')?.addEventListener('click', function () {
+    document.getElementById('detail-btn-timeline')?.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
       drawerEl?.classList.remove('hidden');
     });
     document.getElementById('btn-close-timeline-drawer')?.addEventListener('click', function () {
@@ -718,35 +713,20 @@
     document.getElementById('btn-toggle-pr-copy')?.addEventListener('click', function (e) {
       const box = document.getElementById('pr-copy-text');
       if (!box) return;
-      const expanded = !box.classList.toggle('line-clamp-8');
-      e.currentTarget.textContent = expanded ? 'ย่อข้อความ' : 'ดูทั้งหมด';
+      const isExpanded = box.getAttribute('data-expanded') === '1';
+      box.setAttribute('data-expanded', isExpanded ? '0' : '1');
+      box.style.maxHeight = isExpanded ? '11.5rem' : 'none';
+      box.style.overflow = isExpanded ? 'hidden' : 'visible';
+      e.currentTarget.textContent = isExpanded ? 'ดูทั้งหมด' : 'ย่อข้อความ';
     });
     document.getElementById('btn-toggle-objective')?.addEventListener('click', function (e) {
       const box = document.getElementById('req-objective-text');
       if (!box) return;
-      const expanded = !box.classList.toggle('line-clamp-8');
-      e.currentTarget.textContent = expanded ? 'ย่อข้อความ' : 'ดูทั้งหมด';
-    });
-
-    // ฟอร์มส่งมอบด่วนในฝั่งขวา
-    document.getElementById('inline-deliver-form')?.addEventListener('submit', async function (e) {
-      e.preventDefault();
-      const btn = document.getElementById('inline-btn-deliver');
-      const link = document.getElementById('inline-deliver-link')?.value.trim() || '';
-      const note = document.getElementById('inline-deliver-note')?.value.trim() || '';
-      if (!link) {
-        window.CRA_UI.showToast('กรุณากรอกลิงก์ผลงานก่อนส่งมอบ', 'warning');
-        return;
-      }
-      btn.disabled = true;
-      const res = await window.CRA_API.deliverRequest(req.Req_ID, link, note);
-      btn.disabled = false;
-      if (!res.success) {
-        window.CRA_UI.showToast(res.error || 'ส่งมอบงานไม่สำเร็จ', 'error');
-        return;
-      }
-      window.CRA_UI.showToast(res.message, 'success');
-      await reloadAll();
+      const isExpanded = box.getAttribute('data-expanded') === '1';
+      box.setAttribute('data-expanded', isExpanded ? '0' : '1');
+      box.style.maxHeight = isExpanded ? '11.5rem' : 'none';
+      box.style.overflow = isExpanded ? 'hidden' : 'visible';
+      e.currentTarget.textContent = isExpanded ? 'ดูทั้งหมด' : 'ย่อข้อความ';
     });
 
     // ผูกปุ่ม Action
