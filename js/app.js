@@ -865,6 +865,9 @@
     });
 
     // Toggle ช่องพิมพ์เพิ่มเติมเมื่อติ๊ก "อื่นๆ" ในงานประชาสัมพันธ์
+    document.getElementById('pr-channel-fb-cb')?.addEventListener('change', function (e) {
+      document.getElementById('pr-fb-pages-wrap')?.classList.toggle('hidden', !e.target.checked);
+    });
     document.getElementById('pr-channel-other-cb')?.addEventListener('change', function (e) {
       document.getElementById('pr-channel-other-text')?.classList.toggle('hidden', !e.target.checked);
     });
@@ -938,6 +941,10 @@
       }
       if (state.selectedServices.indexOf('บริการเผยแพร่ข่าวประชาสัมพันธ์') !== -1) {
         const selectedPrChannels = Array.from(document.querySelectorAll('.pr-channel-cb:checked')).map(function (cb) {
+          if (cb.value === 'Facebook') {
+            const fbPages = Array.from(document.querySelectorAll('.pr-fb-page-cb:checked')).map(function (p) { return p.value; });
+            return fbPages.length ? 'Facebook (' + fbPages.join(', ') + ')' : 'Facebook';
+          }
           if (cb.value === 'อื่นๆ') {
             const otherTxt = document.getElementById('pr-channel-other-text')?.value.trim();
             return otherTxt ? 'อื่นๆ (' + otherTxt + ')' : 'อื่นๆ';
@@ -946,7 +953,8 @@
         });
         serviceDetails.pr = {
           channels: selectedPrChannels,
-          copy: document.getElementById('pr-copy')?.value || ''
+          copy: document.getElementById('pr-copy')?.value || '',
+          mediaLink: document.getElementById('pr-media-link')?.value.trim() || ''
         };
       }
 
