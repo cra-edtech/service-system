@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>แบบประเมินความพึงพอใจ (ไม่ระบุตัวตน) | CRA EdTech</title>
+
+  <!-- Google Fonts Fallback: Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            craNavy: '#0F172A',
+            craBlue: '#1D4ED8',
+            craOrange: '#EA580C'
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="css/style.css" />
+
+  <style>
+    .star-btn svg { transition: transform 0.14s ease, color 0.14s ease, fill 0.14s ease; }
+    .star-btn:hover svg { transform: scale(1.12); }
+    .star-btn.active svg { color: #F59E0B; fill: #FBBF24; }
+    .nps-btn.active {
+      background: linear-gradient(135deg, #1D4ED8 0%, #2563EB 100%);
+      color: #FFFFFF;
+      border-color: #1D4ED8;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px -6px rgba(29, 78, 216, 0.5);
+    }
+    .tag-chip.active-pos {
+      background-color: #ECFDF5;
+      color: #047857;
+      border-color: #10B981;
+      font-weight: 600;
+    }
+    html.dark .tag-chip.active-pos {
+      background-color: rgba(6, 78, 59, 0.5);
+      color: #6EE7B7;
+      border-color: #10B981;
+    }
+    .tag-chip.active-imp {
+      background-color: #FFF7ED;
+      color: #C2410C;
+      border-color: #F97316;
+      font-weight: 600;
+    }
+    html.dark .tag-chip.active-imp {
+      background-color: rgba(124, 45, 18, 0.5);
+      color: #FDBA74;
+      border-color: #F97316;
+    }
+  </style>
+</head>
+<body data-page="survey" class="bg-cra-mesh min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="w-full max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
+    <a href="index.html" class="flex items-center gap-3 group">
+      <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0F172A] via-[#1D4ED8] to-[#EA580C] p-[2px] shadow-sm">
+        <div class="w-full h-full rounded-[14px] bg-white dark:bg-slate-900 flex items-center justify-center">
+          <i data-lucide="sparkles" class="w-5 h-5 text-blue-700 dark:text-blue-400"></i>
+        </div>
+      </div>
+      <div>
+        <span class="font-bold text-base text-slate-900 dark:text-white group-hover:text-blue-700 dark:group-hover:text-blue-400 transition">CRA EdTech</span>
+        <p class="text-xs text-slate-500 dark:text-slate-400">แบบประเมินความพึงพอใจในการรับบริการ</p>
+      </div>
+    </a>
+
+    <button type="button" data-toggle-theme class="w-10 h-10 rounded-xl glass-panel flex items-center justify-center text-slate-700 dark:text-slate-200 transition" aria-label="สลับโหมดสว่าง/มืด">
+      <i data-lucide="sun" data-theme-icon="sun" class="w-5 h-5 hidden text-amber-400"></i>
+      <i data-lucide="moon" data-theme-icon="moon" class="w-5 h-5 text-slate-700"></i>
+    </button>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-3xl mx-auto px-4 sm:px-6 py-4 sm:py-8">
+
+    <!-- แถบแจ้ง Demo Mode -->
+    <div id="survey-demo-notice" class="hidden mb-4 p-3.5 rounded-2xl bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
+      <span><strong>Demo Mode:</strong> กำลังทดลองเปิดแบบประเมินด้วยข้อมูลตัวอย่าง</span>
+      <a href="index.html" class="font-semibold underline shrink-0">กลับหน้าหลัก</a>
+    </div>
+
+    <!-- ป้ายรับรองความเป็นส่วนตัว PDPA -->
+    <div class="mb-6 p-4 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 flex items-start gap-3">
+      <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+        <i data-lucide="shield-check" class="w-5 h-5"></i>
+      </div>
+      <div class="text-xs sm:text-sm text-emerald-900 dark:text-emerald-100 leading-relaxed">
+        <p class="font-bold">แบบประเมินนี้ไม่ต้องเข้าสู่ระบบ และเก็บข้อมูลเป็นความลับ (PDPA)</p>
+        <p class="text-emerald-800/90 dark:text-emerald-200/80 mt-0.5">
+          ระบบจะ<strong>ไม่บันทึกและไม่แสดงชื่อหรืออีเมลของท่าน</strong>ต่อเจ้าหน้าที่ผู้ปฏิบัติงาน โดยจะนำคะแนนไปประมวลผลเป็นค่าเฉลี่ยภาพรวมเพื่อพัฒนาคุณภาพการให้บริการเท่านั้น
+        </p>
+      </div>
+    </div>
+
+    <!-- สถานะ 1: กำลังโหลด -->
+    <div id="survey-state-loading" class="bento-card p-10 text-center space-y-3">
+      <div class="w-10 h-10 mx-auto rounded-full border-4 border-blue-200 border-t-blue-700 animate-spin"></div>
+      <p class="text-sm text-slate-600 dark:text-slate-300">กำลังตรวจสอบรหัสอ้างอิงแบบประเมิน...</p>
+    </div>
+
+    <!-- สถานะ 2: Error -->
+    <div id="survey-state-error" class="hidden bento-card p-8 sm:p-10 text-center space-y-4 animate-fade-in">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-rose-100 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+        <i data-lucide="alert-circle" class="w-7 h-7"></i>
+      </div>
+      <div class="space-y-1.5">
+        <h2 class="text-lg font-bold text-slate-900 dark:text-white">ไม่สามารถเปิดแบบประเมินได้</h2>
+        <p id="survey-error-message" class="text-sm text-slate-600 dark:text-slate-300"></p>
+      </div>
+      <a href="index.html" class="inline-flex items-center gap-2 px-5 py-2.5 btn-cra-primary text-sm">
+        กลับสู่หน้าหลัก CRA EdTech
+      </a>
+    </div>
+
+    <!-- สถานะ 3: ส่งเรียบร้อยแล้ว -->
+    <div id="survey-state-done" class="hidden bento-card p-8 sm:p-10 text-center space-y-4 animate-fade-in">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+        <i data-lucide="check-circle-2" class="w-9 h-9"></i>
+      </div>
+      <div class="space-y-1.5">
+        <h2 id="survey-done-title" class="text-xl font-bold text-slate-900 dark:text-white">ขอขอบพระคุณสำหรับการประเมิน!</h2>
+        <p id="survey-done-desc" class="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
+          ความคิดเห็นของท่านได้รับการบันทึกแบบไม่ระบุตัวตนเรียบร้อยแล้ว และจะเป็นประโยชน์อย่างยิ่งในการพัฒนาคุณภาพงานบริการของงานเทคโนโลยีการศึกษา
+        </p>
+      </div>
+      <div class="pt-2">
+        <a href="index.html" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          กลับสู่หน้าหลักระบบ
+        </a>
+      </div>
+    </div>
+
+    <!-- สถานะ 4: ฟอร์มแบบประเมินความพึงพอใจ -->
+    <div id="survey-state-form" class="hidden bento-card overflow-hidden animate-fade-in">
+      <!-- หัวข้อสรุปคำขออ้างอิง -->
+      <div class="p-6 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="survey-req-id" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white/20 backdrop-blur-sm">ED70-XXXX</span>
+          <span id="survey-delivered-at" class="text-xs text-blue-100">อ้างอิงคำขอรับบริการ</span>
+        </div>
+        <h1 id="survey-project-name" class="text-lg sm:text-xl font-bold leading-snug">-</h1>
+        <div id="survey-services-chips" class="flex flex-wrap gap-1.5 pt-1"></div>
+      </div>
+
+      <form id="anonymous-survey-form" class="p-5 sm:p-8 space-y-7">
+
+        <!-- SECTION A: คะแนนภาพรวม 4 ด้าน -->
+        <div class="space-y-4">
+          <div class="border-b border-slate-200 dark:border-slate-800 pb-2">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">ส่วนที่ 1: ประเมินความพึงพอใจภาพรวม</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">คลิกเลือกจำนวนดาว (1 = ควรปรับปรุงอย่างยิ่ง, 5 = พึงพอใจมากที่สุด)</p>
+          </div>
+
+          <div data-rating-group="scoreSpeed" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">1. ความรวดเร็วและความตรงต่อเวลา</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">การตอบรับคำขอ การนัดหมาย และการส่งมอบผลงานตามกำหนด</p>
+              </div>
+              <span data-rating-label class="text-xs font-medium text-slate-400">กรุณาเลือกคะแนน</span>
+            </div>
+            <div class="star-row flex items-center gap-1.5 pt-0.5"></div>
+          </div>
+
+          <div data-rating-group="scoreQuality" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">2. คุณภาพและความสวยงามของผลงาน</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">ความคมชัด ความถูกต้องตามบรีฟ และความพร้อมนำไปใช้งานจริง</p>
+              </div>
+              <span data-rating-label class="text-xs font-medium text-slate-400">กรุณาเลือกคะแนน</span>
+            </div>
+            <div class="star-row flex items-center gap-1.5 pt-0.5"></div>
+          </div>
+
+          <div data-rating-group="scoreService" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">3. การประสานงานและการให้บริการ</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">ความสุภาพ ความใส่ใจ การให้คำแนะนำ และความสะดวกในการติดต่อ</p>
+              </div>
+              <span data-rating-label class="text-xs font-medium text-slate-400">กรุณาเลือกคะแนน</span>
+            </div>
+            <div class="star-row flex items-center gap-1.5 pt-0.5"></div>
+          </div>
+
+          <div data-rating-group="scoreOverall" class="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">4. ความพึงพอใจในภาพรวม</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">ประสบการณ์โดยรวมตั้งแต่วันยื่นคำขอจนถึงการส่งมอบผลงาน</p>
+              </div>
+              <span data-rating-label class="text-xs font-medium text-slate-400">กรุณาเลือกคะแนน</span>
+            </div>
+            <div class="star-row flex items-center gap-1.5 pt-0.5"></div>
+          </div>
+
+          <!-- NPS 0-10 -->
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">5. โอกาสที่ท่านจะแนะนำบริการ CRA EdTech ให้แก่หน่วยงานอื่น (NPS)</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">0 = ไม่แนะนำเลย, 10 = แนะนำอย่างยิ่ง</p>
+              </div>
+              <span id="nps-label" class="text-xs font-semibold text-blue-700 dark:text-blue-300">ยังไม่เลือก</span>
+            </div>
+            <div id="nps-buttons" class="grid grid-cols-6 sm:grid-cols-11 gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- SECTION B: คำถามเสริมแยกตามประเภทบริการ (แสดงเฉพาะที่ขอจริง) -->
+        <div id="survey-service-section" class="hidden space-y-4">
+          <div class="border-b border-slate-200 dark:border-slate-800 pb-2">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">ส่วนที่ 2: ประเมินคุณภาพเฉพาะบริการที่ได้รับ</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">แสดงเฉพาะบริการที่อยู่ในคำขอนี้</p>
+          </div>
+          <div id="survey-service-cards" class="space-y-3"></div>
+        </div>
+
+        <!-- SECTION C: ประเมินเจ้าหน้าที่ผู้รับผิดชอบรายบุคคล -->
+        <div id="survey-staff-section" class="hidden space-y-4">
+          <div class="border-b border-slate-200 dark:border-slate-800 pb-2">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">ส่วนที่ 3: ประเมินเจ้าหน้าที่ผู้รับผิดชอบรายบุคคล</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">ข้อมูลนี้เก็บเป็นความลับตาม PDPA เจ้าหน้าที่จะไม่ทราบว่าใครเป็นผู้ให้คะแนน</p>
+          </div>
+          <div id="survey-staff-cards" class="space-y-4"></div>
+        </div>
+
+        <!-- SECTION D: ข้อเสนอแนะเชิงคุณภาพ -->
+        <div class="space-y-4">
+          <div class="border-b border-slate-200 dark:border-slate-800 pb-2">
+            <h2 class="text-base font-bold text-slate-900 dark:text-white">ส่วนที่ 4: ข้อเสนอแนะเพิ่มเติม (ไม่บังคับ)</h2>
+          </div>
+
+          <div>
+            <label for="survey-strength" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+              สิ่งที่ท่านประทับใจมากที่สุดในการรับบริการครั้งนี้
+            </label>
+            <textarea id="survey-strength" rows="2" placeholder="เช่น ประสานงานไว งานออกมาตรงความต้องการ..." class="cra-input"></textarea>
+          </div>
+
+          <div>
+            <label for="survey-comment" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+              ข้อเสนอแนะเพื่อนำไปปรับปรุงกระบวนการหรือผลงาน
+            </label>
+            <textarea id="survey-comment" rows="3" placeholder="ระบุข้อเสนอแนะเพื่อช่วยให้ทีมงานพัฒนาการให้บริการให้ดียิ่งขึ้น..." class="cra-input"></textarea>
+          </div>
+
+          <div>
+            <label for="survey-future-need" class="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+              บริการใหม่ในอนาคตที่อยากให้ทีมงานเพิ่มเติม
+            </label>
+            <input id="survey-future-need" type="text" placeholder="เช่น เทมเพลต Canva, สตูดิโอพอดแคสต์, คู่มือการใช้งานสื่อ..." class="cra-input" />
+          </div>
+        </div>
+
+        <button type="submit" id="btn-survey-submit" class="w-full py-3.5 btn-cra-primary text-sm font-semibold flex items-center justify-center gap-2">
+          <i data-lucide="send" class="w-4 h-4"></i>
+          ส่งแบบประเมินความพึงพอใจ
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="w-full max-w-3xl mx-auto px-4 py-5 text-center text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
+    <div>งานเทคโนโลยีการศึกษา ราชวิทยาลัยจุฬาภรณ์ (CRA EdTech) • Confidential Survey</div>
+    <div>Designed and developed by : Natchanan Pumrakum</div>
+    <div>CHULABHORN ROYAL ACADEMY Copyright &copy; 2026 All Right Reserved</div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+
+  <script>
+    (function () {
+      const STAR_LABELS = {
+        1: 'ควรปรับปรุงอย่างยิ่ง (1/5)',
+        2: 'ควรปรับปรุง (2/5)',
+        3: 'ปานกลาง (3/5)',
+        4: 'พึงพอใจมาก (4/5)',
+        5: 'พึงพอใจมากที่สุด (5/5)'
+      };
+
+      const POSITIVE_TAGS = ['ตอบไว', 'สื่อสารชัดเจน', 'สุภาพเป็นกันเอง', 'งานสวยตรงบรีฟ', 'ใส่ใจรายละเอียด', 'แก้ปัญหาเฉพาะหน้าดี'];
+      const IMPROVE_TAGS = ['ควรตอบกลับไวขึ้น', 'ควรส่งงานตรงเวลามากขึ้น', 'ควรเช็กความถูกต้องตามบรีฟ', 'ควรสื่อสารความคืบหน้าเพิ่ม'];
+
+      const SERVICE_CRITERIA = {
+        photo: {
+          title: 'บริการถ่ายภาพนิ่ง',
+          color: 'border-blue-200 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/20',
+          items: [
+            { key: 'coverage', label: 'ความครบถ้วนของมุมภาพและช่วงเวลาสำคัญ' },
+            { key: 'editing', label: 'การแต่งสี ปรับแสง และความคมชัดของภาพ' }
+          ]
+        },
+        video: {
+          title: 'บริการวิดีโอและตัดต่อ',
+          color: 'border-orange-200 dark:border-orange-800/60 bg-orange-50/50 dark:bg-orange-950/20',
+          items: [
+            { key: 'quality', label: 'คุณภาพภาพ เสียง และการลำดับเรื่องราว' },
+            { key: 'graphics', label: 'ความเหมาะสมของกราฟิก ซับไตเติล และเพลงประกอบ' }
+          ]
+        },
+        graphic: {
+          title: 'บริการผลิตสื่อกราฟิก',
+          color: 'border-purple-200 dark:border-purple-800/60 bg-purple-50/50 dark:bg-purple-950/20',
+          items: [
+            { key: 'design', label: 'ความสวยงามและสอดคล้องกับอัตลักษณ์ราชวิทยาลัยฯ' },
+            { key: 'accuracy', label: 'ความถูกต้องของข้อความ วันเวลา และขนาดไฟล์' }
+          ]
+        },
+        pr: {
+          title: 'บริการเผยแพร่ข่าวประชาสัมพันธ์',
+          color: 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20',
+          items: [
+            { key: 'copy', label: 'ความถูกต้องของ Caption แฮชแท็ก และลิงก์' },
+            { key: 'timing', label: 'ความเหมาะสมของช่วงเวลาและช่องทางเผยแพร่' }
+          ]
+        }
+      };
+
+      const state = {
+        token: '',
+        scores: { scoreSpeed: 0, scoreQuality: 0, scoreService: 0, scoreOverall: 0 },
+        npsScore: '',
+        serviceScores: {},
+        staffRatings: []
+      };
+
+      function showState(id) {
+        ['survey-state-loading', 'survey-state-error', 'survey-state-done', 'survey-state-form'].forEach(function (elId) {
+          const el = document.getElementById(elId);
+          if (el) el.classList.toggle('hidden', elId !== id);
+        });
+        if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+      }
+
+      function escapeHtml(s) {
+        return String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function buildStarRow(container, initialVal, onSelect) {
+        container.innerHTML = [1, 2, 3, 4, 5].map(function (v) {
+          return '<button type="button" class="star-btn text-slate-300 dark:text-slate-600 p-1" data-value="' + v + '" aria-label="' + v + ' ดาว">' +
+            '<i data-lucide="star" class="w-7 h-7 sm:w-8 sm:h-8"></i></button>';
+        }).join('');
+
+        function paint(val) {
+          container.querySelectorAll('.star-btn').forEach(function (btn) {
+            const bv = Number(btn.getAttribute('data-value'));
+            btn.classList.toggle('active', bv <= val);
+          });
+        }
+
+        container.querySelectorAll('.star-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const val = Number(btn.getAttribute('data-value'));
+            paint(val);
+            onSelect(val);
+          });
+        });
+
+        if (initialVal) paint(initialVal);
+      }
+
+      function initOverallStars() {
+        document.querySelectorAll('[data-rating-group]').forEach(function (group) {
+          const key = group.getAttribute('data-rating-group');
+          const label = group.querySelector('[data-rating-label]');
+          const row = group.querySelector('.star-row');
+          buildStarRow(row, state.scores[key], function (val) {
+            state.scores[key] = val;
+            if (label) {
+              label.textContent = STAR_LABELS[val];
+              label.className = 'text-xs font-semibold text-amber-600 dark:text-amber-400';
+            }
+          });
+        });
+      }
+
+      function initNpsButtons() {
+        const wrap = document.getElementById('nps-buttons');
+        const label = document.getElementById('nps-label');
+        if (!wrap) return;
+        wrap.innerHTML = Array.from({ length: 11 }, function (_, i) {
+          return '<button type="button" data-nps="' + i + '" class="nps-btn py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">' + i + '</button>';
+        }).join('');
+        wrap.querySelectorAll('.nps-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const val = Number(btn.getAttribute('data-nps'));
+            state.npsScore = val;
+            wrap.querySelectorAll('.nps-btn').forEach(function (b) {
+              b.classList.toggle('active', Number(b.getAttribute('data-nps')) === val);
+            });
+            if (label) {
+              const desc = val >= 9 ? 'ประทับใจมาก / พร้อมแนะนำ' : (val >= 7 ? 'ปานกลาง' : 'ควรปรับปรุง');
+              label.textContent = val + ' / 10 (' + desc + ')';
+            }
+          });
+        });
+      }
+
+      function detectServiceKeys(servicesList) {
+        const s = String(servicesList || '');
+        const keys = [];
+        if (s.indexOf('ถ่ายภาพนิ่ง') > -1) keys.push('photo');
+        if (s.indexOf('วิดีโอ') > -1) keys.push('video');
+        if (s.indexOf('กราฟิก') > -1) keys.push('graphic');
+        if (s.indexOf('ประชาสัมพันธ์') > -1) keys.push('pr');
+        return keys;
+      }
+
+      function renderServiceCards(servicesList) {
+        const keys = detectServiceKeys(servicesList);
+        const section = document.getElementById('survey-service-section');
+        const wrap = document.getElementById('survey-service-cards');
+        if (!keys.length || !section || !wrap) return;
+
+        section.classList.remove('hidden');
+        wrap.innerHTML = keys.map(function (k) {
+          const meta = SERVICE_CRITERIA[k];
+          state.serviceScores[k] = state.serviceScores[k] || {};
+          return '<div class="p-4 rounded-2xl border ' + meta.color + ' space-y-3">' +
+            '<div class="text-sm font-bold text-slate-900 dark:text-white">' + meta.title + '</div>' +
+            meta.items.map(function (it) {
+              return '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
+                '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">' + it.label + '</span>' +
+                '<div class="svc-star-row flex items-center gap-0.5 shrink-0" data-svc-key="' + k + '" data-item-key="' + it.key + '"></div>' +
+              '</div>';
+            }).join('') +
+          '</div>';
+        }).join('');
+
+        wrap.querySelectorAll('.svc-star-row').forEach(function (row) {
+          const sk = row.getAttribute('data-svc-key');
+          const ik = row.getAttribute('data-item-key');
+          buildStarRow(row, 0, function (val) {
+            state.serviceScores[sk][ik] = val;
+          });
+        });
+      }
+
+      function renderStaffCards(assignedStaff) {
+        const section = document.getElementById('survey-staff-section');
+        const wrap = document.getElementById('survey-staff-cards');
+        if (!Array.isArray(assignedStaff) || !assignedStaff.length || !section || !wrap) return;
+
+        state.staffRatings = assignedStaff.map(function (st) {
+          return {
+            staffId: st.staffId || '',
+            staffName: st.staffName || 'เจ้าหน้าที่',
+            subtasks: Array.isArray(st.subtasks) ? st.subtasks : [],
+            scores: { communication: 0, punctuality: 0, quality: 0 },
+            avgScore: 0,
+            tags: [],
+            note: ''
+          };
+        });
+
+        section.classList.remove('hidden');
+        wrap.innerHTML = state.staffRatings.map(function (st, idx) {
+          const initial = (st.staffName || 'ส').charAt(0);
+          const posChips = POSITIVE_TAGS.map(function (t) {
+            return '<button type="button" class="tag-chip px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 transition" data-staff-idx="' + idx + '" data-tag-type="pos" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>';
+          }).join('');
+          const impChips = IMPROVE_TAGS.map(function (t) {
+            return '<button type="button" class="tag-chip px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 transition" data-staff-idx="' + idx + '" data-tag-type="imp" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>';
+          }).join('');
+
+          return '<div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-4">' +
+            '<div class="flex items-center gap-3">' +
+              '<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 text-white font-bold text-sm flex items-center justify-center shrink-0">' + escapeHtml(initial) + '</div>' +
+              '<div class="min-w-0">' +
+                '<div class="font-bold text-sm text-slate-900 dark:text-white truncate">' + escapeHtml(st.staffName) + '</div>' +
+                '<div class="text-xs text-slate-500 dark:text-slate-400 truncate">' + escapeHtml(st.subtasks.join(', ') || 'ทีมงานผู้รับผิดชอบ') + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="space-y-2.5">' +
+              '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">' +
+                '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">การสื่อสารและอัธยาศัย</span>' +
+                '<div class="staff-star-row flex items-center gap-0.5 shrink-0" data-staff-idx="' + idx + '" data-dim="communication"></div>' +
+              '</div>' +
+              '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">' +
+                '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">ความตรงต่อเวลาและความรับผิดชอบ</span>' +
+                '<div class="staff-star-row flex items-center gap-0.5 shrink-0" data-staff-idx="' + idx + '" data-dim="punctuality"></div>' +
+              '</div>' +
+              '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">' +
+                '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">คุณภาพผลงานที่รับผิดชอบ</span>' +
+                '<div class="staff-star-row flex items-center gap-0.5 shrink-0" data-staff-idx="' + idx + '" data-dim="quality"></div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">' +
+              '<div class="text-[11px] font-semibold text-slate-500">เลือกแท็กเพิ่มเติม (ไม่บังคับ)</div>' +
+              '<div class="flex flex-wrap gap-1.5">' + posChips + impChips + '</div>' +
+            '</div>' +
+            '<input type="text" data-staff-note-idx="' + idx + '" placeholder="หมายเหตุถึงเจ้าหน้าที่ท่านนี้ (ไม่บังคับ)" class="cra-input !py-2 !text-xs" />' +
+          '</div>';
+        }).join('');
+
+        wrap.querySelectorAll('.staff-star-row').forEach(function (row) {
+          const idx = Number(row.getAttribute('data-staff-idx'));
+          const dim = row.getAttribute('data-dim');
+          buildStarRow(row, 0, function (val) {
+            const target = state.staffRatings[idx];
+            target.scores[dim] = val;
+            const vals = [target.scores.communication, target.scores.punctuality, target.scores.quality].filter(function (v) { return v > 0; });
+            target.avgScore = vals.length ? Number((vals.reduce(function (a, b) { return a + b; }, 0) / vals.length).toFixed(2)) : 0;
+          });
+        });
+
+        wrap.querySelectorAll('.tag-chip').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const idx = Number(btn.getAttribute('data-staff-idx'));
+            const tag = btn.getAttribute('data-tag');
+            const type = btn.getAttribute('data-tag-type');
+            const list = state.staffRatings[idx].tags;
+            const pos = list.indexOf(tag);
+            if (pos > -1) {
+              list.splice(pos, 1);
+              btn.classList.remove('active-pos', 'active-imp');
+            } else {
+              list.push(tag);
+              btn.classList.add(type === 'pos' ? 'active-pos' : 'active-imp');
+            }
+          });
+        });
+
+        wrap.querySelectorAll('[data-staff-note-idx]').forEach(function (inp) {
+          inp.addEventListener('input', function () {
+            const idx = Number(inp.getAttribute('data-staff-note-idx'));
+            state.staffRatings[idx].note = inp.value.trim();
+          });
+        });
+      }
+
+      async function callApi(action, payload) {
+        if (window.CRA_API && typeof window.CRA_API.request === 'function') {
+          return window.CRA_API.request(action, payload, false);
+        }
+        const url = (window.CRA_CONFIG && window.CRA_CONFIG.API_URL) || '';
+        if (!url) return { success: false, error: 'ยังไม่ได้ตั้งค่า API_URL ใน js/config.js' };
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: action, payload: payload })
+        });
+        return res.json();
+      }
+
+      async function initSurvey() {
+        const params = new URLSearchParams(window.location.search);
+        state.token = params.get('token') || '';
+
+        if (!state.token) {
+          document.getElementById('survey-error-message').textContent = 'ไม่พบรหัสอ้างอิงแบบประเมิน (token) กรุณาเปิดจากลิงก์ในอีเมลส่งมอบผลงาน';
+          showState('survey-state-error');
+          return;
+        }
+
+        const res = await callApi('getSurveyInfo', { token: state.token });
+        if (!res || !res.success || !res.survey) {
+          document.getElementById('survey-error-message').textContent = (res && res.error) || 'ลิงก์แบบประเมินไม่ถูกต้องหรือหมดอายุแล้ว';
+          showState('survey-state-error');
+          return;
+        }
+
+        const sv = res.survey;
+        if (sv.alreadyDone) {
+          document.getElementById('survey-done-title').textContent = 'แบบประเมินนี้ถูกส่งเรียบร้อยแล้ว';
+          document.getElementById('survey-done-desc').textContent = 'ขอขอบพระคุณที่ร่วมประเมินความพึงพอใจสำหรับคำขอ ' + sv.reqId + ' ครับ';
+          showState('survey-state-done');
+          return;
+        }
+
+        document.getElementById('survey-req-id').textContent = sv.reqId || '-';
+        document.getElementById('survey-project-name').textContent = sv.projectName || '-';
+
+        if (sv.deliveredAt && window.CRA_UI && typeof window.CRA_UI.formatThaiDate === 'function') {
+          document.getElementById('survey-delivered-at').textContent = 'ส่งมอบเมื่อ ' + window.CRA_UI.formatThaiDate(sv.deliveredAt);
+        }
+
+        const chipsWrap = document.getElementById('survey-services-chips');
+        chipsWrap.innerHTML = String(sv.servicesList || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean)
+          .map(function (s) {
+            return '<span class="px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-medium text-white">' + escapeHtml(s) + '</span>';
+          }).join('');
+
+        initOverallStars();
+        initNpsButtons();
+        renderServiceCards(sv.servicesList);
+        renderStaffCards(sv.assignedStaff || []);
+        showState('survey-state-form');
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        initSurvey();
+
+        document.getElementById('anonymous-survey-form')?.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          const missing = ['scoreSpeed', 'scoreQuality', 'scoreService', 'scoreOverall'].some(function (k) {
+            return !state.scores[k];
+          });
+          if (missing) {
+            if (window.CRA_UI && window.CRA_UI.showToast) {
+              window.CRA_UI.showToast('กรุณาให้คะแนนความพึงพอใจภาพรวมครบทั้ง 4 ข้อ', 'warning');
+            }
+            return;
+          }
+
+          const btn = document.getElementById('btn-survey-submit');
+          btn.disabled = true;
+          btn.textContent = 'กำลังบันทึกแบบประเมิน...';
+
+          const payload = {
+            token: state.token,
+            scoreSpeed: state.scores.scoreSpeed,
+            scoreQuality: state.scores.scoreQuality,
+            scoreService: state.scores.scoreService,
+            scoreOverall: state.scores.scoreOverall,
+            npsScore: state.npsScore,
+            serviceScores: state.serviceScores,
+            staffRatings: state.staffRatings,
+            strengthNote: document.getElementById('survey-strength')?.value.trim() || '',
+            comment: document.getElementById('survey-comment')?.value.trim() || '',
+            futureNeed: document.getElementById('survey-future-need')?.value.trim() || ''
+          };
+
+          const res = await callApi('submitSurvey', payload);
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="send" class="w-4 h-4"></i> ส่งแบบประเมินความพึงพอใจ';
+
+          if (!res || !res.success) {
+            if (window.CRA_UI && window.CRA_UI.showToast) {
+              window.CRA_UI.showToast((res && res.error) || 'ส่งแบบประเมินไม่สำเร็จ', 'error');
+            }
+            return;
+          }
+
+          showState('survey-state-done');
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
