@@ -480,26 +480,26 @@
         <!-- ==============================================================
              VIEW 1.5: หน้าดูรายละเอียดคำขอเต็มหน้า (3 คอลัมน์ ไม่ใช้กล่อง Modal)
              ============================================================== -->
-        <section id="view-request-detail" class="hidden space-y-6 animate-fade-in">
-          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
-            <div class="flex flex-wrap items-center gap-3 min-w-0">
-              <button type="button" id="btn-back-from-detail" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm font-semibold inline-flex items-center gap-2 transition">
+        <section id="view-request-detail" class="hidden space-y-6 animate-fade-in max-w-none">
+          <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+            <div class="flex flex-col sm:flex-row sm:items-start gap-3.5 min-w-0">
+              <button type="button" id="btn-back-from-detail" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm font-semibold inline-flex items-center gap-2 transition shrink-0 self-start">
                 <i data-lucide="arrow-left" class="w-4 h-4"></i>
                 <span>กลับหน้ารายการ</span>
               </button>
-              <div class="min-w-0">
+              <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <span id="detail-page-req-id" class="px-2.5 py-0.5 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold">ED70-XXXX</span>
                   <span id="detail-page-status-wrap"></span>
                   <span id="detail-page-priority-wrap"></span>
                 </div>
-                <h2 id="detail-page-project-name" class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mt-1 leading-snug">-</h2>
+                <h2 id="detail-page-project-name" class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white leading-snug">-</h2>
               </div>
             </div>
-            <div id="detail-page-actions" class="flex flex-wrap items-center gap-2"></div>
+            <div id="detail-page-actions" class="flex flex-wrap items-center gap-2 shrink-0"></div>
           </div>
 
-          <div id="detail-page-body" class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"></div>
+          <div id="detail-page-body" class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-0 items-start lg:divide-x lg:divide-slate-200 dark:lg:divide-slate-800"></div>
         </section>
 
         <!-- ==============================================================
