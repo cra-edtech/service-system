@@ -35,7 +35,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=2573" />
+  <link rel="stylesheet" href="css/style.css?v=2574" />
 
   <!-- ตั้งค่า Dark Mode ก่อนเรนเดอร์เพื่อลดอาการกระพริบ -->
   <script>
@@ -431,9 +431,9 @@
           <div id="requests-list-container" class="space-y-4"></div>
         </section>
 
-        <!-- VIEW 1.5: หน้าดูรายละเอียดคำขอเต็มหน้า (3 คอลัมน์) -->
+        <!-- VIEW 1.5: หน้าดูรายละเอียดคำขอเต็มหน้า (2 ฝั่ง + ลิ้นชักประวัติ) -->
         <section id="view-request-detail" class="hidden space-y-6 animate-fade-in">
-          <div class="bento-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="bento-card p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:sticky lg:top-[73px] lg:z-20">
             <div class="flex flex-col sm:flex-row sm:items-start gap-3.5 min-w-0">
               <button type="button" id="btn-back-from-detail" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm font-semibold inline-flex items-center gap-2 transition shrink-0 self-start">
                 <i data-lucide="arrow-left" class="w-4 h-4"></i>
@@ -451,7 +451,22 @@
             <div id="detail-page-actions" class="flex flex-wrap items-center gap-2 shrink-0"></div>
           </div>
 
-          <div id="detail-page-body" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"></div>
+          <div id="detail-page-body" class="bento-card p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start lg:divide-x lg:divide-slate-200 dark:lg:divide-slate-800"></div>
+
+          <div id="detail-timeline-drawer" class="hidden fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-sm">
+            <div class="w-full max-w-md bg-white dark:bg-slate-900 h-full shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col">
+              <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900 dark:text-white">ประวัติการดำเนินงาน</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Timeline</p>
+                </div>
+                <button type="button" id="btn-close-timeline-drawer" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                  ปิด
+                </button>
+              </div>
+              <div id="detail-timeline-drawer-body" class="p-5 overflow-y-auto flex-1 space-y-4"></div>
+            </div>
+          </div>
         </section>
 
         <!-- VIEW 2: ยื่นคำขอรับบริการใหม่ -->
@@ -546,7 +561,7 @@
 
                 <div id="online-only-notice" class="hidden p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 flex items-center gap-3 text-sm sm:text-base text-emerald-800 dark:text-emerald-200">
                   <i data-lucide="info" class="w-5 h-5 text-emerald-600 shrink-0"></i>
-                  <span>บริการที่เลือกเป็น<strong>งานออนไลน์</strong> ไม่จำเป็นต้องระบุวันเวลาและสถานที่ลงพื้นที่ถ่ายทำ</span>
+                  <span>บริการที่เลือกเป็น<strong>งานออนไลน์</strong> ไม่จำเป็นต้องระบุวันเวลาและสถานที่ถ่ายทำ</span>
                 </div>
 
                 <div id="onsite-schedule-section" class="hidden p-5 sm:p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4">
@@ -850,7 +865,7 @@
 
       </main>
 
-      <footer class="no-print px-4 sm:px-6 lg:px-8 py-4 border-t border-slate-200/80 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
+      <footer class="no-print px-4 sm:px-6 lg:px-8 py-3 border-t border-slate-200/80 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
         <div>Designed and developed by : Natchanan Pumrakum</div>
         <div>CHULABHORN ROYAL ACADEMY Copyright &copy; 2026 All Right Reserved</div>
       </footer>
@@ -1020,9 +1035,9 @@
   </div>
 
   <!-- Core Scripts -->
-  <script src="js/config.js?v=2573"></script>
-  <script src="js/api.js?v=2573"></script>
-  <script src="js/admin.js?v=2573"></script>
-  <script src="js/app.js?v=2573"></script>
+  <script src="js/config.js?v=2574"></script>
+  <script src="js/api.js?v=2574"></script>
+  <script src="js/admin.js?v=2574"></script>
+  <script src="js/app.js?v=2574"></script>
 </body>
 </html>
