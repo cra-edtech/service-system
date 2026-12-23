@@ -572,7 +572,7 @@
     }
     if (actionsEl) actionsEl.innerHTML = actionBtns.join('');
 
-    // ฝั่งซ้าย (7): ข้อมูลที่ลูกค้าส่งมา
+    // ฝั่งซ้าย (7): ข้อมูลที่ผู้รับบริการส่งมา
     const evDate = formatSheetsDate(req.Event_Date);
     const startT = formatSheetsTime(req.Start_Time, '09:00');
     const endT = formatSheetsTime(req.End_Time, '12:00');
@@ -583,7 +583,7 @@
     const col1Html =
       '<section class="lg:col-span-7 lg:pr-8 space-y-5 min-w-0">' +
         '<div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2.5">' +
-          '<h3 class="text-base font-bold text-slate-900 dark:text-white">1. ข้อมูลที่ลูกค้าส่งมา</h3>' +
+          '<h3 class="text-base font-bold text-slate-900 dark:text-white">1. ข้อมูลที่ผู้รับบริการส่งมา</h3>' +
           '<span class="text-xs text-slate-400">ต้นฉบับจากฟอร์ม</span>' +
         '</div>' +
         '<div class="grid grid-cols-1 ' + (hasSchedule ? 'sm:grid-cols-2' : 'sm:grid-cols-1') + ' gap-4 text-sm bg-slate-50/80 dark:bg-slate-900/50 rounded-2xl p-4">' +
