@@ -291,17 +291,14 @@
     const statusFilter = document.getElementById('filter-status')?.value || 'ALL';
     const serviceFilter = document.getElementById('filter-service')?.value || 'ALL';
     const myTasksOnly = document.getElementById('filter-my-tasks')?.checked || false;
+    const role = state.user ? state.user.System_Role : 'user';
 
     const filtered = state.requests.filter(function (r) {
+      if (role === 'staff' && !isRequestAssignedToCurrentUser(r)) return false;
       if (statusFilter !== 'ALL' && r.Status !== statusFilter) return false;
       if (serviceFilter !== 'ALL' && String(r.Services_List || '').indexOf(serviceFilter) === -1) return false;
       if (myTasksOnly) {
-        const assignedToMe = (r.Subtasks || []).some(function (sub) {
-          return (sub.assignees || []).some(function (a) {
-            return String(a.userId) === String(state.user.User_ID);
-          });
-        });
-        if (!assignedToMe) return false;
+        if (!isRequestAssignedToCurrentUser(r)) return false;
       }
       if (query) {
         const haystack = [r.Req_ID, r.Project_Name, r.Requester_Name, r.Requester_Dept, r.Services_List].join(' ').toLowerCase();
@@ -377,11 +374,29 @@
   // ==========================================================================
   // 4. Request Detail Modal + Role Actions
   // ==========================================================================
+  function isAssigneeMatchCurrentUser(assignee) {
+    if (!assignee || !state.user) return false;
+    const sameId = assignee.userId && state.user.User_ID && String(assignee.userId) === String(state.user.User_ID);
+    const sameEmail = assignee.email && state.user.Email && String(assignee.email).toLowerCase() === String(state.user.Email).toLowerCase();
+    return Boolean(sameId || sameEmail);
+  }
+
+  function isRequestAssignedToCurrentUser(req) {
+    return (req.Subtasks || []).some(function (sub) {
+      return (sub.assignees || []).some(isAssigneeMatchCurrentUser);
+    });
+  }
+
   function formatTimeDisplay(timeVal) {
     if (!timeVal) return '';
     const str = String(timeVal).trim();
     const hhmmMatch = str.match(/^(\d{1,2}:\d{2})/);
     if (hhmmMatch && str.indexOf('T') === -1) return hhmmMatch[1] + ' น.';
+    // Google Sheets serial time (1899-12-30T...) มักคลาดเคลื่อนตาม timezone offset ของชีท
+    const sheetsTimeMatch = str.match(/1899-12-30T(\d{2}):(\d{2})/);
+    if (sheetsTimeMatch) {
+      return sheetsTimeMatch[1] + ':' + sheetsTimeMatch[2] + ' น.';
+    }
     const d = new Date(str);
     if (!isNaN(d.getTime())) {
       const hh = String(d.getHours()).padStart(2, '0');
@@ -395,7 +410,8 @@
     state.activeRequest = req;
     const isAdmin = state.user.System_Role === 'admin';
     const isSupervisor = state.user.System_Role === 'supervisor' || isAdmin;
-    const isStaffOrSup = state.user.System_Role === 'staff' || isSupervisor;
+    const isStaff = state.user.System_Role === 'staff';
+    const isAssignedToMe = isRequestAssignedToCurrentUser(req);
     const isOwner = String(req.Requester_ID) === String(state.user.User_ID);
 
     document.getElementById('detail-req-id').textContent = req.Req_ID;
@@ -407,7 +423,10 @@
     const subtasksHtml = (req.Subtasks || []).map(function (sub) {
       const assignees = (sub.assignees || []).map(function (a) { return a.name; }).join(', ') || 'ยังไม่มอบหมาย';
       const stMeta = window.CRA_CONFIG.SUBTASK_STATUS_META[sub.status] || { label: sub.status, badgeClass: 'bg-slate-100 text-slate-700' };
-      const staffAction = (isStaffOrSup && req.Status === 'In_Progress')
+      const canEditThisSubtask = req.Status === 'In_Progress' && (
+        isSupervisor || (isStaff && (sub.assignees || []).some(isAssigneeMatchCurrentUser))
+      );
+      const staffAction = canEditThisSubtask
         ? '<select data-subtask-status="' + window.CRA_UI.escapeHtml(sub.id) + '" class="cra-input !py-1 !px-2 !text-xs !w-auto">' +
             '<option value="Pending"' + (sub.status === 'Pending' ? ' selected' : '') + '>รอดำเนินการ</option>' +
             '<option value="In_Progress"' + (sub.status === 'In_Progress' ? ' selected' : '') + '>กำลังดำเนินการ</option>' +
@@ -453,27 +472,96 @@
       : '';
 
     const photoDetailsHtml = (req.Service_Details && req.Service_Details.photo)
-      ? '<div class="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800 space-y-1.5">' +
-          '<div class="text-sm font-bold text-blue-800 dark:text-blue-300">รายละเอียดงานถ่ายภาพนิ่ง</div>' +
-          '<div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">รูปแบบ: <strong>' + window.CRA_UI.escapeHtml(req.Service_Details.photo.style || '-') + '</strong></div>' +
-          (req.Service_Details.photo.focus ? '<div class="text-xs text-slate-600 dark:text-slate-300">จุดเน้น: ' + window.CRA_UI.escapeHtml(req.Service_Details.photo.focus) + '</div>' : '') +
+      ? '<div class="py-4 border-b border-slate-200 dark:border-slate-800 space-y-2">' +
+          '<div class="text-sm font-bold text-blue-700 dark:text-blue-400">รายละเอียดงานถ่ายภาพนิ่ง</div>' +
+          '<div class="text-base text-slate-800 dark:text-slate-100">รูปแบบ: <strong>' + window.CRA_UI.escapeHtml(req.Service_Details.photo.style || '-') + '</strong></div>' +
+          (req.Service_Details.photo.focus ? '<div class="text-base text-slate-700 dark:text-slate-200 whitespace-pre-line break-words">จุดเน้น: ' + window.CRA_UI.escapeHtml(req.Service_Details.photo.focus) + '</div>' : '') +
         '</div>'
       : '';
 
     const videoDetailsHtml = (req.Service_Details && req.Service_Details.video)
-      ? '<div class="p-4 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200/80 dark:border-orange-800 space-y-2">' +
-          '<div class="text-sm font-bold text-orange-800 dark:text-orange-300">รายละเอียดงานวิดีโอและตัดต่อ</div>' +
-          '<div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 space-y-1.5">' +
+      ? '<div class="py-4 border-b border-slate-200 dark:border-slate-800 space-y-2">' +
+          '<div class="text-sm font-bold text-orange-700 dark:text-orange-400">รายละเอียดงานวิดีโอและตัดต่อ</div>' +
+          '<div class="text-base text-slate-800 dark:text-slate-100 space-y-1.5">' +
             (Array.isArray(req.Service_Details.video.items)
               ? req.Service_Details.video.items.map(function (v) {
                   let extra = '';
                   if (v.maxMinutes) extra += ' (ไม่เกิน ' + window.CRA_UI.escapeHtml(v.maxMinutes) + ' นาที)';
                   if (Array.isArray(v.liveChannels) && v.liveChannels.length) {
-                    extra += '<div class="pl-4 pt-0.5 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">' +
+                    extra += '<div class="pl-5 pt-1 space-y-1 text-sm text-slate-700 dark:text-slate-300">' +
                       v.liveChannels.map(function (ch) {
                         return '<div>- <strong>' + window.CRA_UI.escapeHtml(ch.channel) + ':</strong> ' + window.CRA_UI.escapeHtml(ch.detail || 'ไม่ระบุ') + '</div>';
                       }).join('') +
                     '</div>';
+                  } else if (v.liveChannel) {
+                    extra += ' — ช่องทาง: ' + window.CRA_UI.escapeHtml(v.liveChannel);
+                  }
+                  return '<div>• <strong>' + window.CRA_UI.escapeHtml(v.format) + '</strong>' + extra + '</div>';
+                }).join('')
+              : '<div>• ' + window.CRA_UI.escapeHtml(req.Service_Details.video.format || '-') + '</div>') +
+            (req.Service_Details.video.editOption ? '<div class="text-sm text-slate-600 dark:text-slate-400 pt-1">การตัดต่อ: ' + window.CRA_UI.escapeHtml(req.Service_Details.video.editOption) + '</div>' : '') +
+          '</div>' +
+        '</div>'
+      : '';
+
+    const graphicItemsHtml = (req.Service_Details && req.Service_Details.graphic && Array.isArray(req.Service_Details.graphic.items) && req.Service_Details.graphic.items.length)
+      ? '<div class="py-4 border-b border-slate-200 dark:border-slate-800 space-y-2.5">' +
+          '<div class="text-sm font-bold text-purple-700 dark:text-purple-400">รายการชิ้นงานกราฟิกที่ขอ</div>' +
+          '<div class="space-y-2">' +
+            req.Service_Details.graphic.items.map(function (g, i) {
+              return '<div class="text-base text-slate-800 dark:text-slate-100 flex flex-wrap items-center gap-2.5">' +
+                '<span class="w-6 h-6 rounded-full bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-xs font-bold inline-flex items-center justify-center">' + (i + 1) + '</span>' +
+                '<span class="font-semibold">' + window.CRA_UI.escapeHtml(g.channel || '-') + '</span>' +
+                '<span>ขนาด ' + window.CRA_UI.escapeHtml(g.size || '-') + '</span>' +
+                '<span class="text-slate-500 dark:text-slate-400">จำนวน ' + (g.quantity || 1) + ' ชิ้น</span>' +
+              '</div>';
+            }).join('') +
+          '</div>' +
+        '</div>'
+      : '';
+
+    const prDetailsHtml = (req.Service_Details && req.Service_Details.pr)
+      ? '<div class="py-4 border-b border-slate-200 dark:border-slate-800 space-y-2.5">' +
+          '<div class="text-sm font-bold text-emerald-700 dark:text-emerald-400">รายละเอียดงานเผยแพร่ข่าวประชาสัมพันธ์</div>' +
+          '<div class="text-base text-slate-800 dark:text-slate-100">ช่องทาง: <strong>' + window.CRA_UI.escapeHtml(Array.isArray(req.Service_Details.pr.channels) ? req.Service_Details.pr.channels.join(', ') : (req.Service_Details.pr.channels || '-')) + '</strong></div>' +
+          (req.Service_Details.pr.copy ? '<div class="space-y-1"><div class="text-xs font-semibold text-slate-500 dark:text-slate-400">ข้อความเบื้องต้น (Caption)</div><div class="text-base text-slate-800 dark:text-slate-100 whitespace-pre-line break-words leading-relaxed">' + window.CRA_UI.escapeHtml(req.Service_Details.pr.copy) + '</div></div>' : '') +
+        '</div>'
+      : '';
+
+    const hasScheduleInfo = Boolean(req.Location || (req.Start_Time && req.End_Time));
+    const startDisp = formatTimeDisplay(req.Start_Time);
+    const endDisp = formatTimeDisplay(req.End_Time);
+    const timeRangeText = (startDisp || endDisp) ? ' (' + [startDisp, endDisp].filter(Boolean).join(' - ') + ')' : '';
+    const scheduleSummaryHtml = hasScheduleInfo
+      ? '<div class="py-3 border-b border-slate-200 dark:border-slate-800"><div class="text-xs font-semibold text-slate-500 dark:text-slate-400">วันเวลาและสถานที่</div><div class="text-base font-semibold text-slate-900 dark:text-white mt-0.5">' + window.CRA_UI.formatThaiDate(req.Event_Date) + timeRangeText + '</div><div class="text-sm text-slate-600 dark:text-slate-300 mt-0.5">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div></div>'
+      : '<div class="py-3 border-b border-slate-200 dark:border-slate-800"><div class="text-xs font-semibold text-slate-500 dark:text-slate-400">กำหนดวันรับผลงาน / เผยแพร่</div><div class="text-base font-semibold text-slate-900 dark:text-white mt-0.5">' + window.CRA_UI.formatThaiDate(req.Deadline || req.Event_Date) + '</div><div class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">งานออนไลน์ (ไม่ต้องลงพื้นที่ถ่ายทำ)</div></div>';
+
+    bodyEl.innerHTML =
+      supNoteBox +
+      deliverableBox +
+      '<div class="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">' +
+        '<div class="xl:col-span-7 space-y-1">' +
+          photoDetailsHtml +
+          videoDetailsHtml +
+          graphicItemsHtml +
+          prDetailsHtml +
+          '<div class="py-4 space-y-2">' +
+            '<div class="text-sm font-bold text-slate-900 dark:text-white">วัตถุประสงค์ / รายละเอียด</div>' +
+            '<p class="text-base text-slate-800 dark:text-slate-100 whitespace-pre-line break-words leading-relaxed">' + window.CRA_UI.escapeHtml(req.Objective || '-') + '</p>' +
+            (req.Reference_Link ? '<a href="' + window.CRA_UI.escapeHtml(req.Reference_Link) + '" target="_blank" class="inline-block text-sm font-semibold text-blue-700 dark:text-blue-400 underline pt-1 break-all">เปิดลิงก์ไฟล์ประกอบ/อ้างอิง →</a>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="xl:col-span-5 space-y-5 xl:border-l xl:border-slate-200 xl:dark:border-slate-800 xl:pl-8">' +
+          '<div class="py-3 border-b border-slate-200 dark:border-slate-800">' +
+            '<div class="text-xs font-semibold text-slate-500 dark:text-slate-400">ผู้ขอรับบริการ</div>' +
+            '<div class="text-base font-semibold text-slate-900 dark:text-white mt-0.5">' + window.CRA_UI.escapeHtml(req.Requester_Name) + '</div>' +
+            '<div class="text-sm text-slate-600 dark:text-slate-300 mt-0.5">' + window.CRA_UI.escapeHtml(req.Requester_Dept) + ' • ' + window.CRA_UI.escapeHtml(req.Requester_Email) + '</div>' +
+          '</div>' +
+          scheduleSummaryHtml +
+          '<div class="space-y-2.5"><div class="text-sm font-bold text-slate-900 dark:text-white">งานย่อยและผู้รับผิดชอบ</div>' + subtasksHtml + '</div>' +
+          '<div class="space-y-2.5"><div class="text-sm font-bold text-slate-900 dark:text-white">ประวัติการดำเนินงาน (Timeline)</div><div class="space-y-2.5">' + timelineHtml + '</div></div>' +
+        '</div>' +
+      '</div>';
                   } else if (v.liveChannel) {
                     extra += ' — ช่องทาง: ' + window.CRA_UI.escapeHtml(v.liveChannel);
                   }
@@ -561,7 +649,7 @@
       rightBtns += '<button type="button" id="btn-detail-more-info" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">ขอข้อมูลเพิ่ม</button>';
       rightBtns += '<button type="button" id="btn-detail-assign" class="btn-cra-primary px-4 py-2 text-xs font-semibold">มอบหมายงาน</button>';
     }
-    if (isStaffOrSup && req.Status === 'In_Progress') {
+    if ((isSupervisor || (isStaff && isAssignedToMe)) && req.Status === 'In_Progress') {
       rightBtns += '<button type="button" id="btn-detail-deliver" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">ส่งมอบผลงาน</button>';
     }
 
