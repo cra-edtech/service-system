@@ -685,11 +685,11 @@
     if (!listEl) return;
 
     const row = document.createElement('div');
-    row.className = 'graphic-item-row p-3 rounded-xl bg-white/90 dark:bg-slate-900/70 border border-purple-200/70 dark:border-purple-800/60 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end';
+    row.className = 'graphic-item-row p-4 rounded-xl bg-white/95 dark:bg-slate-900/70 border border-purple-200/80 dark:border-purple-800/60 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end';
     row.innerHTML =
       '<div class="sm:col-span-4">' +
-        '<label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">ช่องทางเผยแพร่</label>' +
-        '<select class="graphic-channel cra-input !py-2 !text-sm">' +
+        '<label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">ช่องทางเผยแพร่</label>' +
+        '<select class="graphic-channel cra-input">' +
           '<option value="Facebook">Facebook</option>' +
           '<option value="IG">IG (Instagram)</option>' +
           '<option value="LINE">LINE</option>' +
@@ -698,17 +698,17 @@
         '</select>' +
       '</div>' +
       '<div class="sm:col-span-5">' +
-        '<label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">ขนาด / สัดส่วน</label>' +
-        '<select class="graphic-size-select cra-input !py-2 !text-sm"></select>' +
-        '<input type="text" class="graphic-size-custom cra-input !py-2 !text-sm mt-1.5 hidden" placeholder="เช่น A3 แนวตั้ง, จอ LED 3840x1080" />' +
+        '<label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">ขนาด / สัดส่วน</label>' +
+        '<select class="graphic-size-select cra-input"></select>' +
+        '<input type="text" class="graphic-size-custom cra-input mt-1.5 hidden" placeholder="เช่น A3 แนวตั้ง, จอ LED 3840x1080" />' +
       '</div>' +
       '<div class="sm:col-span-2">' +
-        '<label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">จำนวน (ชิ้น)</label>' +
-        '<input type="number" min="1" value="1" class="graphic-qty cra-input !py-2 !text-sm" />' +
+        '<label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">จำนวน (ชิ้น)</label>' +
+        '<input type="number" min="1" value="1" class="graphic-qty cra-input" />' +
       '</div>' +
       '<div class="sm:col-span-1 flex justify-end">' +
-        '<button type="button" class="btn-remove-graphic p-2 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition" title="ลบรายการ">' +
-          '<i data-lucide="trash-2" class="w-4 h-4"></i>' +
+        '<button type="button" class="btn-remove-graphic p-2.5 rounded-xl text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition" title="ลบรายการ">' +
+          '<i data-lucide="trash-2" class="w-5 h-5"></i>' +
         '</button>' +
       '</div>';
 
@@ -747,12 +747,15 @@
 
     grid.innerHTML = window.CRA_CONFIG.SERVICES.map(function (svc) {
       return (
-        '<div class="service-select-card p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-2" data-svc-id="' + svc.id + '" data-svc-name="' + window.CRA_UI.escapeHtml(svc.name) + '">' +
-          '<div class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background-color:' + svc.color + '">' +
+        '<div class="service-select-card relative p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-2.5" data-svc-id="' + svc.id + '" data-svc-name="' + window.CRA_UI.escapeHtml(svc.name) + '">' +
+          '<div class="svc-check-badge absolute top-3.5 right-3.5 w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shadow-sm">' +
+            '<i data-lucide="check" class="w-3.5 h-3.5"></i>' +
+          '</div>' +
+          '<div class="w-11 h-11 rounded-xl flex items-center justify-center text-white shadow-sm" style="background-color:' + svc.color + '">' +
             '<i data-lucide="' + svc.icon + '" class="w-5 h-5"></i>' +
           '</div>' +
-          '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(svc.shortName) + '</div>' +
-          '<p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">' + window.CRA_UI.escapeHtml(svc.description) + '</p>' +
+          '<div class="font-bold text-base text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(svc.shortName) + '</div>' +
+          '<p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">' + window.CRA_UI.escapeHtml(svc.description) + '</p>' +
         '</div>'
       );
     }).join('');
@@ -794,6 +797,8 @@
     const eventDateInput = document.getElementById('req-event-date');
     const locationInput = document.getElementById('req-location');
     const deadlineLabel = document.getElementById('label-deadline');
+    const refLinkLabel = document.getElementById('label-reference-link');
+    const refLinkInput = document.getElementById('req-reference-link');
 
     if (onsiteSection) onsiteSection.classList.toggle('hidden', !hasOnsiteService);
 
@@ -806,15 +811,26 @@
       if (!hasOnsiteService) locationInput.value = '';
     }
 
+    const onlyPr = state.selectedServices.length === 1 && state.selectedServices[0] === 'บริการเผยแพร่ข่าวประชาสัมพันธ์';
+    const onlyGraphic = state.selectedServices.length === 1 && state.selectedServices[0] === 'บริการผลิตสื่อกราฟิก';
+
     if (deadlineLabel) {
-      const onlyPr = state.selectedServices.length === 1 && state.selectedServices[0] === 'บริการเผยแพร่ข่าวประชาสัมพันธ์';
-      const onlyGraphic = state.selectedServices.length === 1 && state.selectedServices[0] === 'บริการผลิตสื่อกราฟิก';
       if (onlyPr) {
         deadlineLabel.textContent = 'วันที่ต้องการเผยแพร่ข่าว *';
       } else if (onlyGraphic) {
         deadlineLabel.textContent = 'กำหนดวันรับชิ้นงานกราฟิก (Deadline) *';
       } else {
         deadlineLabel.textContent = 'กำหนดวันรับผลงาน (Deadline) *';
+      }
+    }
+
+    if (refLinkLabel && refLinkInput) {
+      if (onlyPr) {
+        refLinkLabel.innerHTML = 'ลิงก์สื่อที่เตรียมมาเอง / ไฟล์ประกอบข่าว <span class="font-normal text-slate-400 text-sm">(ถ้ามี)</span>';
+        refLinkInput.placeholder = 'วางลิงก์รูปภาพ โปสเตอร์ หรือวิดีโอที่พร้อมเผยแพร่ (OneDrive / Google Drive)';
+      } else {
+        refLinkLabel.innerHTML = 'ลิงก์ไฟล์ประกอบ / กำหนดการ / รูปภาพอ้างอิง <span class="font-normal text-slate-400 text-sm">(ไม่บังคับ)</span>';
+        refLinkInput.placeholder = 'https://onedrive.live.com/... หรือ Google Drive';
       }
     }
   }
@@ -1040,8 +1056,7 @@
         });
         serviceDetails.pr = {
           channels: selectedPrChannels,
-          copy: document.getElementById('pr-copy')?.value || '',
-          mediaLink: document.getElementById('pr-media-link')?.value.trim() || ''
+          copy: document.getElementById('pr-copy')?.value || ''
         };
       }
 
@@ -1190,7 +1205,26 @@
       await reloadAll();
     });
 
-    // หมายเหตุ: ปุ่มสลับธีม [data-toggle-theme] ถูกผูกไว้แล้วใน js/api.js (ไม่ต้องผูกซ้ำที่นี่)
+    // ป้องกันการสลับธีมเบิ้ล (Double-toggle) และรับประกันว่าปุ่ม Night Mode ทำงานเสมอ
+    if (window.CRA_UI && !window.CRA_UI._themeGuardInstalled) {
+      const origToggle = window.CRA_UI.toggleTheme.bind(window.CRA_UI);
+      let lastToggleAt = 0;
+      window.CRA_UI.toggleTheme = function () {
+        const now = Date.now();
+        if (now - lastToggleAt < 180) return;
+        lastToggleAt = now;
+        origToggle();
+      };
+      window.CRA_UI._themeGuardInstalled = true;
+    }
+
+    document.querySelectorAll('[data-toggle-theme]').forEach(function (btn) {
+      if (btn.dataset.themeBound) return;
+      btn.dataset.themeBound = '1';
+      btn.addEventListener('click', function () {
+        if (window.CRA_UI) window.CRA_UI.toggleTheme();
+      });
+    });
   }
 
   document.addEventListener('DOMContentLoaded', function () {
