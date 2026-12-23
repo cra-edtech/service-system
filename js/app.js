@@ -1603,6 +1603,10 @@
     document.getElementById('assign-modal').classList.remove('hidden');
   }
 
+  function renderAssignSubtasksRows() {
+  // ==========================================================================
+  // 8. หน้าดูรายละเอียดคำขอเต็มหน้า (3 คอลัมน์: ข้อมูลลูกค้า | สิ่งที่ต้องทำ | ประวัติ)
+  // ==========================================================================
   function applyRolePermissionsToUi() {
     const user = state.user || {};
     const role = getRole();
