@@ -39,7 +39,12 @@
     renderAnalyticsAlerts(res.analytics.alerts);
     renderAnalyticsKpis(res.analytics.kpi);
     renderWorkloadMatrix(res.analytics.teamWorkload || []);
-    renderSatisfactionPanel(res.analytics.kpi, res.analytics.recentAnonymousComments || []);
+    renderSatisfactionPanel(
+      res.analytics.kpi,
+      res.analytics.recentAnonymousComments || [],
+      res.analytics.staffSatisfaction || [],
+      res.analytics.futureNeeds || []
+    );
     renderAnalyticsCharts(res.analytics);
     refreshIcons();
   }
@@ -110,50 +115,7 @@
           '<div class="text-xs text-slate-500 dark:text-slate-400">' + c.sub + '</div>' +
         '</div>'
       );
-    }).join('');
-  }
-
-  function renderWorkloadMatrix(workload) {
-    const el = document.getElementById('analytics-workload-list');
-    if (!el) return;
-
-    if (!workload.length) {
-      el.innerHTML = '<p class="text-sm text-slate-400">ยังไม่มีข้อมูลเจ้าหน้าที่ทีมงาน</p>';
-      return;
-    }
-
-    const maxTotal = Math.max(1, Math.max.apply(null, workload.map(function (w) { return w.totalAssigned || 0; })));
-
-    el.innerHTML = workload.map(function (st) {
-      const activePct = Math.round(((st.activeSubtasks || 0) / maxTotal) * 100);
-      const donePct = Math.round(((st.completedSubtasks || 0) / maxTotal) * 100);
-      const loadStatus = st.activeSubtasks >= 4
-        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">ภาระงานสูง</span>'
-        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">สมดุล</span>';
-
-      return (
-        '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 space-y-2">' +
-          '<div class="flex items-center justify-between gap-2">' +
-            '<div>' +
-              '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.name) + '</div>' +
-              '<div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(st.email) + '</div>' +
-            '</div>' +
-            loadStatus +
-          '</div>' +
-          '<div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">' +
-            '<div class="h-full bg-orange-500" style="width:' + activePct + '%" title="งานคงค้าง"></div>' +
-            '<div class="h-full bg-emerald-500" style="width:' + donePct + '%" title="เสร็จแล้ว"></div>' +
-          '</div>' +
-          '<div class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">' +
-            '<span>กำลังทำ: <strong class="text-orange-600 dark:text-orange-400">' + st.activeSubtasks + '</strong> งานย่อย</span>' +
-            '<span>เสร็จแล้ว: <strong class="text-emerald-600 dark:text-emerald-400">' + st.completedSubtasks + '</strong> (รวม ' + st.totalAssigned + ')</span>' +
-          '</div>' +
-        '</div>'
-      );
-    }).join('');
-  }
-
-  function renderSatisfactionPanel(kpi, comments) {
+  function renderSatisfactionPanel(kpi, comments, staffSatisfaction, futureNeeds) {
     const barsEl = document.getElementById('analytics-satisfaction-bars');
     const commentsEl = document.getElementById('analytics-comments-list');
     const b = (kpi && kpi.satisfactionBreakdown) ? kpi.satisfactionBreakdown : { speed: 0, quality: 0, service: 0, overall: 0 };
@@ -165,7 +127,7 @@
         { label: 'การประสานงานและการให้บริการ', score: b.service },
         { label: 'ความพึงพอใจในภาพรวม', score: b.overall }
       ];
-      barsEl.innerHTML = items.map(function (it) {
+      let html = items.map(function (it) {
         const pct = Math.round((Number(it.score || 0) / 5) * 100);
         return (
           '<div class="space-y-1">' +
@@ -179,6 +141,48 @@
           '</div>'
         );
       }).join('');
+
+      if (kpi && kpi.avgNps !== null && kpi.avgNps !== undefined) {
+        html +=
+          '<div class="mt-3 p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 flex items-center justify-between">' +
+            '<span class="text-xs font-semibold text-blue-800 dark:text-blue-200">คะแนนแนะนำต่อ (NPS เฉลี่ย)</span>' +
+            '<span class="text-sm font-bold text-blue-700 dark:text-blue-300">' + kpi.avgNps + ' / 10</span>' +
+          '</div>';
+      }
+
+      if (Array.isArray(staffSatisfaction) && staffSatisfaction.length) {
+        html +=
+          '<div class="pt-3 mt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2">' +
+            '<div class="text-xs font-bold text-slate-600 dark:text-slate-300">คะแนนเฉลี่ยเจ้าหน้าที่รายบุคคล (PDPA Safe)</div>' +
+            staffSatisfaction.map(function (st) {
+              const tagsHtml = (st.topTags || []).map(function (t) {
+                return '<span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">' + window.CRA_UI.escapeHtml(t) + '</span>';
+              }).join('');
+              return (
+                '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">' +
+                  '<div class="space-y-1">' +
+                    '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.staffName) + '</div>' +
+                    (tagsHtml ? '<div class="flex flex-wrap gap-1">' + tagsHtml + '</div>' : '') +
+                  '</div>' +
+                  '<div class="text-right shrink-0">' +
+                    '<div class="font-bold text-amber-600 dark:text-amber-400">★ ' + st.avgScore + ' / 5</div>' +
+                    '<div class="text-[10px] text-slate-400">(' + st.ratingCount + ' ประเมิน)</div>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>';
+      }
+
+      if (Array.isArray(futureNeeds) && futureNeeds.length) {
+        html +=
+          '<div class="pt-2 text-xs text-slate-600 dark:text-slate-300">' +
+            '<span class="font-bold text-slate-500">บริการที่ผู้รับบริการอยากให้เพิ่ม: </span>' +
+            window.CRA_UI.escapeHtml(futureNeeds.join(', ')) +
+          '</div>';
+      }
+
+      barsEl.innerHTML = html;
     }
 
     if (commentsEl) {
@@ -186,13 +190,14 @@
         commentsEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อเสนอแนะจากแบบประเมิน</p>';
       } else {
         commentsEl.innerHTML = comments.map(function (c) {
+          const text = c.comment || c.strengthNote || '-';
           return (
             '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 text-xs space-y-1">' +
               '<div class="flex items-center justify-between gap-2">' +
                 '<span class="font-semibold text-blue-700 dark:text-blue-400 truncate">' + window.CRA_UI.escapeHtml(c.services || 'บริการสื่อดิจิทัล') + '</span>' +
-                '<span class="font-bold text-amber-500 shrink-0">★ ' + c.scoreOverall + '/5</span>' +
+                '<span class="font-bold text-amber-500 shrink-0">★ ' + c.scoreOverall + '/5' + (c.npsScore !== '' && c.npsScore !== undefined ? ' • NPS ' + c.npsScore : '') + '</span>' +
               '</div>' +
-              '<p class="text-slate-700 dark:text-slate-200 leading-relaxed">"' + window.CRA_UI.escapeHtml(c.comment) + '"</p>' +
+              '<p class="text-slate-700 dark:text-slate-200 leading-relaxed">"' + window.CRA_UI.escapeHtml(text) + '"</p>' +
               '<div class="text-[11px] text-slate-400">ไม่ระบุตัวตน • ' + window.CRA_UI.formatThaiDate(c.submittedAt) + '</div>' +
             '</div>'
           );
