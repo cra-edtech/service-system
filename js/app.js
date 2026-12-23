@@ -643,6 +643,21 @@
         '</div>'
       : '';
 
+    const surveyBox = (req.Status === 'Completed' && req.Survey_Token)
+      ? (req.Survey_Done
+          ? '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">' +
+              '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>' +
+              '<span>ประเมินความพึงพอใจเรียบร้อยแล้ว ขอบพระคุณครับ</span>' +
+            '</div>'
+          : '<div class="p-4 rounded-2xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 space-y-2.5">' +
+              '<div class="text-xs font-bold text-blue-800 dark:text-blue-300">แบบประเมินความพึงพอใจ (PDPA Safe)</div>' +
+              '<p class="text-xs text-slate-600 dark:text-slate-300">ร่วมให้คะแนนเพื่อช่วยทีมงานพัฒนาคุณภาพการให้บริการ (ไม่ระบุตัวตนผู้ประเมิน)</p>' +
+              '<a href="survey.html?token=' + encodeURIComponent(req.Survey_Token) + '" class="btn-cra-primary w-full py-2.5 px-4 text-xs font-semibold inline-flex items-center justify-center gap-1.5">' +
+                '<span>★ ประเมินความพึงพอใจ</span>' +
+              '</a>' +
+            '</div>')
+      : '';
+
     const supervisorNoteBox = req.Supervisor_Note
       ? '<div class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200"><strong>หมายเหตุหัวหน้างาน:</strong> ' + window.CRA_UI.escapeHtml(req.Supervisor_Note) + '</div>'
       : '';
@@ -665,6 +680,7 @@
         supervisorNoteBox +
         '<div class="space-y-2.5">' + subtasksHtml + '</div>' +
         deliverableBox +
+        surveyBox +
       '</section>';
 
     const bodyEl = document.getElementById('detail-page-body');
