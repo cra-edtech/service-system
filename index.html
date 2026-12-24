@@ -694,30 +694,30 @@
             <div id="otp-onb-email-display" class="text-base font-bold text-slate-900 dark:text-white truncate">user@cra.ac.th</div>
           </div>
           <span id="otp-onb-usertype-badge" class="px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-bold shrink-0">อาจารย์/บุคลากร</span>
-        </div>
-
-        <!-- เลือกสถานะผู้ใช้งาน -> เปลี่ยนตัวเลือกคณะ/สังกัดอัตโนมัติ -->
-        <div>
-          <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">สถานะผู้ใช้งาน *</label>
-          <div class="grid grid-cols-2 gap-2.5">
-            <label class="usertype-option cursor-pointer">
-              <input type="radio" name="otp-onb-usertype" value="นักศึกษา" class="sr-only" />
-              <span class="flex items-center justify-center py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-semibold text-slate-700 dark:text-slate-300 transition">
-                นักศึกษา
-              </span>
-            </label>
-            <label class="usertype-option cursor-pointer">
-              <input type="radio" name="otp-onb-usertype" value="อาจารย์/บุคลากร" checked class="sr-only" />
-              <span class="flex items-center justify-center py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm font-semibold text-slate-700 dark:text-slate-300 transition">
-                อาจารย์ / บุคลากร
-              </span>
-            </label>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-4">
+            <label for="otp-onb-prefix" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">คำนำหน้า *</label>
+            <input id="otp-onb-prefix" type="text" required list="prefix-suggestions" placeholder="เช่น นาย, ดร." class="cra-input" />
+            <datalist id="prefix-suggestions">
+              <option value="นาย"></option>
+              <option value="นาง"></option>
+              <option value="นางสาว"></option>
+              <option value="ดร."></option>
+              <option value="ผศ."></option>
+              <option value="ผศ.ดร."></option>
+              <option value="รศ."></option>
+              <option value="รศ.ดร."></option>
+              <option value="ศ."></option>
+              <option value="ศ.ดร."></option>
+              <option value="นพ."></option>
+              <option value="พญ."></option>
+              <option value="พว."></option>
+            </datalist>
           </div>
-        </div>
-
-        <div>
-          <label for="otp-onb-fullname" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">ชื่อ - นามสกุล *</label>
-          <input id="otp-onb-fullname" type="text" required placeholder="เช่น สมชาย ใจดี" class="cra-input" />
+          <div class="sm:col-span-8">
+            <label for="otp-onb-fullname" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">ชื่อ - นามสกุล *</label>
+            <input id="otp-onb-fullname" type="text" required placeholder="เช่น สมชาย ใจดี" class="cra-input" />
+          </div>
         </div>
 
         <div>
@@ -837,6 +837,24 @@
   <!-- Core Scripts (GitHub Pages) -->
   <script src="js/config.js"></script>
   <script src="js/api.js"></script>
+
+  <!-- รวมคำนำหน้าชื่อเข้ากับชื่อ-นามสกุลก่อนส่งข้อมูล Onboarding (รองรับ js/api.js เดิม 100%) -->
+  <script>
+    (function () {
+      const form = document.getElementById('otp-onboarding-form');
+      if (!form) return;
+      form.addEventListener('submit', function () {
+        const prefixEl = document.getElementById('otp-onb-prefix');
+        const fullEl = document.getElementById('otp-onb-fullname');
+        if (!prefixEl || !fullEl) return;
+        const prefix = prefixEl.value.trim();
+        const fullName = fullEl.value.trim();
+        if (prefix && fullName && fullName.indexOf(prefix) !== 0) {
+          fullEl.value = prefix + (prefix.endsWith('.') ? ' ' : '') + fullName;
+        }
+      }, true);
+    })();
+  </script>
 
   <!-- Motion Canvas & Standalone Preview Support -->
   <script>
