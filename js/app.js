@@ -107,6 +107,43 @@
     return str;
   }
 
+  // ข้อ 10: แสดงวันที่รูปแบบ วัน/เดือน/ปี (DD/MM/YYYY พ.ศ.) ให้ชัดเจนไม่สับสน
+  function formatDateDMY(val) {
+    const iso = formatSheetsDate(val);
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return val ? String(val) : '-';
+    const parts = iso.split('-');
+    return parts[2] + '/' + parts[1] + '/' + (Number(parts[0]) + 543);
+  }
+
+  // ตั้งค่าปฏิทิน Flatpickr เป็นรูปแบบ วัน/เดือน/ปี (DD/MM/YYYY) แต่ส่งค่ามาตรฐาน YYYY-MM-DD
+  function initDatePickers() {
+    if (typeof window.flatpickr !== 'function') return;
+    document.querySelectorAll('.cra-date-picker').forEach(function (el) {
+      if (el._flatpickr) return;
+      window.flatpickr(el, {
+        locale: (window.flatpickr.l10ns && window.flatpickr.l10ns.th) ? 'th' : 'default',
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        altInputClass: el.className.replace('cra-date-picker', '').trim(),
+        allowInput: false,
+        disableMobile: true
+      });
+    });
+  }
+
+  function setDateInputValue(id, isoDate) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const clean = formatSheetsDate(isoDate);
+    if (el._flatpickr) {
+      if (clean) el._flatpickr.setDate(clean, true, 'Y-m-d');
+      else el._flatpickr.clear();
+    } else {
+      el.value = clean || '';
+    }
+  }
+
   function getServiceKeyByName(name) {
     const s = String(name || '');
     if (s.indexOf('ถ่ายภาพนิ่ง') > -1) return 'photo';
@@ -159,6 +196,7 @@
     renderSidebarUser();
     applyRolePermissionsToUi();
 
+    try { initDatePickers(); } catch (e) { console.error('initDatePickers error:', e); }
     try { bindGlobalEvents(); } catch (e) { console.error('bindGlobalEvents error:', e); }
     try { initWizardServiceCards(); } catch (e) { console.error('initWizardServiceCards error:', e); }
     try { initGraphicItemsDefault(); } catch (e) { console.error('initGraphicItemsDefault error:', e); }
@@ -620,7 +658,7 @@
       const subs = Array.isArray(r.Subtasks) ? r.Subtasks : [];
       const doneCount = subs.filter(function (s) { return s.status === 'Completed'; }).length;
       const pct = subs.length ? Math.round((doneCount / subs.length) * 100) : (r.Status === 'Completed' ? 100 : 0);
-      const deadlineText = r.Deadline ? window.CRA_UI.formatThaiDate(formatSheetsDate(r.Deadline)) : '-';
+      const deadlineText = r.Deadline ? formatDateDMY(r.Deadline) : '-';
       const isCancelled = r.Status === 'Cancelled';
       const urgency = getDeadlineUrgencyMeta(r);
       const cardTone = isCancelled
@@ -683,30 +721,45 @@
     const blocks = [];
 
     if (details.photo) {
+      const photoStyles = Array.isArray(details.photo.styles) && details.photo.styles.length
+        ? details.photo.styles.join(', ')
+        : (details.photo.style || '');
       blocks.push(
         '<div class="p-3.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/60 text-xs space-y-1">' +
-          '<div class="font-bold text-blue-800 dark:text-blue-300">รายละเอียดงานถ่ายภาพนิ่ง</div>' +
-          (details.photo.style ? '<div>รูปแบบ: ' + window.CRA_UI.escapeHtml(details.photo.style) + '</div>' : '') +
-          (details.photo.focus ? '<div>จุดเน้น: ' + window.CRA_UI.escapeHtml(details.photo.focus) + '</div>' : '') +
+          '<div class="font-bold text-blue-800 dark:text-blue-300">รายละเอียดงานถ่ายภาพนิ่ง (Photography)</div>' +
+          (photoStyles ? '<div><strong>รูปแบบบรรยากาศ:</strong> ' + window.CRA_UI.escapeHtml(photoStyles) + '</div>' : '') +
+          (details.photo.timeNote ? '<div><strong>หมายเหตุแยกช่วงเวลา:</strong> ' + window.CRA_UI.escapeHtml(details.photo.timeNote) + '</div>' : '') +
+          (details.photo.focus ? '<div><strong>จุดเน้น/ภาพสำคัญ:</strong> ' + window.CRA_UI.escapeHtml(details.photo.focus) + '</div>' : '') +
         '</div>'
       );
     }
     if (details.video) {
       blocks.push(
         '<div class="p-3.5 rounded-xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200/70 dark:border-orange-800/60 text-xs space-y-1">' +
-          '<div class="font-bold text-orange-800 dark:text-orange-300">รายละเอียดงานวิดีโอและตัดต่อ</div>' +
-          (details.video.format ? '<div>รูปแบบ: ' + window.CRA_UI.escapeHtml(details.video.format) + '</div>' : '') +
-          (details.video.editOption ? '<div>การตัดต่อ: ' + window.CRA_UI.escapeHtml(details.video.editOption) + '</div>' : '') +
+          '<div class="font-bold text-orange-800 dark:text-orange-300">รายละเอียดงานวิดีโอและตัดต่อ (Video Production)</div>' +
+          (details.video.format ? '<div><strong>รูปแบบ:</strong> ' + window.CRA_UI.escapeHtml(details.video.format) + '</div>' : '') +
+          (details.video.eduLocation ? '<div><strong>สถานที่ถ่ายทำสื่อการสอน:</strong> ' + window.CRA_UI.escapeHtml(details.video.eduLocation) + '</div>' : '') +
+          ((details.video.quantity || details.video.duration)
+            ? '<div><strong>จำนวน / ความยาว:</strong> ' +
+                (details.video.quantity ? window.CRA_UI.escapeHtml(String(details.video.quantity)) + ' ชิ้น' : '-') +
+                (details.video.duration ? ' • ความยาว ' + window.CRA_UI.escapeHtml(details.video.duration) : '') +
+              '</div>'
+            : '') +
+          (details.video.aspectRatio ? '<div><strong>สัดส่วนภาพ:</strong> ' + window.CRA_UI.escapeHtml(details.video.aspectRatio) + '</div>' : '') +
+          (details.video.editOption ? '<div><strong>การตัดต่อ:</strong> ' + window.CRA_UI.escapeHtml(details.video.editOption) + '</div>' : '') +
+          (details.video.note ? '<div><strong>หมายเหตุเพิ่มเติม:</strong> ' + window.CRA_UI.escapeHtml(details.video.note) + '</div>' : '') +
         '</div>'
       );
     }
     if (details.graphic && Array.isArray(details.graphic.items) && details.graphic.items.length) {
       const itemsHtml = details.graphic.items.map(function (it) {
-        return '<li>' + window.CRA_UI.escapeHtml(it.channel + ' • ' + it.size + ' (' + (it.quantity || 1) + ' ชิ้น)') + '</li>';
+        const typeTag = it.mediaType ? '[' + it.mediaType + '] ' : '';
+        const durTag = it.duration ? ' • ยาว ' + it.duration : '';
+        return '<li>' + window.CRA_UI.escapeHtml(typeTag + it.channel + ' • ' + it.size + durTag + ' (' + (it.quantity || 1) + ' ชิ้น)') + '</li>';
       }).join('');
       blocks.push(
         '<div class="p-3.5 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/70 dark:border-purple-800/60 text-xs space-y-1">' +
-          '<div class="font-bold text-purple-800 dark:text-purple-300">รายละเอียดงานผลิตสื่อกราฟิก</div>' +
+          '<div class="font-bold text-purple-800 dark:text-purple-300">รายละเอียดงานผลิตสื่อกราฟิก (Graphic &amp; Motion)</div>' +
           '<ul class="list-disc pl-4 space-y-0.5">' + itemsHtml + '</ul>' +
         '</div>'
       );
@@ -768,20 +821,47 @@
     const evStart = formatSheetsTime(req.Start_Time);
     const evEnd = formatSheetsTime(req.End_Time);
     const evTimeStr = (evStart && evEnd) ? ' (' + evStart + ' - ' + evEnd + ' น.)' : (evStart ? ' (' + evStart + ' น.)' : '');
+    const reqDeadlineIso = formatSheetsDate(req.Deadline);
+    const reqDeadlineDmy = reqDeadlineIso ? formatDateDMY(reqDeadlineIso) : '-';
+
+    // ข้อ 6: ตรวจสอบว่ามีคำขออื่นครบกำหนดส่ง (Deadline) วันเดียวกันหรือไม่ (สำหรับหัวหน้างาน/แอดมิน)
+    const sameDeadlineReqs = (isManagerOrAdmin() && reqDeadlineIso && req.Status !== 'Completed' && req.Status !== 'Cancelled')
+      ? appState.requests.filter(function (other) {
+          return String(other.Req_ID) !== String(req.Req_ID) &&
+            other.Status !== 'Completed' &&
+            other.Status !== 'Cancelled' &&
+            formatSheetsDate(other.Deadline) === reqDeadlineIso;
+        })
+      : [];
+
+    const deadlineConflictHtml = sameDeadlineReqs.length
+      ? '<div class="p-4 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-700 text-xs text-orange-900 dark:text-orange-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+          '<div class="space-y-0.5">' +
+            '<div class="font-bold text-orange-800 dark:text-orange-300">⚠️ แจ้งเตือนกำหนดส่งงานชนกัน (วันที่ ' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + ')</div>' +
+            '<div>มีคำขออื่นครบกำหนดส่งในวันเดียวกันแล้ว <strong>' + sameDeadlineReqs.length + ' งาน</strong>: ' +
+              window.CRA_UI.escapeHtml(sameDeadlineReqs.map(function (o) { return o.Req_ID; }).join(', ')) +
+            '</div>' +
+          '</div>' +
+          '<button type="button" id="detail-btn-reschedule-deadline" class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shrink-0">แจ้งผู้ขอปรับวันรับผลงาน</button>' +
+        '</div>'
+      : '';
+
     const scheduleBlock = (evDate || req.Location)
       ? '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-0.5">' +
-          '<div class="text-slate-400 font-semibold">วันเวลาและสถานที่</div>' +
-          '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml((evDate ? window.CRA_UI.formatThaiDate(evDate) : '-') + evTimeStr) + '</div>' +
+          '<div class="text-slate-400 font-semibold">วันเวลา สถานที่ และกำหนดส่ง</div>' +
+          '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml((evDate ? formatDateDMY(evDate) : '-') + evTimeStr) + '</div>' +
           '<div class="text-slate-600 dark:text-slate-300">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div>' +
+          '<div class="text-[11px] text-blue-700 dark:text-blue-400 font-semibold pt-0.5">กำหนดรับผลงาน: ' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + '</div>' +
         '</div>'
       : '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-0.5">' +
-          '<div class="text-slate-400 font-semibold">กำหนดรับผลงาน</div>' +
-          '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(req.Deadline ? window.CRA_UI.formatThaiDate(formatSheetsDate(req.Deadline)) : '-') + '</div>' +
+          '<div class="text-slate-400 font-semibold">กำหนดรับผลงาน (Deadline)</div>' +
+          '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + '</div>' +
           '<div class="text-slate-500">งานออนไลน์ / ไม่ลงพื้นที่</div>' +
         '</div>';
 
     const leftHtml =
       '<div class="lg:col-span-7 space-y-4">' +
+        deadlineConflictHtml +
         (function () {
           if (req.Status !== 'Cancelled') return '';
           const cInfo = (req.Service_Details && req.Service_Details._cancelInfo) || null;
@@ -916,6 +996,12 @@
     });
     document.getElementById('detail-btn-assign')?.addEventListener('click', function () { openAssignModal(req); });
     document.getElementById('detail-btn-more-info')?.addEventListener('click', function () { openMoreInfoModal(req); });
+    document.getElementById('detail-btn-reschedule-deadline')?.addEventListener('click', function () {
+      const prefill =
+        'เรียนผู้ขอรับบริการ\n\nเนื่องจากวันที่ ' + reqDeadlineDmy + ' มีกำหนดส่งมอบงานอื่นในคิวของหน่วยงานแล้ว ' +
+        'จึงขอความอนุเคราะห์ปรับกำหนดรับผลงาน (Deadline) ออกไปเป็นวันอื่นที่สะดวก โดยสามารถกดปุ่ม "ตอบกลับข้อมูลเพิ่มเติม" เพื่อเลือกวันรับผลงานใหม่ในระบบได้ทันทีครับ';
+      openMoreInfoModal(req, prefill);
+    });
     document.getElementById('detail-btn-deliver')?.addEventListener('click', function () { openDeliverModal(req); });
     document.getElementById('detail-btn-resubmit')?.addEventListener('click', function () { openResubmitModal(req); });
     document.getElementById('detail-btn-cancel')?.addEventListener('click', function () { openCancelModal(req); });
@@ -1008,9 +1094,10 @@
     });
   }
 
-  function openMoreInfoModal(req) {
+  function openMoreInfoModal(req, prefillNote) {
     document.getElementById('more-info-req-id').value = req.Req_ID;
-    document.getElementById('more-info-note').value = '';
+    document.getElementById('more-info-note').value = prefillNote || '';
+    setDateInputValue('more-info-suggest-deadline', '');
     document.getElementById('more-info-modal')?.classList.remove('hidden');
   }
 
@@ -1025,6 +1112,7 @@
     document.getElementById('resubmit-req-id').value = req.Req_ID;
     const moreInfoNote = (req.Service_Details && req.Service_Details._moreInfoNote) || req.Supervisor_Note || '-';
     document.getElementById('resubmit-sup-note-box').textContent = 'หมายเหตุหัวหน้างาน: ' + moreInfoNote;
+    setDateInputValue('resubmit-deadline', req.Deadline || '');
     document.getElementById('resubmit-objective').value = req.Objective || '';
     document.getElementById('resubmit-location').value = req.Location || '';
     document.getElementById('resubmit-ref-link').value = req.Reference_Link || '';
@@ -1106,73 +1194,70 @@
     const hasOnsite = appState.selectedServices.some(function (s) {
       return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1;
     });
-    const onsiteBox = document.getElementById('onsite-schedule-section');
-    const onlineNotice = document.getElementById('online-only-notice');
-    if (onsiteBox) onsiteBox.classList.toggle('hidden', !hasOnsite);
-    if (onlineNotice) onlineNotice.classList.toggle('hidden', hasOnsite || appState.selectedServices.length === 0);
+    document.getElementById('onsite-schedule-section')?.classList.toggle('hidden', !hasOnsite);
+    document.getElementById('online-only-notice')?.classList.toggle('hidden', hasOnsite || appState.selectedServices.length === 0);
   }
 
   function goToWizardStep(step) {
     appState.activeWizardStep = step;
-    [1, 2, 3, 4].forEach(function (s) {
-      const panel = document.getElementById('wizard-panel-' + s);
-      if (panel) panel.classList.toggle('hidden', s !== step);
-      const btn = document.querySelector('[data-wizard-step-btn="' + s + '"]');
+    [1, 2, 3, 4].forEach(function (n) {
+      document.getElementById('wizard-panel-' + n)?.classList.toggle('hidden', n !== step);
+      const btn = document.querySelector('[data-wizard-step-btn="' + n + '"]');
       if (btn) {
-        btn.classList.toggle('active', s === step);
-        btn.classList.toggle('completed', s < step);
+        btn.classList.toggle('active', n === step);
+        btn.classList.toggle('completed', n < step);
       }
     });
-
+    const fill = document.getElementById('wizard-progress-fill');
+    if (fill) fill.style.width = ((step - 1) / 3 * 75) + '%';
     const counter = document.getElementById('wizard-step-counter');
     if (counter) counter.textContent = 'ขั้นตอนที่ ' + step + ' จาก 4';
-    const fill = document.getElementById('wizard-progress-fill');
-    if (fill) fill.style.width = ((step - 1) / 3) * 75 + '%';
 
     if (step === 2) updateScheduleVisibility();
-    if (step === 3) renderWizardServiceTabs();
+    if (step === 3) renderServiceTabs();
     if (step === 4) renderWizardReview();
     refreshIcons();
   }
 
-  function renderWizardServiceTabs() {
-    const tabsEl = document.getElementById('wizard-service-tabs');
-    if (!tabsEl) return;
-
-    if (!appState.selectedServices.length) {
-      tabsEl.innerHTML = '<span class="text-sm text-rose-600">กรุณากลับไปเลือกบริการในขั้นตอนที่ 1</span>';
-      ['photo', 'video', 'graphic', 'pr'].forEach(function (k) {
-        document.getElementById('fields-' + k)?.classList.add('hidden');
-      });
-      return;
-    }
-
-    tabsEl.innerHTML =
-      '<span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">กรอกขอบเขตงานบริการครบทั้ง ' + appState.selectedServices.length + ' บริการด้านล่าง:</span>' +
-      appState.selectedServices.map(function (svc, idx) {
-        const key = getServiceKeyByName(svc);
-        return '<button type="button" data-jump-svc-field="' + escapeAttr(key) + '" class="svc-tab-btn active !py-1.5 !px-3 !text-xs">' + (idx + 1) + '. ' + window.CRA_UI.escapeHtml(svc) + '</button>';
+  function renderServiceTabs() {
+    const keys = appState.selectedServices.map(getServiceKeyByName).filter(Boolean);
+    const tabsWrap = document.getElementById('wizard-service-tabs');
+    if (tabsWrap) {
+      tabsWrap.innerHTML = appState.selectedServices.map(function (name) {
+        return '<span class="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-semibold">' + window.CRA_UI.escapeHtml(name) + '</span>';
       }).join('');
-
-    tabsEl.querySelectorAll('[data-jump-svc-field]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        document.getElementById('fields-' + btn.getAttribute('data-jump-svc-field'))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      });
-    });
-
-    const selectedKeys = appState.selectedServices.map(getServiceKeyByName).filter(Boolean);
-    const fieldsWrap = document.getElementById('fields-photo')?.parentElement;
-    if (fieldsWrap) fieldsWrap.classList.add('space-y-5');
-
+    }
     ['photo', 'video', 'graphic', 'pr'].forEach(function (k) {
-      const el = document.getElementById('fields-' + k);
-      if (el) el.classList.toggle('hidden', selectedKeys.indexOf(k) === -1);
+      document.getElementById('fields-' + k)?.classList.toggle('hidden', keys.indexOf(k) === -1);
     });
   }
 
+  const GRAPHIC_CATALOG = {
+    'ภาพนิ่ง (Static Graphic)': {
+      'โปสเตอร์ / ประชาสัมพันธ์ (Poster)': ['A3 แนวตั้ง (พิมพ์)', 'A4 แนวตั้ง', '1080x1350 (4:5 ออนไลน์)', 'ระบุขนาดเอง'],
+      'ภาพโซเชียล (Facebook / IG)': ['1080x1350 (4:5 แนวตั้ง)', '1200x630 (แนวนอน)', '1080x1080 (1:1 จัตุรัส)', '1080x1920 (Story)'],
+      'LINE OA (Rich Message / Banner)': ['1040x1040 (จัตุรัส)', '1040x1350 (แนวตั้ง)', '1200x800 (Rich Message)'],
+      'สไลด์นำเสนอ (Slide / Presentation)': ['1920x1080 (16:9)', 'A4 แนวนอน'],
+      'อินโฟกราฟิก (Infographic)': ['1080x1920 (แนวตั้งยาว)', '1080x1350 (4:5)', 'A3 แนวตั้ง'],
+      'สื่อสิ่งพิมพ์ / ป้าย (Print / Backdrop)': ['Roll-up 80x200 ซม.', 'Backdrop เวที', 'ป้ายไวนิล / ระบุขนาดเอง']
+    },
+    'ภาพเคลื่อนไหว (Motion Graphic)': {
+      'วิดีโอกราฟิกสั้น (Short Motion Graphic)': ['1920x1080 (16:9 แนวนอน)', '1080x1920 (9:16 แนวตั้ง Reels)', '1080x1080 (1:1 จัตุรัส)'],
+      'แบนเนอร์เคลื่อนไหว (Animated Banner / GIF)': ['1080x1350 (4:5 แนวตั้ง)', '1080x1080 (1:1 จัตุรัส)', '1920x1080 (16:9 แนวนอน)'],
+      'Intro / Outro วิดีโอ': ['1920x1080 (16:9 Full HD)', '3840x2160 (4K)'],
+      'จอ LED เคลื่อนไหว (LED Motion)': ['1920x1080 (16:9)', 'ขนาดจอ LED หอประชุม / ระบุเอง']
+    }
+  };
+
   function initGraphicItemsDefault() {
     if (!appState.graphicItems.length) {
-      appState.graphicItems = [{ channel: 'Facebook', size: '1080x1350 (4:5 แนวตั้ง)', quantity: 1 }];
+      appState.graphicItems = [{
+        mediaType: 'ภาพนิ่ง (Static Graphic)',
+        channel: 'ภาพโซเชียล (Facebook / IG)',
+        size: '1080x1350 (4:5 แนวตั้ง)',
+        duration: '',
+        quantity: 1
+      }];
     }
     renderGraphicItems();
   }
@@ -1181,29 +1266,46 @@
     const listEl = document.getElementById('graphic-items-list');
     if (!listEl) return;
 
-    const sizesByChannel = {
-      Facebook: ['1080x1350 (4:5 แนวตั้ง)', '1200x630 (แนวนอน)', '1080x1080 (จัตุรัส)'],
-      Instagram: ['1080x1350 (4:5 แนวตั้ง)', '1080x1920 (Story/Reels)', '1080x1080 (จัตุรัส)'],
-      LINE: ['1040x1350 (แนวตั้ง)', '1200x800 (Rich Message)'],
-      Slide: ['1920x1080 (16:9)', 'A3 แนวตั้ง (พิมพ์)']
-    };
+    const mediaTypes = Object.keys(GRAPHIC_CATALOG);
 
     listEl.innerHTML = appState.graphicItems.map(function (it, idx) {
-      const opts = sizesByChannel[it.channel] || sizesByChannel.Facebook;
+      const mType = GRAPHIC_CATALOG[it.mediaType] ? it.mediaType : mediaTypes[0];
+      const channelsMap = GRAPHIC_CATALOG[mType];
+      const channels = Object.keys(channelsMap);
+      const chVal = channelsMap[it.channel] ? it.channel : channels[0];
+      const sizes = channelsMap[chVal] || ['ระบุขนาดเอง'];
+      const isMotion = mType.indexOf('เคลื่อนไหว') > -1;
+
       return (
-        '<div class="p-4 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-purple-200 dark:border-purple-800/60 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">' +
-          '<select data-g-idx="' + idx + '" data-g-field="channel" class="cra-input sm:col-span-3 !text-sm">' +
-            Object.keys(sizesByChannel).map(function (ch) {
-              return '<option value="' + ch + '"' + (it.channel === ch ? ' selected' : '') + '>' + ch + '</option>';
-            }).join('') +
-          '</select>' +
-          '<select data-g-idx="' + idx + '" data-g-field="size" class="cra-input sm:col-span-5 !text-sm">' +
-            opts.map(function (sz) {
-              return '<option value="' + sz + '"' + (it.size === sz ? ' selected' : '') + '>' + sz + '</option>';
-            }).join('') +
-          '</select>' +
-          '<input type="number" min="1" data-g-idx="' + idx + '" data-g-field="quantity" value="' + (it.quantity || 1) + '" class="cra-input sm:col-span-2 !text-sm" />' +
-          '<button type="button" data-g-remove="' + idx + '" class="sm:col-span-2 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold">ลบ</button>' +
+        '<div class="p-4 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-purple-200 dark:border-purple-800/60 space-y-3">' +
+          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">' +
+            '<select data-g-idx="' + idx + '" data-g-field="mediaType" class="cra-input sm:col-span-4 !text-sm font-semibold">' +
+              mediaTypes.map(function (mt) {
+                return '<option value="' + escapeAttr(mt) + '"' + (mType === mt ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(mt) + '</option>';
+              }).join('') +
+            '</select>' +
+            '<select data-g-idx="' + idx + '" data-g-field="channel" class="cra-input sm:col-span-4 !text-sm">' +
+              channels.map(function (ch) {
+                return '<option value="' + escapeAttr(ch) + '"' + (chVal === ch ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(ch) + '</option>';
+              }).join('') +
+            '</select>' +
+            '<select data-g-idx="' + idx + '" data-g-field="size" class="cra-input sm:col-span-4 !text-sm">' +
+              sizes.map(function (sz) {
+                return '<option value="' + escapeAttr(sz) + '"' + (it.size === sz ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(sz) + '</option>';
+              }).join('') +
+            '</select>' +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">' +
+            (isMotion
+              ? '<div class="sm:col-span-6"><input type="text" data-g-idx="' + idx + '" data-g-field="duration" value="' + escapeAttr(it.duration || '') + '" placeholder="ความยาวโดยประมาณ เช่น 15-30 วินาที" class="cra-input !py-2 !text-xs" /></div>'
+              : '<div class="sm:col-span-6 text-xs text-slate-400">ประเภทภาพนิ่ง (ระบุจำนวนชิ้นด้านขวา)</div>') +
+            '<div class="sm:col-span-4 flex items-center gap-2">' +
+              '<span class="text-xs font-semibold text-slate-500 shrink-0">จำนวน:</span>' +
+              '<input type="number" min="1" data-g-idx="' + idx + '" data-g-field="quantity" value="' + (it.quantity || 1) + '" class="cra-input !py-2 !text-sm" />' +
+              '<span class="text-xs text-slate-500 shrink-0">ชิ้น</span>' +
+            '</div>' +
+            '<button type="button" data-g-remove="' + idx + '" class="sm:col-span-2 py-2 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบรายการ</button>' +
+          '</div>' +
         '</div>'
       );
     }).join('');
@@ -1212,10 +1314,19 @@
       el.addEventListener('change', function () {
         const i = Number(el.getAttribute('data-g-idx'));
         const f = el.getAttribute('data-g-field');
-        appState.graphicItems[i][f] = f === 'quantity' ? Math.max(1, Number(el.value || 1)) : el.value;
-        if (f === 'channel') {
-          const nextSizes = sizesByChannel[el.value] || sizesByChannel.Facebook;
-          appState.graphicItems[i].size = nextSizes[0];
+        const item = appState.graphicItems[i];
+        item[f] = f === 'quantity' ? Math.max(1, Number(el.value || 1)) : el.value;
+        if (f === 'mediaType') {
+          const chMap = GRAPHIC_CATALOG[item.mediaType] || GRAPHIC_CATALOG['ภาพนิ่ง (Static Graphic)'];
+          const firstCh = Object.keys(chMap)[0];
+          item.channel = firstCh;
+          item.size = chMap[firstCh][0];
+          if (item.mediaType.indexOf('เคลื่อนไหว') === -1) item.duration = '';
+          renderGraphicItems();
+        } else if (f === 'channel') {
+          const chMap = GRAPHIC_CATALOG[item.mediaType] || GRAPHIC_CATALOG['ภาพนิ่ง (Static Graphic)'];
+          const nextSizes = chMap[item.channel] || ['ระบุขนาดเอง'];
+          item.size = nextSizes[0];
           renderGraphicItems();
         }
       });
@@ -1233,17 +1344,34 @@
   function collectServiceDetails() {
     const details = {};
     if (appState.selectedServices.some(function (s) { return s.indexOf('ถ่ายภาพนิ่ง') > -1; })) {
+      const photoStyles = Array.from(document.querySelectorAll('.photo-style-cb:checked')).map(function (cb) { return cb.value; });
       details.photo = {
-        style: document.getElementById('photo-style')?.value || '',
+        styles: photoStyles,
+        style: photoStyles.join(', '),
+        timeNote: document.getElementById('photo-time-note')?.value.trim() || '',
         focus: document.getElementById('photo-focus')?.value.trim() || ''
       };
     }
     if (appState.selectedServices.some(function (s) { return s.indexOf('วิดีโอ') > -1; })) {
       const formats = Array.from(document.querySelectorAll('.video-format-cb:checked')).map(function (cb) { return cb.value; });
+      const hasEdu = formats.some(function (f) { return f.indexOf('สื่อการสอน') > -1; });
+      let eduLoc = '';
+      if (hasEdu) {
+        const chosenLoc = document.querySelector('input[name="video-edu-location"]:checked')?.value || '';
+        const otherLoc = document.getElementById('video-edu-location-other')?.value.trim() || '';
+        eduLoc = (chosenLoc.indexOf('ระบุสถานที่ใหม่') > -1 && otherLoc) ? ('ระบุสถานที่ใหม่: ' + otherLoc) : chosenLoc;
+      }
+      const editVal = document.getElementById('video-edit')?.value || '';
+      const editOther = document.getElementById('video-edit-other')?.value.trim() || '';
       details.video = {
         formats: formats,
         format: formats.join(', '),
-        editOption: document.getElementById('video-edit')?.value || ''
+        eduLocation: eduLoc,
+        quantity: Math.max(1, Number(document.getElementById('video-quantity')?.value || 1)),
+        duration: document.getElementById('video-duration')?.value.trim() || '',
+        aspectRatio: document.getElementById('video-aspect')?.value || '',
+        editOption: (editVal.indexOf('อื่นๆ') > -1 && editOther) ? ('อื่นๆ: ' + editOther) : editVal,
+        note: document.getElementById('video-note')?.value.trim() || ''
       };
     }
     if (appState.selectedServices.some(function (s) { return s.indexOf('กราฟิก') > -1; })) {
@@ -1292,9 +1420,9 @@
         '<div class="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">' +
           '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">2. ข้อมูลโครงการ / กำหนดส่ง</span><button type="button" data-jump-step="2" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
           '<div class="font-semibold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(name) + ' <span class="text-xs font-normal text-slate-500">(' + window.CRA_UI.escapeHtml(priority) + ')</span></div>' +
-          '<div class="text-xs text-slate-500">กำหนดรับผลงาน: <strong class="text-slate-700 dark:text-slate-200">' + window.CRA_UI.formatThaiDate(deadline) + '</strong></div>' +
+          '<div class="text-xs text-slate-500">กำหนดรับผลงาน: <strong class="text-slate-700 dark:text-slate-200">' + formatDateDMY(deadline) + '</strong></div>' +
           (hasOnsite && (evDate || location)
-            ? '<div class="text-xs text-slate-500">วันเวลาและสถานที่: <strong class="text-slate-700 dark:text-slate-200">' + window.CRA_UI.escapeHtml((evDate ? window.CRA_UI.formatThaiDate(evDate) : '-') + evTimeStr) + '</strong>' + (location ? ' • ' + window.CRA_UI.escapeHtml(location) : '') + '</div>'
+            ? '<div class="text-xs text-slate-500">วันเวลาและสถานที่: <strong class="text-slate-700 dark:text-slate-200">' + window.CRA_UI.escapeHtml((evDate ? formatDateDMY(evDate) : '-') + evTimeStr) + '</strong>' + (location ? ' • ' + window.CRA_UI.escapeHtml(location) : '') + '</div>'
             : '') +
           '<div class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed pt-1">' + window.CRA_UI.escapeHtml(obj) + '</div>' +
           (refLink
@@ -1314,10 +1442,21 @@
 
   function resetWizardForm() {
     document.getElementById('new-request-form')?.reset();
+    setDateInputValue('req-event-date', '');
+    setDateInputValue('req-deadline', '');
+    document.getElementById('video-edu-location-box')?.classList.add('hidden');
+    document.getElementById('video-edu-location-other')?.classList.add('hidden');
+    document.getElementById('video-edit-other')?.classList.add('hidden');
     appState.selectedServices = [];
     appState.activeServiceTab = '';
     appState.activeWizardStep = 1;
-    appState.graphicItems = [{ channel: 'Facebook', size: '1080x1350 (4:5 แนวตั้ง)', quantity: 1 }];
+    appState.graphicItems = [{
+      mediaType: 'ภาพนิ่ง (Static Graphic)',
+      channel: 'ภาพโซเชียล (Facebook / IG)',
+      size: '1080x1350 (4:5 แนวตั้ง)',
+      duration: '',
+      quantity: 1
+    }];
     syncServiceCardsUi();
     renderGraphicItems();
     goToWizardStep(1);
@@ -1462,8 +1601,43 @@
     document.getElementById('btn-wizard-next-3')?.addEventListener('click', function () { goToWizardStep(4); });
     document.getElementById('btn-wizard-prev-4')?.addEventListener('click', function () { goToWizardStep(3); });
     document.getElementById('btn-add-graphic-item')?.addEventListener('click', function () {
-      appState.graphicItems.push({ channel: 'Facebook', size: '1080x1350 (4:5 แนวตั้ง)', quantity: 1 });
+      appState.graphicItems.push({
+        mediaType: 'ภาพนิ่ง (Static Graphic)',
+        channel: 'ภาพโซเชียล (Facebook / IG)',
+        size: '1080x1350 (4:5 แนวตั้ง)',
+        duration: '',
+        quantity: 1
+      });
       renderGraphicItems();
+    });
+
+    // ข้อ 11: แสดงกล่องเลือกสถานที่ถ่ายทำอัตโนมัติเมื่อติ๊ก "สื่อการสอน" และช่องกรอกอื่นๆ
+    document.getElementById('video-format-edu-cb')?.addEventListener('change', function (e) {
+      document.getElementById('video-edu-location-box')?.classList.toggle('hidden', !e.target.checked);
+    });
+    document.querySelectorAll('input[name="video-edu-location"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        const otherEl = document.getElementById('video-edu-location-other');
+        if (otherEl) otherEl.classList.toggle('hidden', radio.value.indexOf('ระบุสถานที่ใหม่') === -1);
+      });
+    });
+    document.getElementById('video-edit')?.addEventListener('change', function (e) {
+      const otherEl = document.getElementById('video-edit-other');
+      if (otherEl) otherEl.classList.toggle('hidden', e.target.value.indexOf('อื่นๆ') === -1);
+    });
+
+    // ข้อ 6: ปุ่มแทรกข้อความขอปรับวันส่งมอบในหน้าต่างขอข้อมูลเพิ่ม
+    document.getElementById('btn-insert-reschedule-msg')?.addEventListener('click', function () {
+      const sugDate = document.getElementById('more-info-suggest-deadline')?.value || '';
+      const datePhrase = sugDate ? ('เป็นวันที่ ' + formatDateDMY(sugDate) + ' หรือวันอื่นที่สะดวก') : 'ออกไปเป็นวันอื่นที่สะดวก';
+      const noteEl = document.getElementById('more-info-note');
+      if (noteEl) {
+        noteEl.value =
+          'เรียนผู้ขอรับบริการ\n\nเนื่องจากวันที่กำหนดรับผลงานเดิมมีคิวส่งมอบงานอื่นของหน่วยงานอยู่แล้ว ' +
+          'จึงขอความอนุเคราะห์ปรับกำหนดรับผลงาน (Deadline) ' + datePhrase +
+          ' โดยสามารถกดปุ่ม "ตอบกลับข้อมูลเพิ่มเติม" เพื่อเลือกวันรับผลงานใหม่ในระบบได้ทันทีครับ';
+        noteEl.focus();
+      }
     });
 
     document.getElementById('new-request-form')?.addEventListener('submit', async function (e) {
@@ -1572,6 +1746,7 @@
       e.preventDefault();
       const res = await window.CRA_API.updateRequestUser({
         reqId: document.getElementById('resubmit-req-id').value,
+        deadline: document.getElementById('resubmit-deadline')?.value || '',
         objective: document.getElementById('resubmit-objective').value.trim(),
         location: document.getElementById('resubmit-location').value.trim(),
         referenceLink: document.getElementById('resubmit-ref-link').value.trim(),
