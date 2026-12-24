@@ -31,7 +31,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=2586" />
+  <link rel="stylesheet" href="css/style.css?v=2590" />
 
   <style>
     .star-btn svg { transition: transform 0.14s ease, color 0.14s ease, fill 0.14s ease; }
@@ -293,8 +293,8 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="js/config.js?v=2586"></script>
-  <script src="js/api.js?v=2586"></script>
+  <script src="js/config.js?v=2590"></script>
+  <script src="js/api.js?v=2590"></script>
 
   <script>
     (function () {
@@ -340,6 +340,14 @@
           items: [
             { key: 'copy', label: 'ความถูกต้องของ Caption แฮชแท็ก และลิงก์' },
             { key: 'timing', label: 'ความเหมาะสมของช่วงเวลาและช่องทางเผยแพร่' }
+          ]
+        },
+        studio: {
+          title: 'บริการห้องสตูดิโอ (EdTech Studio)',
+          color: 'border-cyan-200 dark:border-cyan-800/60 bg-cyan-50/50 dark:bg-cyan-950/20',
+          items: [
+            { key: 'facility', label: 'ความพร้อมและความสะอาดของห้องสตูดิโอ' },
+            { key: 'equipment', label: 'ความพร้อมใช้งานของอุปกรณ์แสง เสียง และกล้อง' }
           ]
         }
       };
@@ -439,6 +447,7 @@
         if (s.indexOf('วิดีโอ') > -1) keys.push('video');
         if (s.indexOf('กราฟิก') > -1) keys.push('graphic');
         if (s.indexOf('ประชาสัมพันธ์') > -1) keys.push('pr');
+        if (s.indexOf('สตูดิโอ') > -1) keys.push('studio');
         return keys;
       }
 
