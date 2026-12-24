@@ -20,6 +20,9 @@
     activeServiceTab: '',
     graphicItems: [],
     videoFormatSpecs: {},
+    eventSchedules: [],
+    busySlots: [],
+    totalStaffCount: 0,
     calendarYear: new Date().getFullYear(),
     calendarMonth: new Date().getMonth(),
     assignSubtasksDraft: []
@@ -149,7 +152,14 @@
     if (s.indexOf('วิดีโอ') > -1) return 'video';
     if (s.indexOf('กราฟิก') > -1) return 'graphic';
     if (s.indexOf('ประชาสัมพันธ์') > -1) return 'pr';
+    if (s.indexOf('สตูดิโอ') > -1) return 'studio';
     return '';
+  }
+
+  function isStudioOnlyRequest(req) {
+    if (!req) return false;
+    const arr = String(req.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    return arr.length > 0 && arr.every(function (s) { return s.indexOf('สตูดิโอ') > -1; });
   }
 
   // ==========================================================================
@@ -190,6 +200,7 @@
     try { bindGlobalEvents(); } catch (e) { console.error('bindGlobalEvents error:', e); }
     try { initWizardServiceCards(); } catch (e) { console.error('initWizardServiceCards error:', e); }
     try { initGraphicItemsDefault(); } catch (e) { console.error('initGraphicItemsDefault error:', e); }
+    try { initEventSchedulesDefault(); } catch (e) { console.error('initEventSchedulesDefault error:', e); }
 
     switchView('requests');
     refreshIcons();
@@ -507,7 +518,10 @@
     closeMobileDrawer();
 
     if (viewName === 'calendar') renderCalendar();
-    if (viewName === 'new-request') goToWizardStep(appState.activeWizardStep || 1);
+    if (viewName === 'new-request') {
+      loadBusySlots();
+      goToWizardStep(appState.activeWizardStep || 1);
+    }
     if (viewName === 'analytics' && window.CRA_ADMIN) window.CRA_ADMIN.loadAnalyticsView();
     if (viewName === 'users' && window.CRA_ADMIN) window.CRA_ADMIN.loadUsersView();
     if (viewName === 'templates' && window.CRA_ADMIN) window.CRA_ADMIN.loadTemplatesView();
@@ -797,6 +811,16 @@
         '</div>'
       );
     }
+    if (details.studio) {
+      blocks.push(
+        '<div class="p-3.5 rounded-xl bg-cyan-50/70 dark:bg-cyan-950/30 border border-cyan-200/70 dark:border-cyan-800/60 text-xs space-y-1">' +
+          '<div class="font-bold text-cyan-800 dark:text-cyan-300">รายละเอียดบริการห้องสตูดิโอ (EdTech Studio)</div>' +
+          (details.studio.packageType ? '<div><strong>รูปแบบบริการ:</strong> ' + window.CRA_UI.escapeHtml(details.studio.packageType) + '</div>' : '') +
+          (details.studio.equipment ? '<div><strong>อุปกรณ์เพิ่มเติม:</strong> ' + window.CRA_UI.escapeHtml(details.studio.equipment) + '</div>' : '') +
+          (details.studio.note ? '<div><strong>หมายเหตุ / จำนวนผู้ใช้งาน:</strong> ' + window.CRA_UI.escapeHtml(details.studio.note) + '</div>' : '') +
+        '</div>'
+      );
+    }
 
     return blocks.join('');
   }
@@ -827,7 +851,8 @@
       btns.push('<button type="button" id="detail-btn-more-info" class="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-semibold">ขอข้อมูลเพิ่ม</button>');
     }
     if (canManageRequest() && (req.Status === 'In_Progress' || (isManagerOrAdmin() && req.Status === 'Pending_Review'))) {
-      btns.push('<button type="button" id="detail-btn-deliver" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">ส่งมอบผลงาน</button>');
+      const deliverBtnLabel = isStudioOnlyRequest(req) ? 'ยืนยันการให้บริการเสร็จสิ้น (ปิดงาน)' : 'ส่งมอบผลงาน';
+      btns.push('<button type="button" id="detail-btn-deliver" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">' + deliverBtnLabel + '</button>');
     }
     if (getRole() === 'user' && req.Status === 'Need_More_Info') {
       btns.push('<button type="button" id="detail-btn-resubmit" class="btn-cra-primary px-3.5 py-2 text-xs">ตอบกลับข้อมูลเพิ่มเติม</button>');
@@ -854,23 +879,35 @@
       : [];
 
     const deadlineConflictHtml = sameDeadlineReqs.length
-      ? '<div class="p-4 rounded-2xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-700 text-xs text-orange-900 dark:text-orange-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+      ? '<div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
           '<div class="space-y-0.5">' +
-            '<div class="font-bold text-orange-800 dark:text-orange-300">⚠️ แจ้งเตือนกำหนดส่งงานชนกัน (วันที่ ' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + ')</div>' +
-            '<div>มีคำขออื่นครบกำหนดส่งในวันเดียวกันแล้ว <strong>' + sameDeadlineReqs.length + ' งาน</strong>: ' +
+            '<div class="font-bold text-amber-800 dark:text-amber-300">⚠️ กำหนดรับผลงาน (Deadline) ชนกับงานอื่น ' + sameDeadlineReqs.length + ' รายการ</div>' +
+            '<div>วันที่ ' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + ' มีคำขออื่นครบกำหนดส่งด้วย: ' +
               window.CRA_UI.escapeHtml(sameDeadlineReqs.map(function (o) { return o.Req_ID; }).join(', ')) +
             '</div>' +
           '</div>' +
-          '<button type="button" id="detail-btn-reschedule-deadline" class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shrink-0">แจ้งผู้ขอปรับวันรับผลงาน</button>' +
+          '<button type="button" id="detail-btn-reschedule-deadline" class="px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold shrink-0">แจ้งผู้ขอปรับวันรับผลงาน</button>' +
         '</div>'
       : '';
 
-    const scheduleBlock = (evDate || req.Location)
-      ? '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-0.5">' +
-          '<div class="text-slate-400 font-semibold">วันเวลา สถานที่ และกำหนดส่ง</div>' +
-          '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml((evDate ? formatDateDMY(evDate) : '-') + evTimeStr) + '</div>' +
-          '<div class="text-slate-600 dark:text-slate-300">' + window.CRA_UI.escapeHtml(req.Location || '-') + '</div>' +
-          '<div class="text-[11px] text-blue-700 dark:text-blue-400 font-semibold pt-0.5">กำหนดรับผลงาน: ' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + '</div>' +
+    const evSchedules = (req.Service_Details && Array.isArray(req.Service_Details.eventSchedules) && req.Service_Details.eventSchedules.length)
+      ? req.Service_Details.eventSchedules
+      : (evDate ? [{ date: evDate, startTime: evStart, endTime: evEnd, location: req.Location }] : []);
+
+    const scheduleBlock = (evSchedules.length > 0 || req.Location)
+      ? '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1">' +
+          '<div class="text-slate-400 font-semibold">วันเวลา สถานที่ และกำหนดส่ง' + (evSchedules.length > 1 ? ' (' + evSchedules.length + ' วัน)' : '') + '</div>' +
+          evSchedules.map(function (sc, idx) {
+            const st = formatSheetsTime(sc.startTime);
+            const et = formatSheetsTime(sc.endTime);
+            const tm = (st && et) ? (' (' + st + ' - ' + et + ' น.)') : (st ? ' (' + st + ' น.)' : '');
+            const dayTag = evSchedules.length > 1 ? ('วันที่ ' + (idx + 1) + ': ') : '';
+            return '<div class="space-y-0.5' + (idx > 0 ? ' pt-1 border-t border-slate-200/70 dark:border-slate-700/70' : '') + '">' +
+              '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(dayTag + (sc.date ? formatDateDMY(sc.date) : '-') + tm) + '</div>' +
+              '<div class="text-slate-600 dark:text-slate-300">' + window.CRA_UI.escapeHtml(sc.location || req.Location || '-') + '</div>' +
+            '</div>';
+          }).join('') +
+          '<div class="text-[11px] text-blue-700 dark:text-blue-400 font-semibold pt-1">กำหนดรับผลงาน: ' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + '</div>' +
         '</div>'
       : '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-0.5">' +
           '<div class="text-slate-400 font-semibold">กำหนดรับผลงาน (Deadline)</div>' +
@@ -1121,8 +1158,23 @@
   }
 
   function openDeliverModal(req) {
+    const isStudioOnly = isStudioOnlyRequest(req);
     document.getElementById('deliver-req-id').value = req.Req_ID;
-    document.getElementById('deliver-link').value = req.Deliverable_Link || '';
+    const linkInput = document.getElementById('deliver-link');
+    const titleEl = document.getElementById('deliver-modal-title');
+    const labelEl = document.getElementById('deliver-link-label');
+    const hintEl = document.getElementById('deliver-link-optional-hint');
+    const btnEl = document.getElementById('btn-confirm-deliver');
+
+    if (linkInput) {
+      linkInput.value = req.Deliverable_Link || '';
+      linkInput.required = !isStudioOnly;
+    }
+    if (titleEl) titleEl.textContent = isStudioOnly ? 'ยืนยันการให้บริการห้องสตูดิโอเสร็จสิ้น (ปิดงาน)' : 'ส่งมอบผลงานและลิงก์แบบประเมิน';
+    if (labelEl) labelEl.textContent = isStudioOnly ? 'ลิงก์ไฟล์เพิ่มเติม (ไม่บังคับ)' : 'ลิงก์ดาวน์โหลดผลงาน (OneDrive / Google Drive / URL) *';
+    if (hintEl) hintEl.classList.toggle('hidden', !isStudioOnly);
+    if (btnEl) btnEl.textContent = isStudioOnly ? 'ยืนยันปิดงานและส่งแบบประเมิน' : 'ยืนยันส่งมอบผลงาน';
+
     document.getElementById('deliver-note').value = req.Deliverable_Note || '';
     document.getElementById('deliver-modal')?.classList.remove('hidden');
   }
@@ -1154,9 +1206,10 @@
   // ==========================================================================
   const SERVICE_CARDS_META = [
     { name: 'บริการถ่ายภาพนิ่ง', desc: 'พิธีการ กิจกรรม และภาพบุคคล', icon: 'camera', color: 'from-blue-600 to-blue-700' },
-    { name: 'บริการถ่ายวิดีโอและตัดต่อ', desc: 'คลิปสั้น บันทึกเต็ม สตูดิโอ Live', icon: 'video', color: 'from-orange-500 to-orange-600' },
-    { name: 'บริการผลิตสื่อกราฟิก', desc: 'โปสเตอร์ โซเชียล สไลด์ แบนเนอร์', icon: 'palette', color: 'from-purple-600 to-indigo-600' },
-    { name: 'บริการเผยแพร่ข่าวประชาสัมพันธ์', desc: 'Facebook, IG, LINE OA, Intranet', icon: 'megaphone', color: 'from-emerald-500 to-teal-600' }
+    { name: 'บริการถ่ายวิดีโอและตัดต่อ', desc: 'คลิปสั้น บันทึกเต็ม สื่อการสอน Live', icon: 'video', color: 'from-orange-500 to-orange-600' },
+    { name: 'บริการผลิตสื่อกราฟิก', desc: 'ภาพนิ่ง โปสเตอร์ ภาพเคลื่อนไหว', icon: 'palette', color: 'from-purple-600 to-indigo-600' },
+    { name: 'บริการเผยแพร่ข่าวประชาสัมพันธ์', desc: 'Facebook, IG, LINE OA, Intranet', icon: 'megaphone', color: 'from-emerald-500 to-teal-600' },
+    { name: 'บริการห้องสตูดิโอ', desc: 'สถานที่ อุปกรณ์ หรือพร้อมเจ้าหน้าที่', icon: 'clapperboard', color: 'from-cyan-600 to-teal-600' }
   ];
 
   function initWizardServiceCards() {
@@ -1211,10 +1264,227 @@
 
   function updateScheduleVisibility() {
     const hasOnsite = appState.selectedServices.some(function (s) {
-      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1;
+      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
     });
     document.getElementById('onsite-schedule-section')?.classList.toggle('hidden', !hasOnsite);
     document.getElementById('online-only-notice')?.classList.toggle('hidden', hasOnsite || appState.selectedServices.length === 0);
+    if (hasOnsite) {
+      if (!appState.eventSchedules.length) initEventSchedulesDefault();
+      evaluateScheduleConflicts();
+    }
+  }
+
+  async function loadBusySlots() {
+    try {
+      if (window.CRA_API && typeof window.CRA_API.request === 'function' && !window.CRA_API.isDemoMode()) {
+        const res = await window.CRA_API.request('getBusySlots', {}, true);
+        if (res && res.success) {
+          appState.busySlots = res.slots || [];
+          appState.totalStaffCount = Number(res.totalStaff || 0);
+          evaluateScheduleConflicts();
+          return;
+        }
+      }
+    } catch (e) {
+      console.error('loadBusySlots error:', e);
+    }
+    // Fallback ใน Demo Mode หรือกรณีเรียก API ไม่สำเร็จ: คำนวณจากรายการที่โหลดมาแล้ว
+    const fallbackSlots = [];
+    (appState.requests || []).forEach(function (r) {
+      if (r.Status !== 'In_Progress') return;
+      const svcStr = String(r.Services_List || '');
+      const isStudio = svcStr.indexOf('สตูดิโอ') > -1;
+      const staffSet = {};
+      (r.Subtasks || []).forEach(function (sub) {
+        (sub.assignees || []).forEach(function (a) {
+          const k = String(a.userId || a.email || '').trim().toLowerCase();
+          if (k) staffSet[k] = true;
+        });
+      });
+      const scs = (r.Service_Details && Array.isArray(r.Service_Details.eventSchedules) && r.Service_Details.eventSchedules.length)
+        ? r.Service_Details.eventSchedules
+        : (r.Event_Date ? [{ date: r.Event_Date, startTime: r.Start_Time || '09:00', endTime: r.End_Time || '12:00' }] : []);
+      scs.forEach(function (sc) {
+        const d = formatSheetsDate(sc.date);
+        if (!d) return;
+        fallbackSlots.push({
+          date: d,
+          startTime: formatSheetsTime(sc.startTime, '09:00'),
+          endTime: formatSheetsTime(sc.endTime, '12:00'),
+          isStudio: isStudio,
+          assignedStaffIds: Object.keys(staffSet)
+        });
+      });
+    });
+    appState.busySlots = fallbackSlots;
+    appState.totalStaffCount = (appState.staffList && appState.staffList.length) ? appState.staffList.length : 3;
+    evaluateScheduleConflicts();
+  }
+
+  function timeToMinutesLocal(tStr) {
+    const parts = String(tStr || '00:00').split(':');
+    return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+  }
+
+  function isTimeOverlapLocal(s1, e1, s2, e2) {
+    const a1 = timeToMinutesLocal(s1 || '09:00');
+    const b1 = Math.max(a1 + 30, timeToMinutesLocal(e1 || '12:00'));
+    const a2 = timeToMinutesLocal(s2 || '09:00');
+    const b2 = Math.max(a2 + 30, timeToMinutesLocal(e2 || '12:00'));
+    return a1 < b2 && a2 < b1;
+  }
+
+  function initEventSchedulesDefault() {
+    appState.eventSchedules = [{ date: '', startTime: '09:00', endTime: '12:00', location: '' }];
+    renderEventSchedules();
+  }
+
+  function renderEventSchedules() {
+    const listEl = document.getElementById('event-schedules-list');
+    if (!listEl) return;
+
+    const hasStudioOnly = appState.selectedServices.length > 0 && appState.selectedServices.every(function (s) {
+      return s.indexOf('สตูดิโอ') > -1;
+    });
+
+    listEl.innerHTML = appState.eventSchedules.map(function (sc, idx) {
+      const locPlaceholder = hasStudioOnly
+        ? 'ห้องสตูดิโอ งานเทคโนโลยีการศึกษา'
+        : 'เช่น หอประชุมใหญ่ อาคารสำนักงานราชวิทยาลัยจุฬาภรณ์';
+      return (
+        '<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<span class="text-xs font-bold text-blue-700 dark:text-blue-400">วันจัดกิจกรรม / ถ่ายทำที่ ' + (idx + 1) + '</span>' +
+            (appState.eventSchedules.length > 1
+              ? '<button type="button" data-sc-remove="' + idx + '" class="px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบวันนี้ออก</button>'
+              : '') +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">วันที่ (วว/ดด/ปปปป) *</label>' +
+              '<input type="text" autocomplete="off" data-sc-idx="' + idx + '" data-sc-field="date" value="' + escapeAttr(sc.date || '') + '" placeholder="วว/ดด/ปปปป" class="cra-input cra-schedule-date !py-2 !text-sm" />' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาเริ่ม</label>' +
+              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="startTime" value="' + escapeAttr(sc.startTime || '09:00') + '" class="cra-input !py-2 !text-sm" />' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาสิ้นสุด</label>' +
+              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="endTime" value="' + escapeAttr(sc.endTime || '12:00') + '" class="cra-input !py-2 !text-sm" />' +
+            '</div>' +
+          '</div>' +
+          '<div>' +
+            '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">สถานที่จัดกิจกรรม / ถ่ายทำ *</label>' +
+            '<input type="text" data-sc-idx="' + idx + '" data-sc-field="location" value="' + escapeAttr(sc.location || '') + '" placeholder="' + escapeAttr(locPlaceholder) + '" class="cra-input !py-2 !text-sm" />' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    // ผูก Flatpickr ให้ทุกช่องวันที่ในรายการ
+    if (typeof window.flatpickr === 'function') {
+      listEl.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
+        const i = Number(inp.getAttribute('data-sc-idx'));
+        window.flatpickr(inp, {
+          locale: (window.flatpickr.l10ns && window.flatpickr.l10ns.th) ? 'th' : 'default',
+          dateFormat: 'Y-m-d',
+          altInput: true,
+          altFormat: 'd/m/Y',
+          altInputClass: inp.className.replace('cra-schedule-date', '').trim(),
+          defaultDate: appState.eventSchedules[i]?.date || null,
+          allowInput: false,
+          disableMobile: true,
+          onChange: function (_selectedDates, dateStr) {
+            if (appState.eventSchedules[i]) {
+              appState.eventSchedules[i].date = dateStr;
+              evaluateScheduleConflicts();
+            }
+          }
+        });
+      });
+    }
+
+    listEl.querySelectorAll('[data-sc-idx]').forEach(function (el) {
+      const f = el.getAttribute('data-sc-field');
+      if (f === 'date' && typeof window.flatpickr === 'function') return;
+      el.addEventListener(el.type === 'time' ? 'change' : 'input', function () {
+        const i = Number(el.getAttribute('data-sc-idx'));
+        if (appState.eventSchedules[i]) {
+          appState.eventSchedules[i][f] = el.value;
+          if (f === 'startTime' || f === 'endTime' || f === 'date') evaluateScheduleConflicts();
+        }
+      });
+    });
+
+    listEl.querySelectorAll('[data-sc-remove]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        appState.eventSchedules.splice(Number(btn.getAttribute('data-sc-remove')), 1);
+        renderEventSchedules();
+        evaluateScheduleConflicts();
+      });
+    });
+
+    evaluateScheduleConflicts();
+  }
+
+  function evaluateScheduleConflicts() {
+    const alertEl = document.getElementById('schedule-conflict-alert');
+    const nextBtn = document.getElementById('btn-wizard-next-2');
+    const hasOnsite = appState.selectedServices.some(function (s) {
+      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
+    });
+
+    if (!hasOnsite) {
+      if (alertEl) { alertEl.classList.add('hidden'); alertEl.innerHTML = ''; }
+      if (nextBtn) nextBtn.disabled = false;
+      return { hasBlockingConflict: false, messages: [] };
+    }
+
+    const reqUsesStudio = appState.selectedServices.some(function (s) { return s.indexOf('สตูดิโอ') > -1; }) ||
+      (document.getElementById('video-format-edu-cb')?.checked &&
+       String(document.querySelector('input[name="video-edu-location"]:checked')?.value || '').indexOf('สตูดิโอ') > -1);
+    const reqNeedsCrew = appState.selectedServices.some(function (s) {
+      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1;
+    }) || (appState.selectedServices.some(function (s) { return s.indexOf('สตูดิโอ') > -1; }) &&
+           String(document.querySelector('input[name="studio-package"]:checked')?.value || '').indexOf('เจ้าหน้าที่') > -1);
+
+    const totalStaff = appState.totalStaffCount || 0;
+    const messages = [];
+
+    appState.eventSchedules.forEach(function (sc) {
+      if (!sc.date) return;
+      const overlapping = (appState.busySlots || []).filter(function (sl) {
+        return sl.date === sc.date && isTimeOverlapLocal(sc.startTime, sc.endTime, sl.startTime, sl.endTime);
+      });
+
+      if (reqUsesStudio) {
+        const studioHit = overlapping.find(function (sl) { return sl.isStudio; });
+        if (studioHit) {
+          messages.push('ห้องสตูดิโอถูกจองแล้วในวันที่ ' + formatDateDMY(sc.date) + ' เวลา ' + studioHit.startTime + '-' + studioHit.endTime + ' น. (ไม่สามารถจองซ้ำได้ กรุณาเลือกวันหรือเวลาอื่น)');
+        }
+      }
+
+      if (reqNeedsCrew && totalStaff > 0) {
+        const busyStaffSet = {};
+        overlapping.forEach(function (sl) {
+          (sl.assignedStaffIds || []).forEach(function (sid) { busyStaffSet[sid] = true; });
+        });
+        if (Object.keys(busyStaffSet).length >= totalStaff) {
+          messages.push('คิวเจ้าหน้าที่เต็มในวันที่ ' + formatDateDMY(sc.date) + ' เวลา ' + sc.startTime + '-' + sc.endTime + ' น. (ไม่สามารถส่งคำขอในช่วงเวลานี้ได้ กรุณาเลือกวันหรือเวลาอื่น)');
+        }
+      }
+    });
+
+    const hasConflict = messages.length > 0;
+    if (alertEl) {
+      alertEl.classList.toggle('hidden', !hasConflict);
+      alertEl.innerHTML = hasConflict
+        ? '<div class="font-bold text-rose-700 dark:text-rose-300">⛔ ไม่สามารถเลือกช่วงเวลานี้ได้ (คิวงานเต็ม / ล็อกปฏิทิน)</div>' +
+          '<ul class="list-disc pl-4 space-y-0.5">' + messages.map(function (m) { return '<li>' + window.CRA_UI.escapeHtml(m) + '</li>'; }).join('') + '</ul>'
+        : '';
+    }
+    if (nextBtn) nextBtn.disabled = hasConflict;
+    return { hasBlockingConflict: hasConflict, messages: messages };
   }
 
   function goToWizardStep(step) {
@@ -1246,7 +1516,7 @@
         return '<span class="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-semibold">' + window.CRA_UI.escapeHtml(name) + '</span>';
       }).join('');
     }
-    ['photo', 'video', 'graphic', 'pr'].forEach(function (k) {
+    ['photo', 'video', 'graphic', 'pr', 'studio'].forEach(function (k) {
       document.getElementById('fields-' + k)?.classList.toggle('hidden', keys.indexOf(k) === -1);
     });
   }
@@ -1479,6 +1749,17 @@
         copy: document.getElementById('pr-copy')?.value.trim() || ''
       };
     }
+    if (appState.selectedServices.some(function (s) { return s.indexOf('สตูดิโอ') > -1; })) {
+      details.studio = {
+        packageType: document.querySelector('input[name="studio-package"]:checked')?.value || 'ใช้สถานที่อย่างเดียว (Space Only)',
+        equipment: document.getElementById('studio-equipment')?.value.trim() || '',
+        note: document.getElementById('studio-note')?.value.trim() || ''
+      };
+    }
+    const cleanSchedules = appState.eventSchedules.filter(function (sc) { return Boolean(sc.date); });
+    if (cleanSchedules.length > 0) {
+      details.eventSchedules = cleanSchedules;
+    }
     return details;
   }
 
@@ -1489,16 +1770,24 @@
     const obj = document.getElementById('req-objective')?.value.trim() || '-';
     const deadline = document.getElementById('req-deadline')?.value || '-';
     const priority = document.getElementById('req-priority')?.value || 'ปกติ';
-    const evDate = document.getElementById('req-event-date')?.value || '';
-    const startTime = document.getElementById('req-start-time')?.value || '';
-    const endTime = document.getElementById('req-end-time')?.value || '';
-    const location = document.getElementById('req-location')?.value.trim() || '';
     const refLink = document.getElementById('req-reference-link')?.value.trim() || '';
 
     const hasOnsite = appState.selectedServices.some(function (s) {
-      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1;
+      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
     });
-    const evTimeStr = (startTime && endTime) ? ' (' + startTime + ' - ' + endTime + ' น.)' : (startTime ? ' (' + startTime + ' น.)' : '');
+    const cleanSchedules = appState.eventSchedules.filter(function (sc) { return Boolean(sc.date); });
+    const schedulesSummaryHtml = (hasOnsite && cleanSchedules.length)
+      ? '<div class="text-xs text-slate-500 space-y-1 pt-1">' +
+          '<div class="font-semibold text-slate-600 dark:text-slate-300">วันเวลาและสถานที่ (' + cleanSchedules.length + ' วัน):</div>' +
+          cleanSchedules.map(function (sc, idx) {
+            const tm = (sc.startTime && sc.endTime) ? (' (' + sc.startTime + ' - ' + sc.endTime + ' น.)') : '';
+            return '<div class="pl-2">• ' + (cleanSchedules.length > 1 ? ('วันที่ ' + (idx + 1) + ': ') : '') +
+              '<strong class="text-slate-700 dark:text-slate-200">' + formatDateDMY(sc.date) + tm + '</strong>' +
+              (sc.location ? ' — ' + window.CRA_UI.escapeHtml(sc.location) : '') + '</div>';
+          }).join('') +
+        '</div>'
+      : '';
+
     const details = collectServiceDetails();
     const specsHtml = renderServiceDetailsHtml(details, { hideCopyBtn: true });
 
@@ -1516,9 +1805,7 @@
           '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">2. ข้อมูลโครงการ / กำหนดส่ง</span><button type="button" data-jump-step="2" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
           '<div class="font-semibold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(name) + ' <span class="text-xs font-normal text-slate-500">(' + window.CRA_UI.escapeHtml(priority) + ')</span></div>' +
           '<div class="text-xs text-slate-500">กำหนดรับผลงาน: <strong class="text-slate-700 dark:text-slate-200">' + formatDateDMY(deadline) + '</strong></div>' +
-          (hasOnsite && (evDate || location)
-            ? '<div class="text-xs text-slate-500">วันเวลาและสถานที่: <strong class="text-slate-700 dark:text-slate-200">' + window.CRA_UI.escapeHtml((evDate ? formatDateDMY(evDate) : '-') + evTimeStr) + '</strong>' + (location ? ' • ' + window.CRA_UI.escapeHtml(location) : '') + '</div>'
-            : '') +
+          schedulesSummaryHtml +
           '<div class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed pt-1">' + window.CRA_UI.escapeHtml(obj) + '</div>' +
           (refLink
             ? '<div class="text-xs text-slate-500 pt-1">ลิงก์ไฟล์ประกอบ: <a href="' + escapeAttr(refLink) + '" target="_blank" rel="noopener noreferrer" class="text-blue-700 dark:text-blue-400 underline break-all">' + window.CRA_UI.escapeHtml(refLink) + '</a></div>'
@@ -1537,7 +1824,6 @@
 
   function resetWizardForm() {
     document.getElementById('new-request-form')?.reset();
-    setDateInputValue('req-event-date', '');
     setDateInputValue('req-deadline', '');
     document.getElementById('video-edu-location-box')?.classList.add('hidden');
     document.getElementById('video-edu-location-other')?.classList.add('hidden');
@@ -1547,6 +1833,7 @@
     appState.activeWizardStep = 1;
     appState.videoFormatSpecs = {};
     renderVideoFormatSpecs();
+    initEventSchedulesDefault();
     appState.graphicItems = [{
       mediaType: 'ภาพนิ่ง (Static Graphic)',
       channel: 'ภาพโซเชียล (Facebook / IG)',
@@ -1584,6 +1871,12 @@
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
       const dayReqs = visibleReqs.filter(function (r) {
+        const scs = (r.Service_Details && Array.isArray(r.Service_Details.eventSchedules) && r.Service_Details.eventSchedules.length)
+          ? r.Service_Details.eventSchedules
+          : null;
+        if (scs) {
+          return scs.some(function (sc) { return formatSheetsDate(sc.date) === dateStr; });
+        }
         return formatSheetsDate(r.Event_Date) === dateStr || (!r.Event_Date && formatSheetsDate(r.Deadline) === dateStr);
       });
 
@@ -1692,7 +1985,30 @@
         window.CRA_UI.showToast('กรุณากรอกชื่องานและวัตถุประสงค์', 'warning');
         return;
       }
+      const hasOnsite = appState.selectedServices.some(function (s) {
+        return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
+      });
+      if (hasOnsite) {
+        const missingDay = appState.eventSchedules.some(function (sc) { return !sc.date || !sc.location.trim(); });
+        if (missingDay) {
+          window.CRA_UI.showToast('กรุณาระบุวันที่และสถานที่จัดกิจกรรมให้ครบทุกวัน', 'warning');
+          return;
+        }
+        const check = evaluateScheduleConflicts();
+        if (check.hasBlockingConflict) {
+          window.CRA_UI.showToast('ไม่สามารถดำเนินการต่อได้ เนื่องจากคิวงานในช่วงเวลาดังกล่าวเต็มหรือถูกจองแล้ว', 'error');
+          return;
+        }
+      }
       goToWizardStep(3);
+    });
+    document.getElementById('btn-add-schedule-row')?.addEventListener('click', function () {
+      const firstLoc = (appState.eventSchedules[0] && appState.eventSchedules[0].location) || '';
+      appState.eventSchedules.push({ date: '', startTime: '09:00', endTime: '12:00', location: firstLoc });
+      renderEventSchedules();
+    });
+    document.querySelectorAll('input[name="studio-package"]').forEach(function (radio) {
+      radio.addEventListener('change', evaluateScheduleConflicts);
     });
     document.getElementById('btn-wizard-prev-3')?.addEventListener('click', function () { goToWizardStep(2); });
     document.getElementById('btn-wizard-next-3')?.addEventListener('click', function () { goToWizardStep(4); });
@@ -1742,20 +2058,28 @@
 
     document.getElementById('new-request-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
+      const check = evaluateScheduleConflicts();
+      if (check.hasBlockingConflict) {
+        window.CRA_UI.showToast('ไม่สามารถส่งคำขอได้ เนื่องจากคิวห้องสตูดิโอหรือเจ้าหน้าที่เต็มในช่วงเวลาที่เลือก', 'error');
+        goToWizardStep(2);
+        return;
+      }
       const btn = document.getElementById('btn-submit-new-req');
       if (btn) btn.disabled = true;
       try {
-        const evDateVal = document.getElementById('req-event-date')?.value || '';
+        const cleanSchedules = appState.eventSchedules.filter(function (sc) { return Boolean(sc.date); });
+        const firstSc = cleanSchedules[0] || { date: '', startTime: '', endTime: '', location: '' };
         const res = await window.CRA_API.createRequest({
           services: appState.selectedServices.slice(),
           projectName: document.getElementById('req-project-name')?.value.trim(),
           priority: document.getElementById('req-priority')?.value || 'ปกติ',
           objective: document.getElementById('req-objective')?.value.trim(),
-          eventDate: evDateVal,
-          startTime: evDateVal ? (document.getElementById('req-start-time')?.value || '09:00') : '',
-          endTime: evDateVal ? (document.getElementById('req-end-time')?.value || '12:00') : '',
-          location: document.getElementById('req-location')?.value.trim() || '',
-          deadline: document.getElementById('req-deadline')?.value || '',
+          eventDate: firstSc.date,
+          startTime: firstSc.date ? (firstSc.startTime || '09:00') : '',
+          endTime: firstSc.date ? (firstSc.endTime || '12:00') : '',
+          location: firstSc.location || '',
+          eventSchedules: cleanSchedules,
+          deadline: document.getElementById('req-deadline')?.value || firstSc.date || '',
           referenceLink: document.getElementById('req-reference-link')?.value.trim() || '',
           serviceDetails: collectServiceDetails()
         });
