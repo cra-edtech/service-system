@@ -108,7 +108,6 @@
     return str;
   }
 
-  // ข้อ 10: แสดงวันที่รูปแบบ วัน/เดือน/ปี (DD/MM/YYYY พ.ศ.) ให้ชัดเจนไม่สับสน
   function formatDateDMY(val) {
     const iso = formatSheetsDate(val);
     if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return val ? String(val) : '-';
@@ -116,7 +115,6 @@
     return parts[2] + '/' + parts[1] + '/' + (Number(parts[0]) + 543);
   }
 
-  // ตั้งค่าปฏิทิน Flatpickr เป็นรูปแบบ วัน/เดือน/ปี (DD/MM/YYYY) แต่ส่งค่ามาตรฐาน YYYY-MM-DD
   function initDatePickers() {
     if (typeof window.flatpickr !== 'function') return;
     document.querySelectorAll('.cra-date-picker').forEach(function (el) {
@@ -184,26 +182,35 @@
     }
 
     appState.user = window.CRA_API.getCurrentUser();
-    const verifyRes = await window.CRA_API.verifySession();
-    if (verifyRes && verifyRes.success && verifyRes.user) {
-      appState.user = verifyRes.user;
-      window.CRA_API.saveSession(window.CRA_API.getToken(), verifyRes.user);
-    } else if (verifyRes && verifyRes.code === 'UNAUTHORIZED') {
-      window.CRA_API.clearSession();
-      window.location.href = 'index.html';
-      return;
-    }
-
     renderSidebarUser();
     applyRolePermissionsToUi();
 
+    // ผูกปุ่มกดและฟอร์มทันทีโดยไม่ต้องรอผล verifySession จากเซิร์ฟเวอร์
     try { initDatePickers(); } catch (e) { console.error('initDatePickers error:', e); }
     try { bindGlobalEvents(); } catch (e) { console.error('bindGlobalEvents error:', e); }
     try { initWizardServiceCards(); } catch (e) { console.error('initWizardServiceCards error:', e); }
     try { initGraphicItemsDefault(); } catch (e) { console.error('initGraphicItemsDefault error:', e); }
 
-    try { await reloadAll(); } catch (e) { console.error('reloadAll error:', e); }
     switchView('requests');
+    refreshIcons();
+
+    try {
+      const verifyRes = await window.CRA_API.verifySession();
+      if (verifyRes && verifyRes.success && verifyRes.user) {
+        appState.user = verifyRes.user;
+        window.CRA_API.saveSession(window.CRA_API.getToken(), verifyRes.user);
+        renderSidebarUser();
+        applyRolePermissionsToUi();
+      } else if (verifyRes && verifyRes.code === 'UNAUTHORIZED') {
+        window.CRA_API.clearSession();
+        window.location.href = 'index.html';
+        return;
+      }
+    } catch (e) {
+      console.error('verifySession error:', e);
+    }
+
+    try { await reloadAll(); } catch (e) { console.error('reloadAll error:', e); }
     refreshIcons();
   }
 
@@ -837,7 +844,6 @@
     const reqDeadlineIso = formatSheetsDate(req.Deadline);
     const reqDeadlineDmy = reqDeadlineIso ? formatDateDMY(reqDeadlineIso) : '-';
 
-    // ข้อ 6: ตรวจสอบว่ามีคำขออื่นครบกำหนดส่ง (Deadline) วันเดียวกันหรือไม่ (สำหรับหัวหน้างาน/แอดมิน)
     const sameDeadlineReqs = (isManagerOrAdmin() && reqDeadlineIso && req.Status !== 'Completed' && req.Status !== 'Cancelled')
       ? appState.requests.filter(function (other) {
           return String(other.Req_ID) !== String(req.Req_ID) &&
@@ -1702,7 +1708,6 @@
       renderGraphicItems();
     });
 
-    // ข้อ 11: แยกจำนวนและความยาวตามรูปแบบวิดีโอที่เลือก + แสดงกล่องสถานที่เมื่อติ๊ก "สื่อการสอน"
     document.querySelectorAll('.video-format-cb').forEach(function (cb) {
       cb.addEventListener('change', function () {
         renderVideoFormatSpecs();
@@ -1722,7 +1727,6 @@
       if (otherEl) otherEl.classList.toggle('hidden', e.target.value.indexOf('อื่นๆ') === -1);
     });
 
-    // ข้อ 6: ปุ่มแทรกข้อความขอปรับวันส่งมอบในหน้าต่างขอข้อมูลเพิ่ม
     document.getElementById('btn-insert-reschedule-msg')?.addEventListener('click', function () {
       const sugDate = document.getElementById('more-info-suggest-deadline')?.value || '';
       const datePhrase = sugDate ? ('เป็นวันที่ ' + formatDateDMY(sugDate) + ' หรือวันอื่นที่สะดวก') : 'ออกไปเป็นวันอื่นที่สะดวก';
@@ -1739,30 +1743,33 @@
     document.getElementById('new-request-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       const btn = document.getElementById('btn-submit-new-req');
-      btn.disabled = true;
-      const evDateVal = document.getElementById('req-event-date')?.value || '';
-      const res = await window.CRA_API.createRequest({
-        services: appState.selectedServices.slice(),
-        projectName: document.getElementById('req-project-name')?.value.trim(),
-        priority: document.getElementById('req-priority')?.value || 'ปกติ',
-        objective: document.getElementById('req-objective')?.value.trim(),
-        eventDate: evDateVal,
-        startTime: evDateVal ? (document.getElementById('req-start-time')?.value || '09:00') : '',
-        endTime: evDateVal ? (document.getElementById('req-end-time')?.value || '12:00') : '',
-        location: document.getElementById('req-location')?.value.trim() || '',
-        deadline: document.getElementById('req-deadline')?.value || '',
-        referenceLink: document.getElementById('req-reference-link')?.value.trim() || '',
-        serviceDetails: collectServiceDetails()
-      });
-      btn.disabled = false;
-      if (!res.success) {
-        window.CRA_UI.showToast(res.error || 'ส่งคำขอไม่สำเร็จ', 'error');
-        return;
+      if (btn) btn.disabled = true;
+      try {
+        const evDateVal = document.getElementById('req-event-date')?.value || '';
+        const res = await window.CRA_API.createRequest({
+          services: appState.selectedServices.slice(),
+          projectName: document.getElementById('req-project-name')?.value.trim(),
+          priority: document.getElementById('req-priority')?.value || 'ปกติ',
+          objective: document.getElementById('req-objective')?.value.trim(),
+          eventDate: evDateVal,
+          startTime: evDateVal ? (document.getElementById('req-start-time')?.value || '09:00') : '',
+          endTime: evDateVal ? (document.getElementById('req-end-time')?.value || '12:00') : '',
+          location: document.getElementById('req-location')?.value.trim() || '',
+          deadline: document.getElementById('req-deadline')?.value || '',
+          referenceLink: document.getElementById('req-reference-link')?.value.trim() || '',
+          serviceDetails: collectServiceDetails()
+        });
+        if (!res.success) {
+          window.CRA_UI.showToast(res.error || 'ส่งคำขอไม่สำเร็จ', 'error');
+          return;
+        }
+        window.CRA_UI.showToast(res.message || 'ส่งคำขอเรียบร้อยแล้ว', 'success');
+        resetWizardForm();
+        await reloadAll();
+        switchView('requests');
+      } finally {
+        if (btn) btn.disabled = false;
       }
-      window.CRA_UI.showToast(res.message || 'ส่งคำขอเรียบร้อยแล้ว', 'success');
-      resetWizardForm();
-      await reloadAll();
-      switchView('requests');
     });
 
     document.getElementById('cal-prev-month')?.addEventListener('click', function () {
