@@ -492,7 +492,7 @@
       Need_More_Info: { label: 'ขอข้อมูลเพิ่ม', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' },
       In_Progress: { label: 'กำลังดำเนินการ', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
       Completed: { label: 'ส่งมอบผลงานแล้ว', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
-      Cancelled: { label: 'ยกเลิก', cls: 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400' }
+      Cancelled: { label: 'ยกเลิกแล้ว', cls: 'bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800/60' }
     };
     const m = map[status] || { label: status || '-', cls: 'bg-slate-100 text-slate-700' };
     return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ' + m.cls + '">' + window.CRA_UI.escapeHtml(m.label) + '</span>';
@@ -561,7 +561,12 @@
     const serviceF = document.getElementById('filter-service')?.value || 'ALL';
     const myTasksOnly = Boolean(document.getElementById('filter-my-tasks')?.checked);
 
-    const filtered = getVisibleRequestsForRole().filter(function (r) {
+    const visibleBase = getVisibleRequestsForRole();
+    const cancelledCount = visibleBase.filter(function (r) { return r.Status === 'Cancelled'; }).length;
+
+    const filtered = visibleBase.filter(function (r) {
+      // โหมดปกติ (ALL) ซ่อนรายการที่ยกเลิกไว้ ไม่ให้ปนกับงานที่ใช้งานอยู่
+      if (statusF === 'ALL' && r.Status === 'Cancelled') return false;
       if (statusF !== 'ALL' && r.Status !== statusF) return false;
       if (serviceF !== 'ALL' && String(r.Services_List || '').indexOf(serviceF) === -1) return false;
       if (myTasksOnly && !isRequestAssignedToMe(r)) return false;
@@ -572,12 +577,24 @@
       return true;
     });
 
+    const cancelledShortcutHtml = (statusF === 'ALL' && cancelledCount > 0)
+      ? '<div class="pt-1 flex justify-end">' +
+          '<button type="button" id="btn-show-cancelled-list" class="px-3.5 py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:border-rose-300 dark:hover:text-rose-400 transition">' +
+            'มีคำขอที่ยกเลิกแล้ว ' + cancelledCount + ' รายการ • คลิกเพื่อดู' +
+          '</button>' +
+        '</div>'
+      : '';
+
     if (!filtered.length) {
       container.innerHTML =
         '<div class="bento-card p-10 text-center space-y-2">' +
           '<div class="text-base font-bold text-slate-700 dark:text-slate-200">ไม่พบรายการคำขอรับบริการ</div>' +
           '<p class="text-xs text-slate-500">ลองเปลี่ยนตัวกรอง หรือกดปุ่ม "ยื่นคำขอใหม่" ด้านบน</p>' +
-        '</div>';
+        '</div>' + cancelledShortcutHtml;
+      document.getElementById('btn-show-cancelled-list')?.addEventListener('click', function () {
+        const sel = document.getElementById('filter-status');
+        if (sel) { sel.value = 'Cancelled'; renderRequestsList(); }
+      });
       return;
     }
 
@@ -586,17 +603,24 @@
       const doneCount = subs.filter(function (s) { return s.status === 'Completed'; }).length;
       const pct = subs.length ? Math.round((doneCount / subs.length) * 100) : (r.Status === 'Completed' ? 100 : 0);
       const deadlineText = r.Deadline ? window.CRA_UI.formatThaiDate(formatSheetsDate(r.Deadline)) : '-';
+      const isCancelled = r.Status === 'Cancelled';
+      const cardTone = isCancelled
+        ? 'bg-slate-50/85 dark:bg-slate-900/40 border-dashed border-slate-300 dark:border-slate-700 opacity-80'
+        : 'bento-card-hover';
+      const titleTone = isCancelled
+        ? 'line-through text-slate-500 dark:text-slate-400'
+        : 'text-slate-900 dark:text-white';
 
       return (
-        '<div data-open-req="' + escapeAttr(r.Req_ID) + '" class="bento-card bento-card-hover p-5 cursor-pointer space-y-3">' +
+        '<div data-open-req="' + escapeAttr(r.Req_ID) + '" class="bento-card ' + cardTone + ' p-5 cursor-pointer space-y-3">' +
           '<div class="flex flex-wrap items-start justify-between gap-2">' +
             '<div class="space-y-1 min-w-0 flex-1">' +
               '<div class="flex flex-wrap items-center gap-2">' +
-                '<span class="px-2.5 py-0.5 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold">' + window.CRA_UI.escapeHtml(r.Req_ID) + '</span>' +
+                '<span class="px-2.5 py-0.5 rounded-lg ' + (isCancelled ? 'bg-slate-400 dark:bg-slate-700' : 'bg-slate-900 dark:bg-slate-800') + ' text-white text-xs font-bold">' + window.CRA_UI.escapeHtml(r.Req_ID) + '</span>' +
                 renderStatusBadge(r.Status) +
-                renderPriorityBadge(r.Priority) +
+                (isCancelled ? '' : renderPriorityBadge(r.Priority)) +
               '</div>' +
-              '<h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white leading-snug">' + window.CRA_UI.escapeHtml(r.Project_Name) + '</h3>' +
+              '<h3 class="text-base sm:text-lg font-bold leading-snug ' + titleTone + '">' + window.CRA_UI.escapeHtml(r.Project_Name) + '</h3>' +
             '</div>' +
             '<div class="text-right text-xs text-slate-500 shrink-0">' +
               '<div>กำหนดรับผลงาน</div>' +
@@ -610,18 +634,23 @@
               '<span>' + window.CRA_UI.escapeHtml(r.Services_List || '-') + '</span>' +
             '</div>' +
             '<div class="flex items-center gap-2 shrink-0">' +
-              '<div class="w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-blue-600 rounded-full" style="width:' + pct + '%"></div></div>' +
+              '<div class="w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full ' + (isCancelled ? 'bg-slate-400' : 'bg-blue-600') + ' rounded-full" style="width:' + pct + '%"></div></div>' +
               '<span class="font-semibold text-slate-700 dark:text-slate-300">' + doneCount + '/' + subs.length + '</span>' +
             '</div>' +
           '</div>' +
         '</div>'
       );
-    }).join('');
+    }).join('') + cancelledShortcutHtml;
 
     container.querySelectorAll('[data-open-req]').forEach(function (card) {
       card.addEventListener('click', function () {
         openRequestDetailPage(card.getAttribute('data-open-req'));
       });
+    });
+
+    document.getElementById('btn-show-cancelled-list')?.addEventListener('click', function () {
+      const sel = document.getElementById('filter-status');
+      if (sel) { sel.value = 'Cancelled'; renderRequestsList(); }
     });
   }
 
