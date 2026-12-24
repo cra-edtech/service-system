@@ -141,14 +141,15 @@
       border-color: #3B82F6;
       box-shadow: 0 0 0 3.5px rgba(59, 130, 246, 0.25);
     }
-    /* แก้ไอคอนปฏิทินและนาฬิกาในโหมดมืดให้มองเห็นชัดเจน */
+    /* แก้ไอคอนปฏิทินและนาฬิกาในโหมดมืดให้มองเห็นชัดเจน (ไม่ใช้ filter invert ซ้ำกับ color-scheme: dark) */
     html.dark input[type="date"],
     html.dark input[type="time"] {
       color-scheme: dark;
     }
     html.dark input[type="date"]::-webkit-calendar-picker-indicator,
     html.dark input[type="time"]::-webkit-calendar-picker-indicator {
-      filter: invert(0.92) brightness(1.15);
+      filter: none;
+      opacity: 0.95;
       cursor: pointer;
     }
 
