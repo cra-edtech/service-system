@@ -815,7 +815,13 @@
               <div id="analytics-workload-list" class="space-y-3"></div>
             </div>
             <div class="bento-card p-5 space-y-4">
-              <h3 class="font-bold text-base">คะแนนความพึงพอใจ &amp; ข้อเสนอแนะ (ไม่ระบุตัวตน)</h3>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-bold text-base">คะแนนความพึงพอใจ &amp; ข้อเสนอแนะ (ไม่ระบุตัวตน)</h3>
+                <button type="button" id="btn-open-survey-report" class="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-xs font-semibold inline-flex items-center gap-1 transition">
+                  <span>ดูรายงานละเอียด</span>
+                  <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
               <div id="analytics-satisfaction-bars" class="space-y-3"></div>
               <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
                 <div class="text-xs font-bold text-slate-500">ข้อเสนอแนะล่าสุด</div>
@@ -1052,10 +1058,73 @@
     </div>
   </div>
 
+  <!-- Detailed Survey Analytics Modal (PDPA Safe) -->
+  <div id="survey-report-modal" class="hidden fixed inset-0 z-[65] flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-sm">
+    <div class="bento-card max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="p-5 bg-gradient-to-r from-[#0F172A] to-[#1D4ED8] text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div>
+          <h3 class="font-bold text-lg">รายงานแบบประเมินความพึงพอใจอย่างละเอียด (PDPA Safe)</h3>
+          <p class="text-xs text-blue-100 mt-0.5">วิเคราะห์คะแนนรายมิติ, NPS, ประสิทธิภาพเจ้าหน้าที่รายบุคคล และข้อเสนอแนะแบบไม่ระบุตัวตน</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-export-survey-csv" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4"></i> Export CSV ผลประเมิน
+          </button>
+          <button type="button" data-close-modal="survey-report-modal" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25" aria-label="ปิด">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0">
+        <select id="filter-survey-month" class="cra-input !py-2 !text-sm">
+          <option value="ALL">ทุกเดือน</option>
+        </select>
+        <select id="filter-survey-service" class="cra-input !py-2 !text-sm">
+          <option value="ALL">ทุกประเภทบริการ</option>
+          <option value="ถ่ายภาพนิ่ง">บริการถ่ายภาพนิ่ง</option>
+          <option value="วิดีโอ">บริการถ่ายวิดีโอและตัดต่อ</option>
+          <option value="กราฟิก">บริการผลิตสื่อกราฟิก</option>
+          <option value="ประชาสัมพันธ์">บริการเผยแพร่ข่าวประชาสัมพันธ์</option>
+        </select>
+        <select id="filter-survey-staff" class="cra-input !py-2 !text-sm">
+          <option value="ALL">เจ้าหน้าที่ทุกคน</option>
+        </select>
+      </div>
+
+      <!-- Report Body -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-6">
+        <div id="survey-report-kpi-row" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <h4 class="text-sm font-bold text-slate-900 dark:text-white">คะแนนเฉลี่ย 4 ด้านหลัก</h4>
+            <div id="survey-report-4dims" class="space-y-2.5"></div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <h4 class="text-sm font-bold text-slate-900 dark:text-white">สัดส่วนคะแนนแนะนำต่อ (NPS Breakdown)</h4>
+            <div id="survey-report-nps-box" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <h4 class="text-sm font-bold text-slate-900 dark:text-white">คะแนนประเมินเจ้าหน้าที่รายบุคคล (แยก 3 มิติ + แท็ก)</h4>
+          <div id="survey-report-staff-table" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+        </div>
+
+        <div class="space-y-3">
+          <h4 class="text-sm font-bold text-slate-900 dark:text-white">ข้อเสนอแนะ สิ่งที่ประทับใจ และบริการที่อยากให้เพิ่ม (ไม่ระบุตัวตน)</h4>
+          <div id="survey-report-feedback-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Core Scripts -->
-  <script src="js/config.js?v=2575"></script>
-  <script src="js/api.js?v=2575"></script>
-  <script src="js/admin.js?v=2575"></script>
-  <script src="js/app.js?v=2575"></script>
+  <script src="js/config.js?v=2577"></script>
+  <script src="js/api.js?v=2577"></script>
+  <script src="js/admin.js?v=2577"></script>
+  <script src="js/app.js?v=2577"></script>
 </body>
 </html>
