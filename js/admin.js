@@ -28,6 +28,134 @@
   // ==========================================================================
   // 1. EXECUTIVE ANALYTICS DASHBOARD
   // ==========================================================================
+  function formatThaiShortMonth(ym) {
+    if (!ym || ym.indexOf('-') === -1) return ym || '-';
+    const parts = String(ym).split('-');
+    const y = Number(parts[0]);
+    const m = Number(parts[1]);
+    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    if (!y || !m || m < 1 || m > 12) return ym;
+    return months[m - 1] + ' ' + String(y + 543).slice(-2);
+  }
+
+  function populateDashboardFilters() {
+    const monthSel = document.getElementById('analytics-filter-month');
+    if (!monthSel) return;
+    const prev = monthSel.value || 'ALL';
+    const requests = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
+    const monthSet = new Set();
+    requests.forEach(function (r) {
+      const ym = String(r.Created_At || '').slice(0, 7);
+      if (ym) monthSet.add(ym);
+    });
+    if (adminState.analytics && adminState.analytics.monthlyTrends) {
+      Object.keys(adminState.analytics.monthlyTrends).forEach(function (ym) { monthSet.add(ym); });
+    }
+    const sorted = Array.from(monthSet).sort().reverse();
+    monthSel.innerHTML = '<option value="ALL">ทุกช่วงเวลา</option>' + sorted.map(function (ym) {
+      return '<option value="' + window.CRA_UI.escapeHtml(ym) + '">' + window.CRA_UI.escapeHtml(formatThaiShortMonth(ym) + ' (' + ym + ')') + '</option>';
+    }).join('');
+    if (prev && (prev === 'ALL' || sorted.indexOf(prev) > -1)) {
+      monthSel.value = prev;
+    }
+  }
+
+  function computeDashboardViewModel() {
+    const base = adminState.analytics;
+    const monthF = document.getElementById('analytics-filter-month')?.value || 'ALL';
+    const svcF = document.getElementById('analytics-filter-service')?.value || 'ALL';
+    const isFiltered = monthF !== 'ALL' || svcF !== 'ALL';
+
+    const resetBtn = document.getElementById('btn-reset-analytics-filter');
+    if (resetBtn) resetBtn.classList.toggle('hidden', !isFiltered);
+
+    const allReqs = ((window.CRA_APP && window.CRA_APP.getState().requests) || []).filter(function (r) {
+      return r.Status !== 'Cancelled';
+    });
+
+    const filteredReqs = allReqs.filter(function (r) {
+      if (monthF !== 'ALL' && String(r.Created_At || '').slice(0, 7) !== monthF) return false;
+      if (svcF !== 'ALL' && String(r.Services_List || '').indexOf(svcF) === -1) return false;
+      return true;
+    });
+
+    const summaryEl = document.getElementById('analytics-filter-summary');
+    if (summaryEl) {
+      summaryEl.textContent = isFiltered
+        ? 'กำลังแสดง ' + filteredReqs.length + ' จาก ' + allReqs.length + ' คำขอ'
+        : 'ข้อมูลทั้งหมด ' + allReqs.length + ' คำขอ';
+    }
+
+    // คำนวณ Pipeline & Top Departments จาก filteredReqs
+    const pipeline = { Pending_Review: 0, Need_More_Info: 0, In_Progress: 0, Completed: 0 };
+    const deptCounts = {};
+    const serviceBreakdown = {};
+    const monthlyTrends = {};
+    let completedCount = 0, onTimeCount = 0, totalDays = 0;
+
+    filteredReqs.forEach(function (r) {
+      if (pipeline[r.Status] !== undefined) pipeline[r.Status]++;
+      const dept = String(r.Requester_Dept || 'ไม่ระบุสังกัด').trim();
+      deptCounts[dept] = (deptCounts[dept] || 0) + 1;
+
+      String(r.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) {
+        serviceBreakdown[s] = (serviceBreakdown[s] || 0) + 1;
+      });
+      const ym = String(r.Created_At || '').slice(0, 7);
+      if (ym) monthlyTrends[ym] = (monthlyTrends[ym] || 0) + 1;
+
+      if (r.Status === 'Completed') {
+        completedCount++;
+        const diff = Math.max(0.5, (new Date(r.Updated_At) - new Date(r.Created_At)) / 86400000);
+        if (!isNaN(diff)) totalDays += diff;
+        if (!r.Deadline || new Date(r.Updated_At) <= new Date(String(r.Deadline).slice(0, 10) + 'T23:59:59')) {
+          onTimeCount++;
+        }
+      }
+    });
+
+    const topDepts = Object.keys(deptCounts)
+      .map(function (d) { return { dept: d, count: deptCounts[d] }; })
+      .sort(function (a, b) { return b.count - a.count; })
+      .slice(0, 5);
+
+    const kpi = isFiltered
+      ? Object.assign({}, base.kpi, {
+          totalRequests: filteredReqs.length,
+          completedRequests: completedCount,
+          onTimeRate: completedCount > 0 ? Math.round((onTimeCount / completedCount) * 100) : 100,
+          avgTurnaroundDays: completedCount > 0 ? Number((totalDays / completedCount).toFixed(1)) : 0
+        })
+      : base.kpi;
+
+    return {
+      alerts: base.alerts,
+      kpi: kpi,
+      pipeline: pipeline,
+      totalActive: filteredReqs.length,
+      topDepts: topDepts,
+      teamWorkload: base.teamWorkload || [],
+      staffSatisfaction: base.staffSatisfaction || [],
+      recentAnonymousComments: base.recentAnonymousComments || [],
+      futureNeeds: base.futureNeeds || [],
+      serviceBreakdown: isFiltered ? serviceBreakdown : (base.serviceBreakdown || serviceBreakdown),
+      monthlyTrends: isFiltered ? monthlyTrends : (base.monthlyTrends || monthlyTrends)
+    };
+  }
+
+  function renderDashboardAll() {
+    if (!adminState.analytics) return;
+    const vm = computeDashboardViewModel();
+    renderAnalyticsAlerts(vm.alerts);
+    renderAnalyticsKpis(vm.kpi);
+    renderPipelineCard(vm.pipeline, vm.totalActive);
+    renderTopDepartmentsCard(vm.topDepts, vm.totalActive);
+    renderWorkloadMatrix(vm.teamWorkload, vm.staffSatisfaction);
+    renderSatisfactionPanel(vm.kpi, vm.recentAnonymousComments, vm.staffSatisfaction, vm.futureNeeds);
+    renderAnalyticsCharts(vm);
+    refreshIcons();
+  }
+
   async function loadAnalyticsView() {
     const res = await window.CRA_API.getAnalytics();
     if (!res.success || !res.analytics) {
@@ -36,17 +164,8 @@
     }
 
     adminState.analytics = res.analytics;
-    renderAnalyticsAlerts(res.analytics.alerts);
-    renderAnalyticsKpis(res.analytics.kpi);
-    renderWorkloadMatrix(res.analytics.teamWorkload || []);
-    renderSatisfactionPanel(
-      res.analytics.kpi,
-      res.analytics.recentAnonymousComments || [],
-      res.analytics.staffSatisfaction || [],
-      res.analytics.futureNeeds || []
-    );
-    renderAnalyticsCharts(res.analytics);
-    refreshIcons();
+    populateDashboardFilters();
+    renderDashboardAll();
   }
 
   function renderAnalyticsAlerts(alerts) {
@@ -97,28 +216,144 @@
     const el = document.getElementById('analytics-kpi-row');
     if (!el) return;
 
+    const total = Number(kpi.totalRequests || 0);
+    const done = Number(kpi.completedRequests || 0);
+    const donePct = total > 0 ? Math.round((done / total) * 100) : 0;
+    const onTime = Number(kpi.onTimeRate || 0);
+    const sat = Number(kpi.avgSatisfaction || 0);
+
     const cards = [
-      { label: 'ปริมาณงานทั้งหมด', val: kpi.totalRequests || 0, sub: 'เสร็จสมบูรณ์ ' + (kpi.completedRequests || 0) + ' งาน', icon: 'briefcase', color: 'text-blue-700 dark:text-blue-400' },
-      { label: 'อัตราการส่งมอบตรงเวลา', val: (kpi.onTimeRate || 0) + '%', sub: 'เป้าหมายองค์กร >= 90%', icon: 'target', color: 'text-emerald-600 dark:text-emerald-400' },
-      { label: 'ระยะเวลาดำเนินการเฉลี่ย', val: (kpi.avgTurnaroundDays || 0) + ' วัน', sub: 'นับจากยื่นคำขอถึงส่งมอบ', icon: 'timer', color: 'text-orange-600 dark:text-orange-400' },
-      { label: 'คะแนนความพึงพอใจเฉลี่ย', val: (kpi.avgSatisfaction || 0) + ' / 5', sub: 'จากผู้ประเมิน ' + (kpi.surveyCount || 0) + ' รายการ', icon: 'star', color: 'text-amber-500' }
+      {
+        label: 'ปริมาณงานทั้งหมด',
+        val: total,
+        sub: 'เสร็จสมบูรณ์ ' + done + ' งาน (' + donePct + '%)',
+        icon: 'briefcase',
+        iconBg: 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400',
+        barColor: 'from-blue-600 to-indigo-500',
+        barPct: donePct
+      },
+      {
+        label: 'อัตราการส่งมอบตรงเวลา',
+        val: onTime + '%',
+        sub: onTime >= 90 ? 'ผ่านเป้าหมายองค์กร (>= 90%)' : 'ต่ำกว่าเป้าหมาย (>= 90%)',
+        icon: 'target',
+        iconBg: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400',
+        barColor: onTime >= 90 ? 'from-emerald-500 to-teal-500' : 'from-amber-500 to-rose-500',
+        barPct: Math.min(100, onTime)
+      },
+      {
+        label: 'ระยะเวลาดำเนินการเฉลี่ย',
+        val: (kpi.avgTurnaroundDays || 0) + ' วัน',
+        sub: 'นับจากยื่นคำขอถึงส่งมอบ',
+        icon: 'timer',
+        iconBg: 'bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400',
+        barColor: 'from-orange-500 to-amber-400',
+        barPct: Math.min(100, Math.max(15, 100 - Math.round((kpi.avgTurnaroundDays || 0) * 10)))
+      },
+      {
+        label: 'คะแนนความพึงพอใจเฉลี่ย',
+        val: sat + ' / 5',
+        sub: 'จากผู้ประเมิน ' + (kpi.surveyCount || 0) + ' รายการ' + (kpi.avgNps !== null && kpi.avgNps !== undefined ? ' • NPS ' + kpi.avgNps : ''),
+        icon: 'star',
+        iconBg: 'bg-amber-50 dark:bg-amber-950/50 text-amber-500',
+        barColor: 'from-amber-400 to-orange-500',
+        barPct: Math.round((sat / 5) * 100)
+      }
     ];
 
     el.innerHTML = cards.map(function (c) {
       return (
-        '<div class="bento-card p-4 space-y-1.5">' +
-          '<div class="flex items-center justify-between">' +
-            '<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">' + c.label + '</span>' +
-            '<i data-lucide="' + c.icon + '" class="w-4 h-4 ' + c.color + '"></i>' +
+        '<div class="bento-card p-4 sm:p-5 flex flex-col justify-between gap-3">' +
+          '<div class="flex items-start justify-between gap-2">' +
+            '<div class="space-y-1">' +
+              '<div class="text-xs font-semibold text-slate-500 dark:text-slate-400">' + c.label + '</div>' +
+              '<div class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">' + c.val + '</div>' +
+            '</div>' +
+            '<div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ' + c.iconBg + '"><i data-lucide="' + c.icon + '" class="w-5 h-5"></i></div>' +
           '</div>' +
-          '<div class="text-2xl font-bold text-slate-900 dark:text-white">' + c.val + '</div>' +
-          '<div class="text-xs text-slate-500 dark:text-slate-400">' + c.sub + '</div>' +
+          '<div class="space-y-1.5">' +
+            '<div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r ' + c.barColor + '" style="width:' + c.barPct + '%"></div></div>' +
+            '<div class="text-[11px] text-slate-500 dark:text-slate-400">' + c.sub + '</div>' +
+          '</div>' +
         '</div>'
       );
     }).join('');
   }
 
-  function renderWorkloadMatrix(teamWorkload) {
+  function renderPipelineCard(pipeline, total) {
+    const totalEl = document.getElementById('analytics-pipeline-total');
+    const barEl = document.getElementById('analytics-pipeline-bar');
+    const legEl = document.getElementById('analytics-pipeline-legend');
+    if (totalEl) totalEl.textContent = total + ' งาน';
+
+    const items = [
+      { key: 'Pending_Review', label: 'รอคัดกรอง', color: 'bg-amber-500', soft: 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300' },
+      { key: 'Need_More_Info', label: 'ขอข้อมูลเพิ่ม', color: 'bg-rose-500', soft: 'bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300' },
+      { key: 'In_Progress', label: 'กำลังดำเนินการ', color: 'bg-blue-600', soft: 'bg-blue-50 dark:bg-blue-950/30 text-blue-800 dark:text-blue-300' },
+      { key: 'Completed', label: 'ส่งมอบแล้ว', color: 'bg-emerald-500', soft: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300' }
+    ];
+
+    if (barEl) {
+      if (!total) {
+        barEl.innerHTML = '<div class="w-full h-full bg-slate-200 dark:bg-slate-800"></div>';
+      } else {
+        barEl.innerHTML = items.map(function (it) {
+          const pct = Math.round(((pipeline[it.key] || 0) / total) * 100);
+          return pct > 0 ? '<div class="h-full ' + it.color + '" style="width:' + pct + '%" title="' + it.label + ': ' + (pipeline[it.key] || 0) + '"></div>' : '';
+        }).join('');
+      }
+    }
+
+    if (legEl) {
+      legEl.innerHTML = items.map(function (it) {
+        const cnt = pipeline[it.key] || 0;
+        const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+        return (
+          '<div class="p-3 rounded-xl ' + it.soft + ' flex items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-2 min-w-0">' +
+              '<span class="w-2.5 h-2.5 rounded-full shrink-0 ' + it.color + '"></span>' +
+              '<span class="text-xs font-semibold truncate">' + it.label + '</span>' +
+            '</div>' +
+            '<div class="text-right shrink-0">' +
+              '<span class="text-sm font-bold">' + cnt + '</span>' +
+              '<span class="text-[10px] opacity-75 ml-1">(' + pct + '%)</span>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+  }
+
+  function renderTopDepartmentsCard(topDepts, total) {
+    const el = document.getElementById('analytics-top-depts');
+    if (!el) return;
+    if (!topDepts || !topDepts.length) {
+      el.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูลหน่วยงานในช่วงเวลาที่เลือก</p>';
+      return;
+    }
+
+    const maxCnt = Math.max(1, topDepts[0].count);
+    el.innerHTML = topDepts.map(function (item, idx) {
+      const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
+      const widthPct = Math.round((item.count / maxCnt) * 100);
+      return (
+        '<div class="space-y-1.5">' +
+          '<div class="flex items-center justify-between gap-2 text-xs">' +
+            '<div class="flex items-center gap-2 min-w-0">' +
+              '<span class="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[11px] flex items-center justify-center shrink-0">' + (idx + 1) + '</span>' +
+              '<span class="font-semibold text-slate-800 dark:text-slate-200 truncate">' + window.CRA_UI.escapeHtml(item.dept) + '</span>' +
+            '</div>' +
+            '<span class="font-bold text-blue-700 dark:text-blue-400 shrink-0">' + item.count + ' งาน <span class="text-[10px] font-normal text-slate-400">(' + pct + '%)</span></span>' +
+          '</div>' +
+          '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">' +
+            '<div class="h-full rounded-full bg-gradient-to-r from-blue-600 to-sky-400" style="width:' + widthPct + '%"></div>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function renderWorkloadMatrix(teamWorkload, staffSatisfaction) {
     const el = document.getElementById('analytics-workload-list');
     if (!el) return;
     if (!Array.isArray(teamWorkload) || !teamWorkload.length) {
@@ -126,15 +361,24 @@
       return;
     }
 
+    const satByName = {};
+    (staffSatisfaction || []).forEach(function (s) {
+      if (s && s.staffName) satByName[s.staffName] = s;
+    });
+
     el.innerHTML = teamWorkload.map(function (st) {
       const total = Math.max(1, Number(st.totalAssigned || 0));
       const active = Number(st.activeSubtasks || 0);
       const done = Number(st.completedSubtasks || 0);
       const donePct = Math.round((done / total) * 100);
       const activePct = Math.round((active / total) * 100);
+      const satInfo = satByName[st.name];
       const statusBadge = active >= 4
         ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">งานแน่น</span>'
         : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">สมดุล</span>';
+      const starBadge = satInfo && satInfo.avgScore > 0
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">★ ' + satInfo.avgScore + '</span>'
+        : '';
 
       return (
         '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">' +
@@ -143,7 +387,7 @@
               '<div class="text-sm font-bold text-slate-900 dark:text-white truncate">' + window.CRA_UI.escapeHtml(st.name || '-') + '</div>' +
               '<div class="text-[11px] text-slate-500 truncate">' + window.CRA_UI.escapeHtml(st.email || '') + '</div>' +
             '</div>' +
-            statusBadge +
+            '<div class="flex items-center gap-1.5 shrink-0">' + starBadge + statusBadge + '</div>' +
           '</div>' +
           '<div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">' +
             '<div class="h-full bg-orange-500" style="width:' + activePct + '%"></div>' +
@@ -229,11 +473,14 @@
     }
 
     if (commentsEl) {
-      if (!comments.length) {
-        commentsEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อเสนอแนะจากแบบประเมิน</p>';
+      const meaningful = (comments || []).filter(function (c) {
+        return String(c.comment || '').trim() || String(c.strengthNote || '').trim();
+      });
+      if (!meaningful.length) {
+        commentsEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อความข้อเสนอแนะเพิ่มเติมจากผู้ประเมิน</p>';
       } else {
-        commentsEl.innerHTML = comments.map(function (c) {
-          const text = c.comment || c.strengthNote || '-';
+        commentsEl.innerHTML = meaningful.map(function (c) {
+          const text = String(c.comment || '').trim() || String(c.strengthNote || '').trim();
           return (
             '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 text-xs space-y-1">' +
               '<div class="flex items-center justify-between gap-2">' +
@@ -254,63 +501,91 @@
     const isDark = window.CRA_UI.isDarkMode();
     const textColor = isDark ? '#CBD5E1' : '#334155';
     const gridColor = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.25)';
+    const palette = ['#1D4ED8', '#EA580C', '#7C3AED', '#059669', '#0EA5E9'];
 
-    // 1. กราฟสัดส่วนประเภทบริการ (Doughnut)
+    // 1. กราฟสัดส่วนประเภทบริการ (Doughnut + Custom Legend พร้อมตัวเลขและ %)
     const svcCanvas = document.getElementById('chart-service-breakdown');
+    const svcLegEl = document.getElementById('analytics-service-legend');
+    const labels = Object.keys(analytics.serviceBreakdown || {});
+    const values = labels.map(function (k) { return analytics.serviceBreakdown[k]; });
+    const totalSvc = values.reduce(function (a, b) { return a + b; }, 0);
+
     if (svcCanvas) {
       if (adminState.serviceChart) adminState.serviceChart.destroy();
-      const labels = Object.keys(analytics.serviceBreakdown || {});
-      const values = labels.map(function (k) { return analytics.serviceBreakdown[k]; });
-
       adminState.serviceChart = new window.Chart(svcCanvas, {
         type: 'doughnut',
         data: {
           labels: labels.length ? labels : ['ยังไม่มีข้อมูล'],
           datasets: [{
             data: values.length ? values : [1],
-            backgroundColor: ['#1D4ED8', '#EA580C', '#7C3AED', '#059669', '#0EA5E9'],
+            backgroundColor: palette,
             borderWidth: 2,
-            borderColor: isDark ? '#111827' : '#FFFFFF'
+            borderColor: isDark ? '#111827' : '#FFFFFF',
+            hoverOffset: 6
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          cutout: '64%',
           plugins: {
-            legend: { position: 'bottom', labels: { color: textColor, font: { family: 'Sarabun', size: 12 } } }
+            legend: { display: false }
           }
         }
       });
     }
 
-    // 2. กราฟปริมาณงานรายเดือน (Bar)
+    if (svcLegEl) {
+      if (!labels.length) {
+        svcLegEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูลประเภทบริการ</p>';
+      } else {
+        svcLegEl.innerHTML = labels.map(function (lb, i) {
+          const val = values[i] || 0;
+          const pct = totalSvc > 0 ? Math.round((val / totalSvc) * 100) : 0;
+          const color = palette[i % palette.length];
+          return (
+            '<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">' +
+              '<div class="flex items-center gap-2 min-w-0">' +
+                '<span class="w-3 h-3 rounded-full shrink-0" style="background:' + color + '"></span>' +
+                '<span class="font-medium text-slate-700 dark:text-slate-200 truncate">' + window.CRA_UI.escapeHtml(lb) + '</span>' +
+              '</div>' +
+              '<span class="font-bold text-slate-900 dark:text-white shrink-0">' + val + ' <span class="font-normal text-slate-400">(' + pct + '%)</span></span>' +
+            '</div>'
+          );
+        }).join('');
+      }
+    }
+
+    // 2. กราฟปริมาณงานรายเดือน (Bar + ชื่อเดือนภาษาไทย)
     const monthCanvas = document.getElementById('chart-monthly-trends');
     if (monthCanvas) {
       if (adminState.monthlyChart) adminState.monthlyChart.destroy();
       const sortedMonths = Object.keys(analytics.monthlyTrends || {}).sort();
+      const thaiLabels = sortedMonths.map(formatThaiShortMonth);
       const mValues = sortedMonths.map(function (k) { return analytics.monthlyTrends[k]; });
 
       adminState.monthlyChart = new window.Chart(monthCanvas, {
         type: 'bar',
         data: {
-          labels: sortedMonths.length ? sortedMonths : ['-'],
+          labels: thaiLabels.length ? thaiLabels : ['-'],
           datasets: [{
             label: 'จำนวนคำขอ (รายการ)',
             data: mValues.length ? mValues : [0],
-            backgroundColor: '#1D4ED8',
-            borderRadius: 8,
-            maxBarThickness: 42
+            backgroundColor: '#2563EB',
+            hoverBackgroundColor: '#1D4ED8',
+            borderRadius: 10,
+            maxBarThickness: 44
           }]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           scales: {
-            x: { ticks: { color: textColor }, grid: { display: false } },
+            x: { ticks: { color: textColor, font: { family: 'Sarabun', size: 12 } }, grid: { display: false } },
             y: { beginAtZero: true, ticks: { stepSize: 1, color: textColor }, grid: { color: gridColor } }
           },
           plugins: {
-            legend: { labels: { color: textColor, font: { family: 'Sarabun', size: 12 } } }
+            legend: { display: false }
           }
         }
       });
@@ -854,9 +1129,21 @@
     document.getElementById('filter-user-status')?.addEventListener('change', renderUsersTable);
 
     document.getElementById('btn-open-survey-report')?.addEventListener('click', openSurveyReportModal);
+    document.getElementById('btn-open-survey-report-top')?.addEventListener('click', openSurveyReportModal);
     document.getElementById('btn-export-survey-csv')?.addEventListener('click', exportSurveysCsv);
     ['filter-survey-month', 'filter-survey-service', 'filter-survey-staff'].forEach(function (id) {
       document.getElementById(id)?.addEventListener('change', renderDetailedSurveyReport);
+    });
+
+    ['analytics-filter-month', 'analytics-filter-service'].forEach(function (id) {
+      document.getElementById(id)?.addEventListener('change', renderDashboardAll);
+    });
+    document.getElementById('btn-reset-analytics-filter')?.addEventListener('click', function () {
+      const m = document.getElementById('analytics-filter-month');
+      const s = document.getElementById('analytics-filter-service');
+      if (m) m.value = 'ALL';
+      if (s) s.value = 'ALL';
+      renderDashboardAll();
     });
 
     document.getElementById('edit-user-form')?.addEventListener('submit', async function (e) {
@@ -888,7 +1175,7 @@
     // อัปเดตสีกราฟ Chart.js ทันทีเมื่อผู้ใช้สลับ Light/Dark Mode
     window.addEventListener('cra-theme-changed', function () {
       if (adminState.analytics) {
-        renderAnalyticsCharts(adminState.analytics);
+        renderDashboardAll();
       }
     });
   });
