@@ -368,6 +368,21 @@
         </div>
 
         <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <!-- ปุ่มกระดิ่งแจ้งเตือนในหน้าเว็บ (In-App Notification) -->
+          <div class="relative" id="inapp-notif-wrap">
+            <button type="button" id="btn-inapp-notif" class="relative p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition" aria-label="การแจ้งเตือน">
+              <i data-lucide="bell" class="w-4 h-4"></i>
+              <span id="inapp-notif-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow-sm">0</span>
+            </button>
+            <div id="inapp-notif-dropdown" class="hidden absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden">
+              <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <span class="text-sm font-bold text-slate-900 dark:text-white">การแจ้งเตือน</span>
+                <span id="inapp-notif-count-text" class="text-[11px] font-semibold text-slate-500">0 รายการ</span>
+              </div>
+              <div id="inapp-notif-list" class="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"></div>
+            </div>
+          </div>
+
           <button type="button" id="btn-refresh-data" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-sm font-medium transition">
             <i data-lucide="refresh-cw" class="w-4 h-4"></i>
             <span class="hidden sm:inline">รีเฟรช</span>
@@ -395,6 +410,9 @@
 
         <!-- VIEW 1: รายการคำขอรับบริการ -->
         <section id="view-requests" class="space-y-6 animate-fade-in">
+          <!-- แบนเนอร์แจ้งเตือนในหน้าเว็บ (ส่งมอบแล้ว / ขอข้อมูลเพิ่ม) -->
+          <div id="inapp-banner-container" class="hidden space-y-2.5"></div>
+
           <div id="requests-summary-cards" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"></div>
 
           <div class="bento-card p-4 sm:p-5 flex flex-col md:flex-row items-stretch md:items-center gap-3">
@@ -561,7 +579,7 @@
 
                 <div id="online-only-notice" class="hidden p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 flex items-center gap-3 text-sm sm:text-base text-emerald-800 dark:text-emerald-200">
                   <i data-lucide="info" class="w-5 h-5 text-emerald-600 shrink-0"></i>
-                  <span>บริการที่เลือกเป็น<strong>งานออนไลน์</strong> ไม่จำเป็นต้องระบุวันเวลาและสถานที่ถ่ายทำ</span>
+                  <span>บริการที่เลือกเป็น<strong>งานออนไลน์</strong> ไม่จำเป็นต้องระบุวันเวลาและสถานที่ลงพื้นที่ถ่ายทำครับ</span>
                 </div>
 
                 <div id="onsite-schedule-section" class="hidden p-5 sm:p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4">
