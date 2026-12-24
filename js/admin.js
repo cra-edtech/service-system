@@ -355,6 +355,262 @@
   }
 
   // ==========================================================================
+  // 1.5 DETAILED SURVEY REPORT MODAL (PDPA Safe)
+  // ==========================================================================
+  function getFilteredSurveyRecords() {
+    const records = (adminState.analytics && Array.isArray(adminState.analytics.surveyRecords))
+      ? adminState.analytics.surveyRecords
+      : [];
+    const mFilter = document.getElementById('filter-survey-month')?.value || 'ALL';
+    const sFilter = document.getElementById('filter-survey-service')?.value || 'ALL';
+    const stFilter = document.getElementById('filter-survey-staff')?.value || 'ALL';
+
+    return records.filter(function (r) {
+      if (mFilter !== 'ALL' && String(r.submittedAt || '').slice(0, 7) !== mFilter) return false;
+      if (sFilter !== 'ALL' && String(r.services || '').indexOf(sFilter) === -1) return false;
+      if (stFilter !== 'ALL') {
+        const inList = String(r.assignedStaff || '').indexOf(stFilter) > -1;
+        const inRatings = (r.staffRatings || []).some(function (sr) { return sr.staffName === stFilter; });
+        if (!inList && !inRatings) return false;
+      }
+      return true;
+    });
+  }
+
+  function populateSurveyReportFilters() {
+    const records = (adminState.analytics && Array.isArray(adminState.analytics.surveyRecords))
+      ? adminState.analytics.surveyRecords
+      : [];
+    const monthSel = document.getElementById('filter-survey-month');
+    const staffSel = document.getElementById('filter-survey-staff');
+
+    if (monthSel) {
+      const months = Array.from(new Set(records.map(function (r) { return String(r.submittedAt || '').slice(0, 7); }).filter(Boolean))).sort().reverse();
+      monthSel.innerHTML = '<option value="ALL">ทุกเดือน</option>' + months.map(function (m) {
+        return '<option value="' + window.CRA_UI.escapeHtml(m) + '">' + window.CRA_UI.escapeHtml(m) + '</option>';
+      }).join('');
+    }
+
+    if (staffSel) {
+      const staffSet = new Set();
+      records.forEach(function (r) {
+        (r.staffRatings || []).forEach(function (sr) {
+          if (sr.staffName) staffSet.add(sr.staffName);
+        });
+      });
+      staffSel.innerHTML = '<option value="ALL">เจ้าหน้าที่ทุกคน</option>' + Array.from(staffSet).sort().map(function (name) {
+        return '<option value="' + window.CRA_UI.escapeHtml(name) + '">' + window.CRA_UI.escapeHtml(name) + '</option>';
+      }).join('');
+    }
+  }
+
+  function openSurveyReportModal() {
+    if (!adminState.analytics) {
+      window.CRA_UI.showToast('กำลังโหลดข้อมูลแดชบอร์ด กรุณารอสักครู่', 'info');
+      return;
+    }
+    populateSurveyReportFilters();
+    renderDetailedSurveyReport();
+    document.getElementById('survey-report-modal')?.classList.remove('hidden');
+    refreshIcons();
+  }
+
+  function renderDetailedSurveyReport() {
+    const rows = getFilteredSurveyRecords();
+    const n = rows.length;
+
+    let sumSp = 0, sumQ = 0, sumSv = 0, sumOv = 0;
+    let npsCount = 0, npsSum = 0, promoters = 0, passives = 0, detractors = 0;
+    const staffMap = {};
+
+    rows.forEach(function (r) {
+      sumSp += Number(r.scoreSpeed || 0);
+      sumQ += Number(r.scoreQuality || 0);
+      sumSv += Number(r.scoreService || 0);
+      sumOv += Number(r.scoreOverall || 0);
+
+      if (r.npsScore !== null && r.npsScore !== undefined && !isNaN(Number(r.npsScore))) {
+        const v = Number(r.npsScore);
+        npsCount++;
+        npsSum += v;
+        if (v >= 9) promoters++;
+        else if (v >= 7) passives++;
+        else detractors++;
+      }
+
+      (r.staffRatings || []).forEach(function (sr) {
+        const name = String(sr.staffName || '').trim();
+        if (!name) return;
+        if (!staffMap[name]) {
+          staffMap[name] = { name: name, count: 0, comm: 0, punc: 0, qual: 0, avgSum: 0, tags: {} };
+        }
+        const sc = sr.scores || {};
+        if (Number(sr.avgScore || 0) > 0) {
+          staffMap[name].count++;
+          staffMap[name].comm += Number(sc.communication || 0);
+          staffMap[name].punc += Number(sc.punctuality || 0);
+          staffMap[name].qual += Number(sc.quality || 0);
+          staffMap[name].avgSum += Number(sr.avgScore || 0);
+        }
+        (sr.tags || []).forEach(function (t) {
+          staffMap[name].tags[t] = (staffMap[name].tags[t] || 0) + 1;
+        });
+      });
+    });
+
+    const avg = function (sum, cnt) { return cnt > 0 ? Number((sum / cnt).toFixed(2)) : 0; };
+    const netNps = npsCount > 0 ? Math.round(((promoters - detractors) / npsCount) * 100) : null;
+
+    // 1. KPI Row
+    const kpiEl = document.getElementById('survey-report-kpi-row');
+    if (kpiEl) {
+      kpiEl.innerHTML = [
+        { label: 'จำนวนแบบประเมิน', val: n + ' รายการ', color: 'text-blue-700 dark:text-blue-400' },
+        { label: 'คะแนนภาพรวมเฉลี่ย', val: avg(sumOv, n) + ' / 5.0', color: 'text-amber-500' },
+        { label: 'คะแนน NPS เฉลี่ย', val: npsCount > 0 ? (avg(npsSum, npsCount) + ' / 10') : '-', color: 'text-indigo-600 dark:text-indigo-400' },
+        { label: 'Net Promoter Score', val: netNps !== null ? (netNps + '%') : '-', color: 'text-emerald-600 dark:text-emerald-400' }
+      ].map(function (c) {
+        return (
+          '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800">' +
+            '<div class="text-xs font-semibold text-slate-500">' + c.label + '</div>' +
+            '<div class="text-xl font-bold mt-1 ' + c.color + '">' + c.val + '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    // 2. 4 Dimensions
+    const dimsEl = document.getElementById('survey-report-4dims');
+    if (dimsEl) {
+      const dims = [
+        { label: 'ความรวดเร็วและตรงต่อเวลา', val: avg(sumSp, n) },
+        { label: 'คุณภาพและความสวยงามของผลงาน', val: avg(sumQ, n) },
+        { label: 'การประสานงานและการให้บริการ', val: avg(sumSv, n) },
+        { label: 'ความพึงพอใจในภาพรวม', val: avg(sumOv, n) }
+      ];
+      dimsEl.innerHTML = dims.map(function (d) {
+        const pct = Math.round((d.val / 5) * 100);
+        return (
+          '<div class="space-y-1">' +
+            '<div class="flex justify-between text-xs"><span class="text-slate-600 dark:text-slate-300">' + d.label + '</span><span class="font-bold text-amber-600">' + d.val + ' / 5.0</span></div>' +
+            '<div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-gradient-to-r from-amber-400 to-orange-500" style="width:' + pct + '%"></div></div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    // 3. NPS Breakdown
+    const npsEl = document.getElementById('survey-report-nps-box');
+    if (npsEl) {
+      if (!npsCount) {
+        npsEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูลคะแนน NPS ในช่วงที่เลือก</p>';
+      } else {
+        const pPct = Math.round((promoters / npsCount) * 100);
+        const paPct = Math.round((passives / npsCount) * 100);
+        const dPct = Math.round((detractors / npsCount) * 100);
+        npsEl.innerHTML =
+          '<div class="w-full h-3 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800">' +
+            '<div class="bg-emerald-500 h-full" style="width:' + pPct + '%"></div>' +
+            '<div class="bg-amber-400 h-full" style="width:' + paPct + '%"></div>' +
+            '<div class="bg-rose-500 h-full" style="width:' + dPct + '%"></div>' +
+          '</div>' +
+          '<div class="grid grid-cols-3 gap-2 text-center text-xs">' +
+            '<div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"><div class="font-bold">' + pPct + '%</div><div>พร้อมแนะนำ (9-10)</div></div>' +
+            '<div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"><div class="font-bold">' + paPct + '%</div><div>ปานกลาง (7-8)</div></div>' +
+            '<div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"><div class="font-bold">' + dPct + '%</div><div>ควรปรับปรุง (0-6)</div></div>' +
+          '</div>';
+      }
+    }
+
+    // 4. Per-Staff 3 Dimensions
+    const staffEl = document.getElementById('survey-report-staff-table');
+    if (staffEl) {
+      const staffArr = Object.keys(staffMap).map(function (k) { return staffMap[k]; }).sort(function (a, b) {
+        return avg(b.avgSum, b.count) - avg(a.avgSum, a.count);
+      });
+      if (!staffArr.length) {
+        staffEl.innerHTML = '<p class="text-xs text-slate-400 col-span-2">ยังไม่มีคะแนนประเมินเจ้าหน้าที่รายบุคคลในช่วงที่เลือก</p>';
+      } else {
+        staffEl.innerHTML = staffArr.map(function (st) {
+          const topTags = Object.keys(st.tags).sort(function (a, b) { return st.tags[b] - st.tags[a]; }).slice(0, 5);
+          return (
+            '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">' +
+              '<div class="flex items-center justify-between gap-2">' +
+                '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.name) + '</div>' +
+                '<span class="text-xs font-bold text-amber-600">★ ' + avg(st.avgSum, st.count) + ' / 5 (' + st.count + ' ประเมิน)</span>' +
+              '</div>' +
+              '<div class="grid grid-cols-3 gap-2 text-[11px] text-center">' +
+                '<div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700"><div class="text-slate-400">สื่อสาร</div><div class="font-bold text-slate-800 dark:text-slate-100">' + avg(st.comm, st.count) + '</div></div>' +
+                '<div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700"><div class="text-slate-400">ตรงเวลา</div><div class="font-bold text-slate-800 dark:text-slate-100">' + avg(st.punc, st.count) + '</div></div>' +
+                '<div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700"><div class="text-slate-400">คุณภาพงาน</div><div class="font-bold text-slate-800 dark:text-slate-100">' + avg(st.qual, st.count) + '</div></div>' +
+              '</div>' +
+              (topTags.length
+                ? '<div class="flex flex-wrap gap-1">' + topTags.map(function (t) {
+                    return '<span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">' + window.CRA_UI.escapeHtml(t + ' (' + st.tags[t] + ')') + '</span>';
+                  }).join('') + '</div>'
+                : '') +
+            '</div>'
+          );
+        }).join('');
+      }
+    }
+
+    // 5. Anonymous Feedback List
+    const fbEl = document.getElementById('survey-report-feedback-list');
+    if (fbEl) {
+      if (!rows.length) {
+        fbEl.innerHTML = '<p class="text-xs text-slate-400">ไม่พบรายการแบบประเมินในช่วงที่เลือก</p>';
+      } else {
+        fbEl.innerHTML = rows.map(function (r) {
+          return (
+            '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-xs space-y-1.5">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<span class="font-bold text-blue-700 dark:text-blue-400">' + window.CRA_UI.escapeHtml(r.services || 'บริการสื่อดิจิทัล') + '</span>' +
+                '<span class="font-bold text-amber-500">★ ' + r.scoreOverall + '/5' + (r.npsScore !== null ? ' • NPS ' + r.npsScore : '') + '</span>' +
+              '</div>' +
+              (r.strengthNote ? '<div><strong class="text-emerald-700 dark:text-emerald-400">ประทับใจ:</strong> ' + window.CRA_UI.escapeHtml(r.strengthNote) + '</div>' : '') +
+              (r.comment ? '<div><strong class="text-slate-700 dark:text-slate-300">ข้อเสนอแนะ:</strong> ' + window.CRA_UI.escapeHtml(r.comment) + '</div>' : '') +
+              (r.futureNeed ? '<div><strong class="text-blue-700 dark:text-blue-300">อยากให้เพิ่มบริการ:</strong> ' + window.CRA_UI.escapeHtml(r.futureNeed) + '</div>' : '') +
+              '<div class="text-[11px] text-slate-400">ไม่ระบุตัวตน (PDPA) • ' + window.CRA_UI.formatThaiDate(r.submittedAt) + '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+    }
+  }
+
+  function exportSurveysCsv() {
+    const rows = getFilteredSurveyRecords();
+    if (!rows.length) {
+      window.CRA_UI.showToast('ไม่มีข้อมูลแบบประเมินสำหรับส่งออก', 'warning');
+      return;
+    }
+    const headers = ['รหัสประเมิน', 'ประเภทบริการ', 'เจ้าหน้าที่ที่เกี่ยวข้อง', 'ความรวดเร็ว', 'คุณภาพผลงาน', 'การให้บริการ', 'ภาพรวม', 'NPS', 'สิ่งที่ประทับใจ', 'ข้อเสนอแนะ', 'บริการที่อยากให้เพิ่ม', 'วันที่ส่ง'];
+    const csvCell = function (v) {
+      const s = String(v === null || v === undefined ? '' : v).replace(/"/g, '""');
+      return '"' + s + '"';
+    };
+    const lines = rows.map(function (r) {
+      return [
+        r.surveyId, r.services, r.assignedStaff, r.scoreSpeed, r.scoreQuality,
+        r.scoreService, r.scoreOverall, r.npsScore !== null ? r.npsScore : '',
+        r.strengthNote, r.comment, r.futureNeed, r.submittedAt
+      ].map(csvCell).join(',');
+    });
+    const csvContent = '\uFEFF' + headers.map(csvCell).join(',') + '\r\n' + lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'CRA-EdTech-Surveys-PDPA-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    window.CRA_UI.showToast('ส่งออกรายงานแบบประเมิน (PDPA Safe) เรียบร้อยแล้ว', 'success');
+  }
+
+  // ==========================================================================
   // 2. USER MANAGEMENT & PENDING APPROVALS
   // ==========================================================================
   async function refreshPendingUsersBadge() {
@@ -597,10 +853,16 @@
     document.getElementById('btn-print-report')?.addEventListener('click', function () { window.print(); });
     document.getElementById('filter-user-status')?.addEventListener('change', renderUsersTable);
 
+    document.getElementById('btn-open-survey-report')?.addEventListener('click', openSurveyReportModal);
+    document.getElementById('btn-export-survey-csv')?.addEventListener('click', exportSurveysCsv);
+    ['filter-survey-month', 'filter-survey-service', 'filter-survey-staff'].forEach(function (id) {
+      document.getElementById(id)?.addEventListener('change', renderDetailedSurveyReport);
+    });
+
     document.getElementById('edit-user-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       const btn = document.getElementById('btn-confirm-edit-user');
-      btn.disabled = true;
+      if (btn) btn.disabled = true;
       const res = await window.CRA_API.updateUserStatus({
         userId: document.getElementById('edit-user-id').value,
         firstName: document.getElementById('edit-user-firstname')?.value.trim(),
@@ -610,7 +872,7 @@
         systemRole: document.getElementById('edit-user-role').value,
         accountStatus: document.getElementById('edit-user-status').value
       });
-      btn.disabled = false;
+      if (btn) btn.disabled = false;
 
       if (!res.success) {
         window.CRA_UI.showToast(res.error || 'บันทึกไม่สำเร็จ', 'error');
