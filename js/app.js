@@ -19,6 +19,7 @@
     activeWizardStep: 1,
     activeServiceTab: '',
     graphicItems: [],
+    videoFormatSpecs: {},
     calendarYear: new Date().getFullYear(),
     calendarMonth: new Date().getMonth(),
     assignSubtasksDraft: []
@@ -734,17 +735,29 @@
       );
     }
     if (details.video) {
-      blocks.push(
-        '<div class="p-3.5 rounded-xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200/70 dark:border-orange-800/60 text-xs space-y-1">' +
-          '<div class="font-bold text-orange-800 dark:text-orange-300">รายละเอียดงานวิดีโอและตัดต่อ (Video Production)</div>' +
-          (details.video.format ? '<div><strong>รูปแบบ:</strong> ' + window.CRA_UI.escapeHtml(details.video.format) + '</div>' : '') +
-          (details.video.eduLocation ? '<div><strong>สถานที่ถ่ายทำสื่อการสอน:</strong> ' + window.CRA_UI.escapeHtml(details.video.eduLocation) + '</div>' : '') +
-          ((details.video.quantity || details.video.duration)
+      const formatItemsHtml = (Array.isArray(details.video.formatItems) && details.video.formatItems.length)
+        ? '<ul class="list-disc pl-4 space-y-0.5 pt-0.5">' +
+            details.video.formatItems.map(function (fi) {
+              const unit = String(fi.format || '').indexOf('ถ่ายทอดสด') > -1 ? 'รอบ' : 'ชิ้น';
+              const qtyText = fi.quantity ? (fi.quantity + ' ' + unit) : '';
+              const durText = fi.duration ? ('ความยาว/เวลา ' + fi.duration) : '';
+              const meta = [qtyText, durText].filter(Boolean).join(' • ');
+              return '<li><strong>' + window.CRA_UI.escapeHtml(fi.format || '-') + '</strong>' + (meta ? ' — ' + window.CRA_UI.escapeHtml(meta) : '') + '</li>';
+            }).join('') +
+          '</ul>'
+        : ((details.video.format ? '<div><strong>รูปแบบ:</strong> ' + window.CRA_UI.escapeHtml(details.video.format) + '</div>' : '') +
+           ((details.video.quantity || details.video.duration)
             ? '<div><strong>จำนวน / ความยาว:</strong> ' +
                 (details.video.quantity ? window.CRA_UI.escapeHtml(String(details.video.quantity)) + ' ชิ้น' : '-') +
                 (details.video.duration ? ' • ความยาว ' + window.CRA_UI.escapeHtml(details.video.duration) : '') +
               '</div>'
-            : '') +
+            : ''));
+
+      blocks.push(
+        '<div class="p-3.5 rounded-xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200/70 dark:border-orange-800/60 text-xs space-y-1">' +
+          '<div class="font-bold text-orange-800 dark:text-orange-300">รายละเอียดงานวิดีโอและตัดต่อ (Video Production)</div>' +
+          formatItemsHtml +
+          (details.video.eduLocation ? '<div><strong>สถานที่ถ่ายทำสื่อการสอน:</strong> ' + window.CRA_UI.escapeHtml(details.video.eduLocation) + '</div>' : '') +
           (details.video.aspectRatio ? '<div><strong>สัดส่วนภาพ:</strong> ' + window.CRA_UI.escapeHtml(details.video.aspectRatio) + '</div>' : '') +
           (details.video.editOption ? '<div><strong>การตัดต่อ:</strong> ' + window.CRA_UI.escapeHtml(details.video.editOption) + '</div>' : '') +
           (details.video.note ? '<div><strong>หมายเหตุเพิ่มเติม:</strong> ' + window.CRA_UI.escapeHtml(details.video.note) + '</div>' : '') +
@@ -1277,66 +1290,59 @@
       const isMotion = mType.indexOf('เคลื่อนไหว') > -1;
 
       return (
-        '<div class="p-4 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-purple-200 dark:border-purple-800/60 space-y-3">' +
-          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">' +
-            '<select data-g-idx="' + idx + '" data-g-field="mediaType" class="cra-input sm:col-span-4 !text-sm font-semibold">' +
-              mediaTypes.map(function (mt) {
-                return '<option value="' + escapeAttr(mt) + '"' + (mType === mt ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(mt) + '</option>';
-              }).join('') +
-            '</select>' +
-            '<select data-g-idx="' + idx + '" data-g-field="channel" class="cra-input sm:col-span-4 !text-sm">' +
-              channels.map(function (ch) {
-                return '<option value="' + escapeAttr(ch) + '"' + (chVal === ch ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(ch) + '</option>';
-              }).join('') +
-            '</select>' +
-            '<select data-g-idx="' + idx + '" data-g-field="size" class="cra-input sm:col-span-4 !text-sm">' +
-              sizes.map(function (sz) {
-                return '<option value="' + escapeAttr(sz) + '"' + (it.size === sz ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(sz) + '</option>';
-              }).join('') +
-            '</select>' +
+  function renderVideoFormatSpecs() {
+    const wrap = document.getElementById('video-format-specs-wrap');
+    const listEl = document.getElementById('video-format-specs-list');
+    if (!wrap || !listEl) return;
+
+    const checkedFormats = Array.from(document.querySelectorAll('.video-format-cb:checked')).map(function (cb) {
+      return cb.value;
+    });
+
+    wrap.classList.toggle('hidden', checkedFormats.length === 0);
+    if (!checkedFormats.length) {
+      listEl.innerHTML = '';
+      return;
+    }
+
+    const getPlaceholder = function (fmt) {
+      if (fmt.indexOf('คลิปสั้น') > -1) return 'เช่น 1-3 นาที / คลิป';
+      if (fmt.indexOf('ฉบับเต็ม') > -1) return 'เช่น ตลอดงาน ประมาณ 2 ชม.';
+      if (fmt.indexOf('สื่อการสอน') > -1) return 'เช่น ตอนละ 15-20 นาที';
+      if (fmt.indexOf('ถ่ายทอดสด') > -1) return 'เช่น 09:00-12:00 น. (3 ชม.)';
+      return 'เช่น 3-5 นาที';
+    };
+
+    listEl.innerHTML = checkedFormats.map(function (fmt, idx) {
+      const saved = appState.videoFormatSpecs[fmt] || { quantity: 1, duration: '' };
+      appState.videoFormatSpecs[fmt] = saved;
+      const isLive = fmt.indexOf('ถ่ายทอดสด') > -1;
+      const unitLabel = isLive ? 'รอบ/ครั้ง' : 'ชิ้น';
+
+      return (
+        '<div class="p-3.5 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-orange-200 dark:border-orange-800/60 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">' +
+          '<div class="sm:col-span-5 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">' + window.CRA_UI.escapeHtml(fmt) + '</div>' +
+          '<div class="sm:col-span-3 flex items-center gap-2">' +
+            '<span class="text-xs font-semibold text-slate-500 shrink-0">จำนวน:</span>' +
+            '<input type="number" min="1" data-vf-idx="' + idx + '" data-vf-field="quantity" value="' + (saved.quantity || 1) + '" class="cra-input !py-1.5 !text-sm" />' +
+            '<span class="text-xs text-slate-500 shrink-0">' + unitLabel + '</span>' +
           '</div>' +
-          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">' +
-            (isMotion
-              ? '<div class="sm:col-span-6"><input type="text" data-g-idx="' + idx + '" data-g-field="duration" value="' + escapeAttr(it.duration || '') + '" placeholder="ความยาวโดยประมาณ เช่น 15-30 วินาที" class="cra-input !py-2 !text-xs" /></div>'
-              : '<div class="sm:col-span-6 text-xs text-slate-400">ประเภทภาพนิ่ง (ระบุจำนวนชิ้นด้านขวา)</div>') +
-            '<div class="sm:col-span-4 flex items-center gap-2">' +
-              '<span class="text-xs font-semibold text-slate-500 shrink-0">จำนวน:</span>' +
-              '<input type="number" min="1" data-g-idx="' + idx + '" data-g-field="quantity" value="' + (it.quantity || 1) + '" class="cra-input !py-2 !text-sm" />' +
-              '<span class="text-xs text-slate-500 shrink-0">ชิ้น</span>' +
-            '</div>' +
-            '<button type="button" data-g-remove="' + idx + '" class="sm:col-span-2 py-2 rounded-xl text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบรายการ</button>' +
+          '<div class="sm:col-span-4">' +
+            '<input type="text" data-vf-idx="' + idx + '" data-vf-field="duration" value="' + escapeAttr(saved.duration || '') + '" placeholder="' + escapeAttr(getPlaceholder(fmt)) + '" class="cra-input !py-1.5 !text-xs" />' +
           '</div>' +
         '</div>'
       );
     }).join('');
 
-    listEl.querySelectorAll('[data-g-idx]').forEach(function (el) {
-      el.addEventListener('change', function () {
-        const i = Number(el.getAttribute('data-g-idx'));
-        const f = el.getAttribute('data-g-field');
-        const item = appState.graphicItems[i];
-        item[f] = f === 'quantity' ? Math.max(1, Number(el.value || 1)) : el.value;
-        if (f === 'mediaType') {
-          const chMap = GRAPHIC_CATALOG[item.mediaType] || GRAPHIC_CATALOG['ภาพนิ่ง (Static Graphic)'];
-          const firstCh = Object.keys(chMap)[0];
-          item.channel = firstCh;
-          item.size = chMap[firstCh][0];
-          if (item.mediaType.indexOf('เคลื่อนไหว') === -1) item.duration = '';
-          renderGraphicItems();
-        } else if (f === 'channel') {
-          const chMap = GRAPHIC_CATALOG[item.mediaType] || GRAPHIC_CATALOG['ภาพนิ่ง (Static Graphic)'];
-          const nextSizes = chMap[item.channel] || ['ระบุขนาดเอง'];
-          item.size = nextSizes[0];
-          renderGraphicItems();
-        }
-      });
-    });
-
-    listEl.querySelectorAll('[data-g-remove]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        if (appState.graphicItems.length <= 1) return;
-        appState.graphicItems.splice(Number(btn.getAttribute('data-g-remove')), 1);
-        renderGraphicItems();
+    listEl.querySelectorAll('[data-vf-idx]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        const fmt = checkedFormats[Number(inp.getAttribute('data-vf-idx'))];
+        const field = inp.getAttribute('data-vf-field');
+        if (!fmt) return;
+        appState.videoFormatSpecs[fmt] = appState.videoFormatSpecs[fmt] || { quantity: 1, duration: '' };
+        appState.videoFormatSpecs[fmt][field] = field === 'quantity'
+          ? Math.max(1, Number(inp.value || 1))
+          : inp.value.trim();
       });
     });
   }
@@ -1354,6 +1360,14 @@
     }
     if (appState.selectedServices.some(function (s) { return s.indexOf('วิดีโอ') > -1; })) {
       const formats = Array.from(document.querySelectorAll('.video-format-cb:checked')).map(function (cb) { return cb.value; });
+      const formatItems = formats.map(function (fmt) {
+        const spec = appState.videoFormatSpecs[fmt] || { quantity: 1, duration: '' };
+        return {
+          format: fmt,
+          quantity: Math.max(1, Number(spec.quantity || 1)),
+          duration: String(spec.duration || '').trim()
+        };
+      });
       const hasEdu = formats.some(function (f) { return f.indexOf('สื่อการสอน') > -1; });
       let eduLoc = '';
       if (hasEdu) {
@@ -1366,9 +1380,8 @@
       details.video = {
         formats: formats,
         format: formats.join(', '),
+        formatItems: formatItems,
         eduLocation: eduLoc,
-        quantity: Math.max(1, Number(document.getElementById('video-quantity')?.value || 1)),
-        duration: document.getElementById('video-duration')?.value.trim() || '',
         aspectRatio: document.getElementById('video-aspect')?.value || '',
         editOption: (editVal.indexOf('อื่นๆ') > -1 && editOther) ? ('อื่นๆ: ' + editOther) : editVal,
         note: document.getElementById('video-note')?.value.trim() || ''
@@ -1450,6 +1463,8 @@
     appState.selectedServices = [];
     appState.activeServiceTab = '';
     appState.activeWizardStep = 1;
+    appState.videoFormatSpecs = {};
+    renderVideoFormatSpecs();
     appState.graphicItems = [{
       mediaType: 'ภาพนิ่ง (Static Graphic)',
       channel: 'ภาพโซเชียล (Facebook / IG)',
@@ -1606,12 +1621,12 @@
         channel: 'ภาพโซเชียล (Facebook / IG)',
         size: '1080x1350 (4:5 แนวตั้ง)',
         duration: '',
-        quantity: 1
+    // ข้อ 11: แยกจำนวนและความยาวตามรูปแบบวิดีโอที่เลือก + แสดงกล่องสถานที่เมื่อติ๊ก "สื่อการสอน"
+    document.querySelectorAll('.video-format-cb').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        renderVideoFormatSpecs();
       });
-      renderGraphicItems();
     });
-
-    // ข้อ 11: แสดงกล่องเลือกสถานที่ถ่ายทำอัตโนมัติเมื่อติ๊ก "สื่อการสอน" และช่องกรอกอื่นๆ
     document.getElementById('video-format-edu-cb')?.addEventListener('change', function (e) {
       document.getElementById('video-edu-location-box')?.classList.toggle('hidden', !e.target.checked);
     });
