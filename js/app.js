@@ -3,11 +3,6 @@
  * CRA EdTech — ลอจิกหลักหน้า Workspace (app.js)
  * งานเทคโนโลยีการศึกษา ราชวิทยาลัยจุฬาภรณ์ (ปีงบประมาณ พ.ศ. 2570)
  * ============================================================================
- * รองรับระบบสิทธิ์ 4 ระดับ:
- *   - admin      : เห็นและจัดการได้ทุกอย่าง (สมาชิก, แพทเทิร์นอีเมล, Dashboard, มอบหมายงาน, แก้สถานะ)
- *   - supervisor : คัดกรองคำขอ, ขอข้อมูลเพิ่ม, มอบหมายงานย่อย, ดู Dashboard, ส่งมอบงาน
- *   - staff      : เห็นเฉพาะงานที่ได้รับมอบหมาย และแก้สถานะ/ส่งมอบได้เฉพาะงานย่อยของตัวเอง
- *   - user       : ยื่นคำขอ, ติดตามสถานะของตนเอง, ตอบกลับข้อมูลเพิ่มเติม
  */
 
 (function (window) {
@@ -79,20 +74,13 @@
     if (!val && val !== 0) return fallback || '';
     const str = String(val).trim().replace(/^'/, '');
     const hmMatch = str.match(/^(\d{1,2}):(\d{2})/);
-    if (hmMatch) {
-      return String(hmMatch[1]).padStart(2, '0') + ':' + hmMatch[2];
-    }
+    if (hmMatch) return String(hmMatch[1]).padStart(2, '0') + ':' + hmMatch[2];
     const isoTimeMatch = str.match(/T(\d{2}):(\d{2})/);
-    if (isoTimeMatch) {
-      return isoTimeMatch[1] + ':' + isoTimeMatch[2];
-    }
+    if (isoTimeMatch) return isoTimeMatch[1] + ':' + isoTimeMatch[2];
     const d = new Date(str);
     if (!isNaN(d.getTime())) {
       const parts = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Asia/Bangkok',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
+        timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false
       }).formatToParts(d);
       const hh = (parts.find(function (p) { return p.type === 'hour'; }) || {}).value || '00';
       const mm = (parts.find(function (p) { return p.type === 'minute'; }) || {}).value || '00';
@@ -109,10 +97,7 @@
     const d = new Date(str);
     if (!isNaN(d.getTime())) {
       const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Bangkok',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
+        timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit'
       }).formatToParts(d);
       const y = (parts.find(function (p) { return p.type === 'year'; }) || {}).value || '';
       const m = (parts.find(function (p) { return p.type === 'month'; }) || {}).value || '';
@@ -132,7 +117,7 @@
   }
 
   // ==========================================================================
-  // 2. Theme Toggle (Synced with app.html)
+  // 2. Theme Toggle
   // ==========================================================================
   function syncAppThemeButton() {
     const isDark = document.documentElement.classList.contains('dark');
@@ -174,7 +159,6 @@
     renderSidebarUser();
     applyRolePermissionsToUi();
 
-    // ผูก Event ปุ่มทั้งหมดก่อน เพื่อให้ทุกปุ่มใช้งานได้ทันที
     try { bindGlobalEvents(); } catch (e) { console.error('bindGlobalEvents error:', e); }
     try { initWizardServiceCards(); } catch (e) { console.error('initWizardServiceCards error:', e); }
     try { initGraphicItemsDefault(); } catch (e) { console.error('initGraphicItemsDefault error:', e); }
@@ -230,6 +214,16 @@
     }
   }
 
+  function renderRequestsLoading() {
+    const container = document.getElementById('requests-list-container');
+    if (!container) return;
+    container.innerHTML =
+      '<div class="bento-card p-10 text-center space-y-3">' +
+        '<div class="w-8 h-8 mx-auto rounded-full border-4 border-blue-200 border-t-blue-700 animate-spin"></div>' +
+        '<p class="text-xs text-slate-500 dark:text-slate-400">กำลังโหลดรายการคำขอรับบริการ...</p>' +
+      '</div>';
+  }
+
   async function reloadAll() {
     renderRequestsLoading();
 
@@ -276,10 +270,6 @@
     badge.classList.toggle('hidden', count === 0);
   }
 
-  /**
-   * ระบบแจ้งเตือนในหน้าเว็บ (In-App Notification)
-   * แสดงรายการที่ต้องดำเนินการตามบทบาท โดยไม่ต้องพึ่งพาอีเมลเพียงอย่างเดียว
-   */
   function buildInAppNotifications() {
     const items = [];
     const role = getRole();
@@ -342,18 +332,14 @@
       badge.textContent = items.length > 9 ? '9+' : String(items.length);
       badge.classList.toggle('hidden', items.length === 0);
     }
-    if (countText) {
-      countText.textContent = items.length + ' รายการ';
-    }
+    if (countText) countText.textContent = items.length + ' รายการ';
 
     if (listEl) {
       if (!items.length) {
         listEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">ไม่มีการแจ้งเตือนใหม่</div>';
       } else {
         listEl.innerHTML = items.map(function (it) {
-          const dotCls = it.type === 'success'
-            ? 'bg-emerald-500'
-            : (it.type === 'warning' ? 'bg-amber-500' : 'bg-blue-600');
+          const dotCls = it.type === 'success' ? 'bg-emerald-500' : (it.type === 'warning' ? 'bg-amber-500' : 'bg-blue-600');
           return (
             '<button type="button" data-notif-req="' + escapeAttr(it.reqId) + '" class="w-full text-left p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex items-start gap-2.5">' +
               '<span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ' + dotCls + '"></span>' +
@@ -377,7 +363,6 @@
       }
     }
 
-    // แบนเนอร์บนหน้ารายการคำขอ (เน้นผู้ขอรับบริการที่ส่งมอบแล้ว หรือรอตอบข้อมูลเพิ่ม)
     if (bannerEl) {
       const role = getRole();
       const bannerItems = role === 'user' ? items.slice(0, 2) : [];
@@ -408,9 +393,7 @@
         }).join('');
 
         bannerEl.querySelectorAll('[data-banner-open]').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            openRequestDetailPage(btn.getAttribute('data-banner-open'));
-          });
+          btn.addEventListener('click', function () { openRequestDetailPage(btn.getAttribute('data-banner-open')); });
         });
       }
     }
@@ -511,11 +494,7 @@
   }
 
   function getSubtaskStatusLabel(status) {
-    const map = {
-      Pending: 'รอมอบหมาย',
-      In_Progress: 'กำลังดำเนินการ',
-      Completed: 'เสร็จสมบูรณ์'
-    };
+    const map = { Pending: 'รอมอบหมาย', In_Progress: 'กำลังดำเนินการ', Completed: 'เสร็จสมบูรณ์' };
     return map[status] || status || 'รอมอบหมาย';
   }
 
@@ -562,10 +541,10 @@
     const done = active.filter(function (r) { return r.Status === 'Completed'; }).length;
 
     const cards = [
-      { label: 'คำขอทั้งหมด', val: active.length, filter: 'ALL', color: 'text-blue-700 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/40' },
-      { label: 'รอคัดกรอง / ขอข้อมูลเพิ่ม', val: pending, filter: 'Pending_Review', color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40' },
-      { label: 'กำลังดำเนินการ', val: inProg, filter: 'In_Progress', color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
-      { label: 'ส่งมอบผลงานแล้ว', val: done, filter: 'Completed', color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40' }
+      { label: 'คำขอทั้งหมด', val: active.length, filter: 'ALL', color: 'text-blue-700 dark:text-blue-400' },
+      { label: 'รอคัดกรอง / ขอข้อมูลเพิ่ม', val: pending, filter: 'Pending_Review', color: 'text-amber-600 dark:text-amber-400' },
+      { label: 'กำลังดำเนินการ', val: inProg, filter: 'In_Progress', color: 'text-indigo-600 dark:text-indigo-400' },
+      { label: 'ส่งมอบผลงานแล้ว', val: done, filter: 'Completed', color: 'text-emerald-600 dark:text-emerald-400' }
     ];
 
     el.innerHTML = cards.map(function (c) {
@@ -601,7 +580,6 @@
     const cancelledCount = visibleBase.filter(function (r) { return r.Status === 'Cancelled'; }).length;
 
     const filtered = visibleBase.filter(function (r) {
-      // โหมดปกติ (ALL) ซ่อนรายการที่ยกเลิกไว้ ไม่ให้ปนกับงานที่ใช้งานอยู่
       if (statusF === 'ALL' && r.Status === 'Cancelled') return false;
       if (statusF === 'URGENT_DUE') {
         if (!getDeadlineUrgencyMeta(r).isUrgent) return false;
@@ -697,7 +675,7 @@
   }
 
   // ==========================================================================
-  // 6. Request Detail Page (2-Column Split + Timeline Drawer + Survey Button)
+  // 6. Request Detail Page
   // ==========================================================================
   function renderServiceDetailsHtml(details, opts) {
     if (!details || typeof details !== 'object') return '';
@@ -765,7 +743,6 @@
     document.getElementById('detail-page-priority-wrap').innerHTML = renderPriorityBadge(req.Priority);
     document.getElementById('detail-page-project-name').textContent = req.Project_Name || '-';
 
-    // Action Buttons
     const timeline = Array.isArray(req.Timeline) ? req.Timeline : [];
     const actionsEl = document.getElementById('detail-page-actions');
     const btns = [];
@@ -787,7 +764,6 @@
     }
     actionsEl.innerHTML = btns.join('');
 
-    // Left Column: Requester Info + Specs + Objective
     const evDate = formatSheetsDate(req.Event_Date);
     const evStart = formatSheetsTime(req.Start_Time);
     const evEnd = formatSheetsTime(req.End_Time);
@@ -846,14 +822,12 @@
           : '') +
       '</div>';
 
-    // Right Column: Subtasks + Deliverable + Survey Button
     const subs = Array.isArray(req.Subtasks) ? req.Subtasks : [];
     const doneCount = subs.filter(function (s) { return s.status === 'Completed'; }).length;
     const pct = subs.length ? Math.round((doneCount / subs.length) * 100) : (req.Status === 'Completed' ? 100 : 0);
 
     const subtasksHtml = subs.map(function (sub) {
       const names = (sub.assignees || []).map(function (a) { return a.name || a.email; }).join(', ') || 'ยังไม่มอบหมาย';
-      // สงวนสิทธิ์เปลี่ยนสถานะงานย่อยให้เฉพาะเจ้าหน้าที่ผู้รับผิดชอบ (Staff) และ Admin เท่านั้น (หัวหน้างานดูสถานะอย่างเดียว)
       const canEditSub = (isAdmin() || isSubtaskAssignedToMe(sub)) && req.Status !== 'Completed' && req.Status !== 'Cancelled';
       const subBadgeTone = sub.status === 'Completed'
         ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
@@ -924,7 +898,6 @@
 
     document.getElementById('detail-page-body').innerHTML = leftHtml + rightHtml;
 
-    // Populate Timeline Drawer
     const tlBody = document.getElementById('detail-timeline-drawer-body');
     if (tlBody) {
       tlBody.innerHTML = timeline.slice().reverse().map(function (t) {
@@ -938,7 +911,6 @@
       }).join('') || '<p class="text-xs text-slate-400">ยังไม่มีประวัติ</p>';
     }
 
-    // Bind detail events
     document.getElementById('detail-btn-timeline')?.addEventListener('click', function () {
       document.getElementById('detail-timeline-drawer')?.classList.remove('hidden');
     });
@@ -968,11 +940,10 @@
   }
 
   // ==========================================================================
-  // 7. Action Modals (Assign, More Info, Deliver, Resubmit, Cancel)
+  // 7. Action Modals
   // ==========================================================================
   function openAssignModal(req) {
     document.getElementById('assign-req-id').value = req.Req_ID;
-    // แสดงคำสั่งการเดิมเฉพาะเมื่อเคยมอบหมายงานแล้วเท่านั้น (ไม่ดึงหมายเหตุขอข้อมูลเพิ่มเติมมาปน)
     document.getElementById('assign-supervisor-note').value = (req.Status === 'In_Progress' && req.Supervisor_Note) ? req.Supervisor_Note : '';
     appState.assignSubtasksDraft = JSON.parse(JSON.stringify(req.Subtasks || []));
     renderAssignSubtasksRows();
@@ -1008,8 +979,7 @@
 
     listEl.querySelectorAll('[data-sub-title]').forEach(function (inp) {
       inp.addEventListener('input', function () {
-        const i = Number(inp.getAttribute('data-sub-title'));
-        appState.assignSubtasksDraft[i].title = inp.value;
+        appState.assignSubtasksDraft[Number(inp.getAttribute('data-sub-title'))].title = inp.value;
       });
     });
 
@@ -1073,7 +1043,7 @@
   }
 
   // ==========================================================================
-  // 8. New Request Wizard (Service Selector Cards)
+  // 8. New Request Wizard
   // ==========================================================================
   const SERVICE_CARDS_META = [
     { name: 'บริการถ่ายภาพนิ่ง', desc: 'พิธีการ กิจกรรม และภาพบุคคล', icon: 'camera', color: 'from-blue-600 to-blue-700' },
@@ -1147,7 +1117,6 @@
     [1, 2, 3, 4].forEach(function (s) {
       const panel = document.getElementById('wizard-panel-' + s);
       if (panel) panel.classList.toggle('hidden', s !== step);
-
       const btn = document.querySelector('[data-wizard-step-btn="' + s + '"]');
       if (btn) {
         btn.classList.toggle('active', s === step);
@@ -1157,7 +1126,6 @@
 
     const counter = document.getElementById('wizard-step-counter');
     if (counter) counter.textContent = 'ขั้นตอนที่ ' + step + ' จาก 4';
-
     const fill = document.getElementById('wizard-progress-fill');
     if (fill) fill.style.width = ((step - 1) / 3) * 75 + '%';
 
@@ -1179,7 +1147,6 @@
       return;
     }
 
-    // แสดงป้ายสรุปบริการที่เลือก (กดเพื่อเลื่อนไปยังกล่องขอบเขตงานของบริการนั้นได้ทันที)
     tabsEl.innerHTML =
       '<span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">กรอกขอบเขตงานบริการครบทั้ง ' + appState.selectedServices.length + ' บริการด้านล่าง:</span>' +
       appState.selectedServices.map(function (svc, idx) {
@@ -1189,12 +1156,10 @@
 
     tabsEl.querySelectorAll('[data-jump-svc-field]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        const key = btn.getAttribute('data-jump-svc-field');
-        document.getElementById('fields-' + key)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('fields-' + btn.getAttribute('data-jump-svc-field'))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });
 
-    // กางกล่องกรอกสเปกของทุกบริการที่เลือกพร้อมกัน เพื่อไม่ให้ผู้ขอเผลอกดข้ามบริการที่ 2
     const selectedKeys = appState.selectedServices.map(getServiceKeyByName).filter(Boolean);
     const fieldsWrap = document.getElementById('fields-photo')?.parentElement;
     if (fieldsWrap) fieldsWrap.classList.add('space-y-5');
@@ -1324,7 +1289,6 @@
             }).join('') +
           '</div>' +
         '</div>' +
-
         '<div class="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">' +
           '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">2. ข้อมูลโครงการ / กำหนดส่ง</span><button type="button" data-jump-step="2" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
           '<div class="font-semibold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(name) + ' <span class="text-xs font-normal text-slate-500">(' + window.CRA_UI.escapeHtml(priority) + ')</span></div>' +
@@ -1337,7 +1301,6 @@
             ? '<div class="text-xs text-slate-500 pt-1">ลิงก์ไฟล์ประกอบ: <a href="' + escapeAttr(refLink) + '" target="_blank" rel="noopener noreferrer" class="text-blue-700 dark:text-blue-400 underline break-all">' + window.CRA_UI.escapeHtml(refLink) + '</a></div>'
             : '') +
         '</div>' +
-
         '<div class="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">' +
           '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">3. ขอบเขตงานบริการ</span><button type="button" data-jump-step="3" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
           '<div class="space-y-2.5">' + (specsHtml || '<div class="text-xs text-slate-400">ไม่ได้ระบุขอบเขตงานบริการเพิ่มเติม</div>') + '</div>' +
@@ -1422,10 +1385,7 @@
     document.getElementById('btn-refresh-data')?.addEventListener('click', reloadAll);
     document.getElementById('btn-app-theme-toggle')?.addEventListener('click', toggleAppTheme);
 
-    // ปุ่มยื่นคำขอใหม่, ปุ่มออกจากระบบ, ปุ่มกลับจากหน้ารายละเอียด และปุ่มปิดลิ้นชักประวัติ
-    document.getElementById('btn-quick-new-req')?.addEventListener('click', function () {
-      switchView('new-request');
-    });
+    document.getElementById('btn-quick-new-req')?.addEventListener('click', function () { switchView('new-request'); });
     document.getElementById('btn-logout')?.addEventListener('click', function () {
       window.CRA_API.clearSession();
       window.location.href = 'index.html';
@@ -1437,12 +1397,9 @@
       document.getElementById('detail-timeline-drawer')?.classList.add('hidden');
     });
     document.getElementById('detail-timeline-drawer')?.addEventListener('click', function (e) {
-      if (e.target && e.target.id === 'detail-timeline-drawer') {
-        e.target.classList.add('hidden');
-      }
+      if (e.target && e.target.id === 'detail-timeline-drawer') e.target.classList.add('hidden');
     });
 
-    // เปิด/ปิด Dropdown กระดิ่งแจ้งเตือนในหน้าเว็บ
     document.getElementById('btn-inapp-notif')?.addEventListener('click', function (e) {
       e.stopPropagation();
       document.getElementById('inapp-notif-dropdown')?.classList.toggle('hidden');
@@ -1450,9 +1407,7 @@
     document.addEventListener('click', function (e) {
       const wrap = document.getElementById('inapp-notif-wrap');
       const dd = document.getElementById('inapp-notif-dropdown');
-      if (wrap && dd && !wrap.contains(e.target)) {
-        dd.classList.add('hidden');
-      }
+      if (wrap && dd && !wrap.contains(e.target)) dd.classList.add('hidden');
     });
 
     document.querySelectorAll('[data-switch-demo]').forEach(function (btn) {
@@ -1485,7 +1440,6 @@
       btn.addEventListener('click', function () { closeModal(btn.getAttribute('data-close-modal')); });
     });
 
-    // Wizard navigation
     document.getElementById('btn-cancel-new-req')?.addEventListener('click', function () { switchView('requests'); });
     document.getElementById('btn-wizard-next-1')?.addEventListener('click', function () {
       if (!appState.selectedServices.length) {
@@ -1512,7 +1466,6 @@
       renderGraphicItems();
     });
 
-    // Submit New Request
     document.getElementById('new-request-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       const btn = document.getElementById('btn-submit-new-req');
@@ -1542,7 +1495,6 @@
       switchView('requests');
     });
 
-    // Calendar navigation
     document.getElementById('cal-prev-month')?.addEventListener('click', function () {
       appState.calendarMonth--;
       if (appState.calendarMonth < 0) { appState.calendarMonth = 11; appState.calendarYear--; }
@@ -1563,7 +1515,6 @@
       window.CRA_UI.copyToClipboard(window.CRA_UI.getTeamIcsFeedUrl(), 'คัดลอกลิงก์ซิงก์ Outlook (.ics) แล้ว');
     });
 
-    // Assign Subtasks
     document.getElementById('btn-add-subtask-row')?.addEventListener('click', function () {
       appState.assignSubtasksDraft.push({
         id: 'SUB-' + (appState.assignSubtasksDraft.length + 1),
@@ -1588,7 +1539,6 @@
       await reloadAll();
     });
 
-    // More Info
     document.getElementById('more-info-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       const reqId = document.getElementById('more-info-req-id').value;
@@ -1603,7 +1553,6 @@
       await reloadAll();
     });
 
-    // Deliver
     document.getElementById('deliver-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       const reqId = document.getElementById('deliver-req-id').value;
@@ -1619,7 +1568,6 @@
       await reloadAll();
     });
 
-    // Resubmit
     document.getElementById('resubmit-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       const res = await window.CRA_API.updateRequestUser({
@@ -1638,7 +1586,6 @@
       await reloadAll();
     });
 
-    // Cancel Request with Required Reason
     document.getElementById('cancel-request-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       const reqId = document.getElementById('cancel-req-id').value;
