@@ -212,6 +212,12 @@
     const adminGroup = document.getElementById('supervisor-nav-group');
     if (adminGroup) adminGroup.classList.toggle('hidden', !isManagerOrAdmin());
 
+    const usersNavBtn = document.querySelector('.nav-item[data-nav="users"]');
+    if (usersNavBtn) usersNavBtn.classList.toggle('hidden', !isAdmin());
+
+    const templatesNavBtn = document.querySelector('.nav-item[data-nav="templates"]');
+    if (templatesNavBtn) templatesNavBtn.classList.toggle('hidden', !isAdmin());
+
     const demoBox = document.getElementById('sidebar-demo-switcher');
     if (demoBox) demoBox.classList.toggle('hidden', !window.CRA_API.isDemoMode());
 
