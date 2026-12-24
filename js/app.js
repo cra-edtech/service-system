@@ -1216,9 +1216,14 @@
     const grid = document.getElementById('service-selector-grid');
     if (!grid) return;
 
-    grid.innerHTML = SERVICE_CARDS_META.map(function (svc) {
+    grid.innerHTML = SERVICE_CARDS_META.map(function (svc, idx) {
+      // จัดเลย์เอาต์ 3 ใบแรกเต็มแถวบน และ 2 ใบสุดท้ายอยู่กึ่งกลางแถวล่างบนจอใหญ่
+      const spanClass = idx < 3
+        ? 'lg:col-span-2'
+        : (idx === 3 ? 'lg:col-span-2 lg:col-start-2' : 'lg:col-span-2');
+
       return (
-        '<button type="button" data-service-card="' + escapeAttr(svc.name) + '" class="service-select-card relative p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-left space-y-3">' +
+        '<button type="button" data-service-card="' + escapeAttr(svc.name) + '" class="' + spanClass + ' service-select-card relative p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-left space-y-3">' +
           '<span class="svc-check-badge absolute top-3 right-3 w-6 h-6 rounded-full bg-blue-700 text-white flex items-center justify-center text-xs font-bold">✓</span>' +
           '<div class="w-11 h-11 rounded-xl bg-gradient-to-br ' + svc.color + ' text-white flex items-center justify-center"><i data-lucide="' + svc.icon + '" class="w-5 h-5"></i></div>' +
           '<div>' +
@@ -1380,8 +1385,7 @@
         '</div>'
       );
     }).join('');
-
-    // ผูก Flatpickr ให้ทุกช่องวันที่ในรายการ
+    // ผูก Flatpickr ให้ทุกช่องวันที่ในรายการ (รองรับทั้งโหมดหลายวันและ fallback ช่องเดี่ยว)
     if (typeof window.flatpickr === 'function') {
       listEl.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
         const i = Number(inp.getAttribute('data-sc-idx'));
@@ -1396,7 +1400,8 @@
           disableMobile: true,
           onChange: function (_selectedDates, dateStr) {
             if (appState.eventSchedules[i]) {
-              appState.eventSchedules[i].date = dateStr;
+              appState.eventSchedules[i].date = dateStr || '';
+              inp.value = dateStr || '';
               evaluateScheduleConflicts();
             }
           }
@@ -1989,7 +1994,35 @@
         return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
       });
       if (hasOnsite) {
-        const missingDay = appState.eventSchedules.some(function (sc) { return !sc.date || !sc.location.trim(); });
+        // ซิงก์ค่าจาก Flatpickr / input ก่อนตรวจความครบถ้วน (รองรับทั้ง multi-date และ single input fallback)
+        const listEl = document.getElementById('event-schedules-list');
+        if (listEl && listEl.querySelectorAll('[data-sc-idx]').length > 0) {
+          listEl.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
+            const i = Number(inp.getAttribute('data-sc-idx'));
+            const fpDate = inp._flatpickr ? formatSheetsDate(inp._flatpickr.selectedDates[0] || inp.value) : formatSheetsDate(inp.value);
+            if (appState.eventSchedules[i] && fpDate) {
+              appState.eventSchedules[i].date = fpDate;
+            }
+          });
+          listEl.querySelectorAll('input[data-sc-field="location"]').forEach(function (inp) {
+            const i = Number(inp.getAttribute('data-sc-idx'));
+            if (appState.eventSchedules[i]) {
+              appState.eventSchedules[i].location = inp.value.trim();
+            }
+          });
+        } else {
+          const fallbackDate = formatSheetsDate(document.getElementById('req-event-date')?.value || '');
+          const fallbackLoc = (document.getElementById('req-location')?.value || '').trim();
+          const fallbackStart = document.getElementById('req-start-time')?.value || '09:00';
+          const fallbackEnd = document.getElementById('req-end-time')?.value || '12:00';
+          if (fallbackDate || fallbackLoc) {
+            appState.eventSchedules = [{ date: fallbackDate, startTime: fallbackStart, endTime: fallbackEnd, location: fallbackLoc }];
+          }
+        }
+
+        const missingDay = !appState.eventSchedules.length || appState.eventSchedules.some(function (sc) {
+          return !formatSheetsDate(sc.date) || !String(sc.location || '').trim();
+        });
         if (missingDay) {
           window.CRA_UI.showToast('กรุณาระบุวันที่และสถานที่จัดกิจกรรมให้ครบทุกวัน', 'warning');
           return;
