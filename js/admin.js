@@ -178,21 +178,26 @@
     const el = document.getElementById('analytics-alerts-row');
     if (!el) return;
 
-    el.innerHTML =
-      '<div class="bento-card p-4 border-l-4 border-l-rose-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-users">' +
-        '<div>' +
-          '<div class="text-xs font-semibold text-rose-600 dark:text-rose-400">บัญชีผู้ใช้รออนุมัติ</div>' +
-          '<div class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">' + (alerts.pendingUsers || 0) + ' <span class="text-xs font-normal text-slate-500">บัญชี</span></div>' +
-        '</div>' +
-        '<div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center"><i data-lucide="user-check" class="w-5 h-5"></i></div>' +
-      '</div>' +
+    const allReqs = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
+    const needMoreInfoCount = (alerts && alerts.needMoreInfo !== undefined)
+      ? alerts.needMoreInfo
+      : allReqs.filter(function (r) { return r.Status === 'Need_More_Info'; }).length;
 
+    el.innerHTML =
       '<div class="bento-card p-4 border-l-4 border-l-amber-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-review">' +
         '<div>' +
           '<div class="text-xs font-semibold text-amber-600 dark:text-amber-400">คำขอใหม่รอคัดกรอง</div>' +
           '<div class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">' + (alerts.pendingReview || 0) + ' <span class="text-xs font-normal text-slate-500">รายการ</span></div>' +
         '</div>' +
         '<div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center"><i data-lucide="clipboard-check" class="w-5 h-5"></i></div>' +
+      '</div>' +
+
+      '<div class="bento-card p-4 border-l-4 border-l-rose-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-more-info">' +
+        '<div>' +
+          '<div class="text-xs font-semibold text-rose-600 dark:text-rose-400">รอผู้รับบริการส่งข้อมูลเพิ่ม</div>' +
+          '<div class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">' + needMoreInfoCount + ' <span class="text-xs font-normal text-slate-500">รายการ</span></div>' +
+        '</div>' +
+        '<div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center"><i data-lucide="message-square-warning" class="w-5 h-5"></i></div>' +
       '</div>' +
 
       '<div class="bento-card p-4 border-l-4 border-l-orange-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-urgent">' +
@@ -203,18 +208,23 @@
         '<div class="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 flex items-center justify-center"><i data-lucide="flame" class="w-5 h-5"></i></div>' +
       '</div>';
 
-    document.getElementById('alert-go-users')?.addEventListener('click', function () {
-      window.CRA_APP.switchView('users');
-    });
     document.getElementById('alert-go-review')?.addEventListener('click', function () {
       const sel = document.getElementById('filter-status');
       if (sel) sel.value = 'Pending_Review';
       window.CRA_APP.switchView('requests');
+      if (window.CRA_APP && window.CRA_APP.renderRequestsList) window.CRA_APP.renderRequestsList();
+    });
+    document.getElementById('alert-go-more-info')?.addEventListener('click', function () {
+      const sel = document.getElementById('filter-status');
+      if (sel) sel.value = 'Need_More_Info';
+      window.CRA_APP.switchView('requests');
+      if (window.CRA_APP && window.CRA_APP.renderRequestsList) window.CRA_APP.renderRequestsList();
     });
     document.getElementById('alert-go-urgent')?.addEventListener('click', function () {
       const sel = document.getElementById('filter-status');
-      if (sel) sel.value = 'In_Progress';
+      if (sel) sel.value = 'URGENT_DUE';
       window.CRA_APP.switchView('requests');
+      if (window.CRA_APP && window.CRA_APP.renderRequestsList) window.CRA_APP.renderRequestsList();
     });
   }
 
@@ -721,6 +731,7 @@
       }
 
       (r.staffRatings || []).forEach(function (sr) {
+        if (sr.notContacted) return;
         const name = String(sr.staffName || '').trim();
         if (!name) return;
         if (stFilter !== 'ALL' && name !== stFilter) return;
