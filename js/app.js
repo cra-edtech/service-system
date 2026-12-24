@@ -195,7 +195,6 @@
     renderSidebarUser();
     applyRolePermissionsToUi();
 
-    // ผูกปุ่มกดและฟอร์มทันทีโดยไม่ต้องรอผล verifySession จากเซิร์ฟเวอร์
     try { initDatePickers(); } catch (e) { console.error('initDatePickers error:', e); }
     try { bindGlobalEvents(); } catch (e) { console.error('bindGlobalEvents error:', e); }
     try { initWizardServiceCards(); } catch (e) { console.error('initWizardServiceCards error:', e); }
@@ -865,7 +864,6 @@
     const evDate = formatSheetsDate(req.Event_Date);
     const evStart = formatSheetsTime(req.Start_Time);
     const evEnd = formatSheetsTime(req.End_Time);
-    const evTimeStr = (evStart && evEnd) ? ' (' + evStart + ' - ' + evEnd + ' น.)' : (evStart ? ' (' + evStart + ' น.)' : '');
     const reqDeadlineIso = formatSheetsDate(req.Deadline);
     const reqDeadlineDmy = reqDeadlineIso ? formatDateDMY(reqDeadlineIso) : '-';
 
@@ -1293,7 +1291,6 @@
     } catch (e) {
       console.error('loadBusySlots error:', e);
     }
-    // Fallback ใน Demo Mode หรือกรณีเรียก API ไม่สำเร็จ: คำนวณจากรายการที่โหลดมาแล้ว
     const fallbackSlots = [];
     (appState.requests || []).forEach(function (r) {
       if (r.Status !== 'In_Progress') return;
@@ -1385,7 +1382,7 @@
         '</div>'
       );
     }).join('');
-    // ผูก Flatpickr ให้ทุกช่องวันที่ในรายการ (รองรับทั้งโหมดหลายวันและ fallback ช่องเดี่ยว)
+
     if (typeof window.flatpickr === 'function') {
       listEl.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
         const i = Number(inp.getAttribute('data-sc-idx'));
@@ -1994,7 +1991,6 @@
         return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
       });
       if (hasOnsite) {
-        // ซิงก์ค่าจาก Flatpickr / input ก่อนตรวจความครบถ้วน (รองรับทั้ง multi-date และ single input fallback)
         const listEl = document.getElementById('event-schedules-list');
         if (listEl && listEl.querySelectorAll('[data-sc-idx]').length > 0) {
           listEl.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
