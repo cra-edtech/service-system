@@ -34,10 +34,14 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 
-  <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="css/style.css?v=2574" />
+  <!-- Flatpickr (ปฏิทินรูปแบบ DD/MM/YYYY รองรับภาษาไทย) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/th.js"></script>
 
-  <!-- ตั้งค่า Dark Mode ก่อนเรนเดอร์เพื่อลดอาการกระพริบ -->
+  <!-- Custom Stylesheet -->
+  <link rel="stylesheet" href="css/style.css?v=2587" />
+
   <script>
     (function () {
       try {
@@ -153,13 +157,56 @@
       cursor: pointer;
     }
 
+    /* ปรับแต่งปฏิทิน Flatpickr ให้เข้ากับธีมและโหมดมืด */
+    .flatpickr-calendar {
+      border-radius: 1rem !important;
+      box-shadow: 0 18px 36px -12px rgba(15, 23, 42, 0.25) !important;
+      border: 1px solid #E2E8F0 !important;
+      font-family: 'ChulabhornLikitText', 'Sarabun', sans-serif !important;
+    }
+    html.dark .flatpickr-calendar {
+      background: #0F172A !important;
+      border-color: #334155 !important;
+      color: #F8FAFC !important;
+    }
+    html.dark .flatpickr-months .flatpickr-month,
+    html.dark .flatpickr-current-month .flatpickr-monthDropdown-months,
+    html.dark .flatpickr-weekdays,
+    html.dark span.flatpickr-weekday {
+      background: #0F172A !important;
+      color: #E2E8F0 !important;
+      fill: #E2E8F0 !important;
+    }
+    html.dark .flatpickr-months .flatpickr-prev-month svg,
+    html.dark .flatpickr-months .flatpickr-next-month svg {
+      fill: #E2E8F0 !important;
+    }
+    html.dark .flatpickr-day {
+      color: #E2E8F0 !important;
+    }
+    html.dark .flatpickr-day:hover,
+    html.dark .flatpickr-day.today {
+      background: #1E293B !important;
+      border-color: #3B82F6 !important;
+    }
+    .flatpickr-day.selected {
+      background: #1D4ED8 !important;
+      border-color: #1D4ED8 !important;
+      color: #FFFFFF !important;
+    }
+    html.dark .flatpickr-day.flatpickr-disabled,
+    html.dark .flatpickr-day.prevMonthDay,
+    html.dark .flatpickr-day.nextMonthDay {
+      color: #475569 !important;
+    }
+
     .btn-cra-primary {
-      background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
+      background: linear-gradient(135deg, #1D4ED8 0%, #2563EB 100%);
       color: #FFFFFF;
       font-weight: 600;
       border-radius: 0.85rem;
-      box-shadow: 0 6px 16px -4px rgba(29, 78, 216, 0.42);
-      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+      box-shadow: 0 6px 16px -6px rgba(29, 78, 216, 0.45);
+      transition: transform 0.16s ease, box-shadow 0.18s ease, filter 0.18s ease;
     }
     .btn-cra-primary:hover:not(:disabled) {
       filter: brightness(1.06);
@@ -601,8 +648,8 @@
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
-                      <label for="req-event-date" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">วันจัดกิจกรรม / วันถ่ายทำ *</label>
-                      <input id="req-event-date" type="date" class="cra-input" />
+                      <label for="req-event-date" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">วันจัดกิจกรรม / วันถ่ายทำ (วัน/เดือน/ปี) *</label>
+                      <input id="req-event-date" type="text" autocomplete="off" placeholder="วว/ดด/ปปปป" class="cra-input cra-date-picker" />
                     </div>
                     <div>
                       <label for="req-start-time" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">เวลาเริ่ม</label>
@@ -621,8 +668,8 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
-                    <label for="req-deadline" class="block text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 mb-2">กำหนดวันรับผลงาน (Deadline) *</label>
-                    <input id="req-deadline" type="date" required class="cra-input" />
+                    <label for="req-deadline" class="block text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 mb-2">กำหนดวันรับผลงาน (Deadline — วัน/เดือน/ปี) *</label>
+                    <input id="req-deadline" type="text" autocomplete="off" required placeholder="วว/ดด/ปปปป" class="cra-input cra-date-picker" />
                   </div>
                   <div>
                     <label for="req-reference-link" class="block text-sm sm:text-base font-semibold text-slate-800 dark:text-slate-100 mb-2">ลิงก์ไฟล์ประกอบ / กำหนดการ / รูปภาพอ้างอิง <span class="font-normal text-slate-400 text-sm">(ไม่บังคับ)</span></label>
@@ -650,58 +697,132 @@
                 <div id="wizard-service-tabs" class="flex flex-wrap items-center gap-2.5 pb-4 border-b border-slate-200 dark:border-slate-800"></div>
 
                 <div class="min-h-[240px] space-y-5">
+                  <!-- ข้อ 8: งานถ่ายภาพนิ่ง รองรับหลายบรรยากาศในวันเดียว + หมายเหตุช่วงเวลา -->
                   <div id="fields-photo" class="hidden p-6 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/80 space-y-5">
-                    <div class="font-bold text-lg text-blue-800 dark:text-blue-300">รายละเอียดงานถ่ายภาพนิ่ง</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                    <div class="font-bold text-lg text-blue-800 dark:text-blue-300">รายละเอียดงานถ่ายภาพนิ่ง (Photography)</div>
+                    <div class="space-y-2.5">
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-100">รูปแบบบรรยากาศภาพ (เลือกได้มากกว่า 1 รูปแบบกรณีงานมีหลายช่วง)</label>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/60 cursor-pointer">
+                          <input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-600" value="พิธีการ / ทางการ (Formal)" />
+                          <span class="text-sm font-semibold">พิธีการ / ทางการ (Formal)</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/60 cursor-pointer">
+                          <input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-600" value="กิจกรรม / บรรยากาศเป็นกันเอง (Candid)" />
+                          <span class="text-sm font-semibold">กิจกรรม / บรรยากาศเป็นกันเอง (Candid)</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/60 cursor-pointer">
+                          <input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-600" value="การเรียนการสอน / ห้องปฏิบัติการ (Academic / Lab)" />
+                          <span class="text-sm font-semibold">การเรียนการสอน / ห้องปฏิบัติการ</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800/60 cursor-pointer">
+                          <input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-600" value="ภาพบุคคลผู้บริหาร / วิทยากร (Portrait)" />
+                          <span class="text-sm font-semibold">ภาพบุคคลผู้บริหาร / วิทยากร (Portrait)</span>
+                        </label>
+                      </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label for="photo-style" class="block text-sm font-semibold mb-2">รูปแบบบรรยากาศภาพ</label>
-                        <select id="photo-style" class="cra-input">
-                          <option value="พิธีการ/ทางการ">พิธีการ / ทางการ</option>
-                          <option value="กิจกรรม/เป็นกันเอง">กิจกรรม / บรรยากาศเป็นกันเอง</option>
-                          <option value="การเรียนการสอน/ห้องปฏิบัติการ">การเรียนการสอน / ห้องปฏิบัติการ</option>
-                          <option value="ภาพบุคคล (Portrait)">ภาพบุคคลผู้บริหาร / วิทยากร</option>
-                        </select>
+                        <label for="photo-time-note" class="block text-sm font-semibold mb-1.5">หมายเหตุแยกช่วงเวลา / บรรยากาศ <span class="font-normal text-slate-400">(ไม่บังคับ)</span></label>
+                        <input id="photo-time-note" type="text" placeholder="เช่น ช่วงเช้า 08:30-12:00 พิธีการ, ช่วงบ่าย 13:00-16:00 กันเอง" class="cra-input" />
                       </div>
                       <div>
-                        <label for="photo-focus" class="block text-sm font-semibold mb-2">จุดเน้นหรือภาพสำคัญที่ต้องเก็บ</label>
+                        <label for="photo-focus" class="block text-sm font-semibold mb-1.5">จุดเน้นหรือภาพสำคัญที่ต้องเก็บ</label>
                         <input id="photo-focus" type="text" placeholder="เช่น ภาพประธานเปิดงาน, ภาพรับรางวัล, ภาพหมู่" class="cra-input" />
                       </div>
                     </div>
                   </div>
 
+                  <!-- ข้อ 11: งานถ่ายวิดีโอและตัดต่อ (ไทย-อังกฤษ + สถานที่สื่อการสอน + จำนวน/ความยาว/ตัดต่อ) -->
                   <div id="fields-video" class="hidden p-6 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/80 space-y-5">
-                    <div class="font-bold text-lg text-orange-800 dark:text-orange-300">รายละเอียดงานถ่ายวิดีโอและตัดต่อ</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                      <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
-                        <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="คลิปสั้น (Highlight / Reels)" />
-                        <span class="text-sm font-semibold">คลิปสั้น (Highlight / Reels / TikTok)</span>
-                      </label>
-                      <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
-                        <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="บันทึกวิดีโอฉบับเต็มตลอดงาน" />
-                        <span class="text-sm font-semibold">บันทึกวิดีโอฉบับเต็ม</span>
-                      </label>
-                      <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
-                        <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="สื่อการสอน (e-Learning / สตูดิโอ)" />
-                        <span class="text-sm font-semibold">สื่อการสอน / บรรยายในสตูดิโอ</span>
-                      </label>
-                      <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
-                        <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="ถ่ายทอดสด (Live Streaming)" />
-                        <span class="text-sm font-semibold">ถ่ายทอดสด (Live Streaming)</span>
-                      </label>
+                    <div class="font-bold text-lg text-orange-800 dark:text-orange-300">รายละเอียดงานถ่ายวิดีโอและตัดต่อ (Video Production &amp; Editing)</div>
+                    <div class="space-y-2">
+                      <label class="block text-sm font-semibold text-slate-800 dark:text-slate-100">รูปแบบงานวิดีโอ (Video Format — เลือกได้หลายข้อ)</label>
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
+                          <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="คลิปสั้น / ไฮไลต์ (Highlight / Short Video)" />
+                          <span class="text-sm font-semibold">คลิปสั้น / ไฮไลต์ (Highlight / Short Video)</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
+                          <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="บันทึกวิดีโอฉบับเต็ม (Full Recording)" />
+                          <span class="text-sm font-semibold">บันทึกวิดีโอฉบับเต็ม (Full Recording)</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
+                          <input type="checkbox" id="video-format-edu-cb" class="video-format-cb w-4 h-4 rounded text-orange-600" value="สื่อการสอน / บรรยาย (Instructional / e-Learning)" />
+                          <span class="text-sm font-semibold">สื่อการสอน / บรรยาย (Instructional / e-Learning)</span>
+                        </label>
+                        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800/60 cursor-pointer">
+                          <input type="checkbox" class="video-format-cb w-4 h-4 rounded text-orange-600" value="ถ่ายทอดสด (Live Streaming)" />
+                          <span class="text-sm font-semibold">ถ่ายทอดสด (Live Streaming)</span>
+                        </label>
+                      </div>
                     </div>
-                    <div>
-                      <label for="video-edit" class="block text-sm font-semibold mb-2">ความต้องการด้านการตัดต่อ</label>
-                      <select id="video-edit" class="cra-input sm:max-w-lg">
-                        <option value="ต้องการให้ตัดต่อสำเร็จรูป">ต้องการให้ตัดต่อสำเร็จรูปพร้อมกราฟิก/ซับไตเติล</option>
-                        <option value="รับไฟล์ต้นฉบับพร้อมตัดต่อย้อนหลัง">รับไฟล์ต้นฉบับและตัดต่อสรุปย้อนหลัง</option>
-                        <option value="รับเฉพาะไฟล์ดิบ (Raw Footage)">รับเฉพาะไฟล์ต้นฉบับ (ไม่ตัดต่อ)</option>
-                      </select>
+
+                    <!-- แสดงอัตโนมัติเมื่อเลือก "สื่อการสอน" -->
+                    <div id="video-edu-location-box" class="hidden p-4 rounded-xl bg-white/95 dark:bg-slate-900/80 border border-orange-300 dark:border-orange-700 space-y-3">
+                      <div class="text-sm font-bold text-orange-700 dark:text-orange-300">สถานที่ถ่ายทำสื่อการสอน (Instructional Recording Location)</div>
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-sm">
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+                          <input type="radio" name="video-edu-location" value="ห้องสตูดิโอ (EdTech Studio)" checked class="text-orange-600" />
+                          <span>ห้องสตูดิโอ (EdTech Studio)</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+                          <input type="radio" name="video-edu-location" value="ใช้สถานที่เดียวกับข้อมูลโครงการ (Same as Project Location)" class="text-orange-600" />
+                          <span>สถานที่ตามข้อมูลโครงการ</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+                          <input type="radio" name="video-edu-location" value="ระบุสถานที่ใหม่ (Other Location)" class="text-orange-600" />
+                          <span>ระบุสถานที่ใหม่</span>
+                        </label>
+                      </div>
+                      <input id="video-edu-location-other" type="text" placeholder="ระบุอาคาร / ห้องเรียน / ห้องปฏิบัติการที่ต้องการถ่ายทำ..." class="cra-input hidden !text-sm" />
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label for="video-quantity" class="block text-sm font-semibold mb-1.5">จำนวนชิ้นงาน (Quantity)</label>
+                        <input id="video-quantity" type="number" min="1" value="1" class="cra-input" />
+                      </div>
+                      <div>
+                        <label for="video-duration" class="block text-sm font-semibold mb-1.5">ความยาวโดยประมาณ (Duration)</label>
+                        <input id="video-duration" type="text" placeholder="เช่น 1-3 นาที, 15 นาที, ตลอดงาน" class="cra-input" />
+                      </div>
+                      <div>
+                        <label for="video-aspect" class="block text-sm font-semibold mb-1.5">สัดส่วนภาพ (Aspect Ratio)</label>
+                        <select id="video-aspect" class="cra-input">
+                          <option value="แนวนอน 16:9 (Landscape)">แนวนอน 16:9 (Landscape)</option>
+                          <option value="แนวตั้ง 9:16 (Vertical / Reels / TikTok)">แนวตั้ง 9:16 (Vertical / Reels)</option>
+                          <option value="จัตุรัส 1:1 (Square)">จัตุรัส 1:1 (Square)</option>
+                          <option value="ทั้งแนวนอนและแนวตั้ง (16:9 & 9:16)">ทั้งแนวนอนและแนวตั้ง (16:9 &amp; 9:16)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label for="video-edit" class="block text-sm font-semibold mb-1.5">ความต้องการด้านการตัดต่อ (Editing Requirement)</label>
+                        <select id="video-edit" class="cra-input">
+                          <option value="ตัดต่อสำเร็จรูปพร้อมกราฟิก/ซับไตเติล (Full Editing)">ตัดต่อสำเร็จรูปพร้อมกราฟิก/ซับไตเติล (Full Editing)</option>
+                          <option value="ตัดต่อเบื้องต้น ตัดหัว-ท้าย/ต่อคลิป (Basic Editing)">ตัดต่อเบื้องต้น ตัดหัว-ท้าย/ต่อคลิป (Basic Editing)</option>
+                          <option value="รับเฉพาะไฟล์ต้นฉบับ ไม่ต้องตัดต่อ (Raw Footage Only)">รับเฉพาะไฟล์ต้นฉบับ ไม่ต้องตัดต่อ (Raw Footage Only)</option>
+                          <option value="อื่นๆ (Other)">อื่นๆ (โปรดระบุ)</option>
+                        </select>
+                        <input id="video-edit-other" type="text" placeholder="ระบุความต้องการด้านการตัดต่อเพิ่มเติม..." class="cra-input mt-2 hidden !text-sm" />
+                      </div>
+                      <div>
+                        <label for="video-note" class="block text-sm font-semibold mb-1.5">หมายเหตุเพิ่มเติม (Additional Notes)</label>
+                        <input id="video-note" type="text" placeholder="เช่น ต้องการซับภาษาอังกฤษ, ใส่โลโก้หน่วยงาน, ใช้เพลงทางการ..." class="cra-input" />
+                      </div>
                     </div>
                   </div>
 
+                  <!-- ข้อ 12: งานผลิตสื่อกราฟิก แยกเป็น "ภาพนิ่ง" และ "ภาพเคลื่อนไหว" -->
                   <div id="fields-graphic" class="hidden p-6 rounded-2xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/80 space-y-5">
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                      <div class="font-bold text-lg text-purple-800 dark:text-purple-300">รายละเอียดงานผลิตสื่อกราฟิก</div>
+                      <div>
+                        <div class="font-bold text-lg text-purple-800 dark:text-purple-300">รายละเอียดงานผลิตสื่อกราฟิก (Graphic &amp; Motion Design)</div>
+                        <p class="text-xs text-purple-700/80 dark:text-purple-300/80">เลือกแยกประเภทเป็น <strong>ภาพนิ่ง (Static)</strong> เช่น โปสเตอร์ หรือ <strong>ภาพเคลื่อนไหว (Motion Graphic)</strong> ได้ทีละรายการ</p>
+                      </div>
                       <button type="button" id="btn-add-graphic-item" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold">+ เพิ่มชิ้นงานกราฟิก</button>
                     </div>
                     <div id="graphic-items-list" class="space-y-3"></div>
@@ -999,18 +1120,25 @@
   <div id="more-info-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
     <div class="bento-card max-w-lg w-full overflow-hidden">
       <div class="p-5 bg-rose-600 text-white flex items-center justify-between">
-        <h3 class="font-bold text-lg">ส่งคำขอข้อมูลเพิ่มเติมถึงผู้รับบริการ</h3>
+        <h3 class="font-bold text-lg">ส่งคำขอข้อมูลเพิ่มเติม / แจ้งปรับกำหนดส่ง</h3>
         <button type="button" data-close-modal="more-info-modal" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25" aria-label="ปิด"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <form id="more-info-form" class="p-5 space-y-4">
         <input type="hidden" id="more-info-req-id" />
+        <div class="p-3.5 rounded-xl bg-orange-50/80 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800/70 space-y-2">
+          <div class="text-xs font-bold text-orange-800 dark:text-orange-300">ตัวช่วยด่วน: แจ้งขอปรับกำหนดรับผลงาน (กรณี Deadline ชน)</div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="more-info-suggest-deadline" type="text" autocomplete="off" placeholder="เลือกวันที่แนะนำ (วว/ดด/ปปปป)" class="cra-input cra-date-picker !py-1.5 !text-xs flex-1 min-w-[150px]" />
+            <button type="button" id="btn-insert-reschedule-msg" class="px-3 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold shrink-0">แทรกข้อความขอปรับวันส่ง</button>
+          </div>
+        </div>
         <div>
-          <label for="more-info-note" class="block text-sm font-semibold mb-1.5">รายละเอียดที่ต้องการให้ผู้ขอส่งเพิ่ม *</label>
-          <textarea id="more-info-note" rows="3" required placeholder="เช่น รบกวนแนบไฟล์โลโก้ความละเอียดสูง หรือกำหนดการงานฉบับล่าสุด..." class="cra-input"></textarea>
+          <label for="more-info-note" class="block text-sm font-semibold mb-1.5">รายละเอียดที่ต้องการแจ้งผู้ขอรับบริการ *</label>
+          <textarea id="more-info-note" rows="4" required placeholder="เช่น รบกวนแนบไฟล์โลโก้ความละเอียดสูง หรือแจ้งขอปรับวันรับผลงานเนื่องจากมีคิวส่งงานอื่นในวันเดียวกัน..." class="cra-input"></textarea>
         </div>
         <div class="flex justify-end gap-2">
-          <button type="button" data-close-modal="more-info-modal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">ยกเลิก</button>
-          <button type="submit" id="btn-confirm-more-info" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">ส่งคำขอข้อมูลเพิ่ม</button>
+          <button type="button" data-close-modal="more-info-modal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">ปิดหน้าต่าง</button>
+          <button type="submit" id="btn-confirm-more-info" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">ส่งแจ้งเตือนผู้รับบริการ</button>
         </div>
       </form>
     </div>
@@ -1048,7 +1176,11 @@
       </div>
       <form id="resubmit-form" class="p-5 space-y-4">
         <input type="hidden" id="resubmit-req-id" />
-        <div id="resubmit-sup-note-box" class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200"></div>
+        <div id="resubmit-sup-note-box" class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 whitespace-pre-line"></div>
+        <div>
+          <label for="resubmit-deadline" class="block text-sm font-semibold mb-1">กำหนดรับผลงาน (Deadline — วัน/เดือน/ปี)</label>
+          <input id="resubmit-deadline" type="text" autocomplete="off" placeholder="วว/ดด/ปปปป" class="cra-input cra-date-picker" />
+        </div>
         <div>
           <label for="resubmit-objective" class="block text-sm font-semibold mb-1">วัตถุประสงค์ / รายละเอียดงาน</label>
           <textarea id="resubmit-objective" rows="2" class="cra-input"></textarea>
@@ -1218,9 +1350,9 @@
   </div>
 
   <!-- Core Scripts -->
-  <script src="js/config.js?v=2586"></script>
-  <script src="js/api.js?v=2586"></script>
-  <script src="js/admin.js?v=2586"></script>
-  <script src="js/app.js?v=2586"></script>
+  <script src="js/config.js?v=2587"></script>
+  <script src="js/api.js?v=2587"></script>
+  <script src="js/admin.js?v=2587"></script>
+  <script src="js/app.js?v=2587"></script>
 </body>
 </html>
