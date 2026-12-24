@@ -789,15 +789,28 @@
         '</div>'
       : '';
 
+    const myId = String((appState.user && appState.user.User_ID) || '').trim();
+    const myEmail = String((appState.user && appState.user.Email) || '').trim().toLowerCase();
+    const isRequesterOfThisReq =
+      (myId && String(req.Requester_ID || '').trim() === myId) ||
+      (myEmail && String(req.Requester_Email || '').trim().toLowerCase() === myEmail);
+    const canTakeSurvey = isRequesterOfThisReq && !isRequestAssignedToMe(req);
+
     const surveyCtaHtml = (req.Status === 'Completed' && req.Survey_Token)
-      ? (req.Survey_Done
-          ? '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">' +
-              '<span class="text-emerald-600 font-bold">✓</span> ท่านได้ทำแบบประเมินความพึงพอใจสำหรับคำขอนี้เรียบร้อยแล้ว' +
-            '</div>'
-          : '<div class="p-4 rounded-2xl bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/70 space-y-2.5">' +
-              '<div class="text-xs font-bold text-blue-900 dark:text-blue-200">ร่วมประเมินความพึงพอใจการให้บริการ (PDPA)</div>' +
-              '<p class="text-[11px] text-blue-800/80 dark:text-blue-300/80">แบบประเมินไม่ระบุตัวตน เพื่อนำไปพัฒนาคุณภาพบริการและทีมงาน</p>' +
-              '<a href="survey.html?token=' + encodeURIComponent(req.Survey_Token) + '" class="btn-cra-primary w-full py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5">★ ประเมินความพึงพอใจ</a>' +
+      ? (canTakeSurvey
+          ? (req.Survey_Done
+              ? '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">' +
+                  '<span class="text-emerald-600 font-bold">✓</span> ท่านได้ทำแบบประเมินความพึงพอใจสำหรับคำขอนี้เรียบร้อยแล้ว' +
+                '</div>'
+              : '<div class="p-4 rounded-2xl bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/70 space-y-2.5">' +
+                  '<div class="text-xs font-bold text-blue-900 dark:text-blue-200">ร่วมประเมินความพึงพอใจการให้บริการ (PDPA)</div>' +
+                  '<p class="text-[11px] text-blue-800/80 dark:text-blue-300/80">แบบประเมินไม่ระบุตัวตน เพื่อนำไปพัฒนาคุณภาพบริการและทีมงาน</p>' +
+                  '<a href="survey.html?token=' + encodeURIComponent(req.Survey_Token) + '" class="btn-cra-primary w-full py-2.5 px-4 text-xs inline-flex items-center justify-center gap-1.5">★ ประเมินความพึงพอใจ</a>' +
+                '</div>')
+          : '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2">' +
+              (req.Survey_Done
+                ? '<span class="text-emerald-600 font-bold">✓</span> ผู้รับบริการทำแบบประเมินความพึงพอใจเรียบร้อยแล้ว'
+                : '<span class="text-amber-500 font-bold">•</span> รอผู้รับบริการทำแบบประเมินความพึงพอใจ') +
             '</div>')
       : '';
 
