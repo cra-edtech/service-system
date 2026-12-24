@@ -77,8 +77,7 @@
 
   function formatSheetsTime(val, fallback) {
     if (!val && val !== 0) return fallback || '';
-    const str = String(val).trim();
-    if (str.indexOf('1899-12-30') > -1) return '';
+    const str = String(val).trim().replace(/^'/, '');
     const hmMatch = str.match(/^(\d{1,2}):(\d{2})/);
     if (hmMatch) {
       return String(hmMatch[1]).padStart(2, '0') + ':' + hmMatch[2];
@@ -89,7 +88,6 @@
     }
     const d = new Date(str);
     if (!isNaN(d.getTime())) {
-      if (d.getUTCFullYear() === 1899) return '';
       const parts = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Bangkok',
         hour: '2-digit',
@@ -1454,14 +1452,15 @@
       e.preventDefault();
       const btn = document.getElementById('btn-submit-new-req');
       btn.disabled = true;
+      const evDateVal = document.getElementById('req-event-date')?.value || '';
       const res = await window.CRA_API.createRequest({
         services: appState.selectedServices.slice(),
         projectName: document.getElementById('req-project-name')?.value.trim(),
         priority: document.getElementById('req-priority')?.value || 'ปกติ',
         objective: document.getElementById('req-objective')?.value.trim(),
-        eventDate: document.getElementById('req-event-date')?.value || '',
-        startTime: document.getElementById('req-start-time')?.value || '09:00',
-        endTime: document.getElementById('req-end-time')?.value || '12:00',
+        eventDate: evDateVal,
+        startTime: evDateVal ? (document.getElementById('req-start-time')?.value || '09:00') : '',
+        endTime: evDateVal ? (document.getElementById('req-end-time')?.value || '12:00') : '',
         location: document.getElementById('req-location')?.value.trim() || '',
         deadline: document.getElementById('req-deadline')?.value || '',
         referenceLink: document.getElementById('req-reference-link')?.value.trim() || '',
