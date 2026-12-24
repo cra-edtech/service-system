@@ -141,6 +141,16 @@
       border-color: #3B82F6;
       box-shadow: 0 0 0 3.5px rgba(59, 130, 246, 0.25);
     }
+    /* แก้ไอคอนปฏิทินและนาฬิกาในโหมดมืดให้มองเห็นชัดเจน */
+    html.dark input[type="date"],
+    html.dark input[type="time"] {
+      color-scheme: dark;
+    }
+    html.dark input[type="date"]::-webkit-calendar-picker-indicator,
+    html.dark input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.92) brightness(1.15);
+      cursor: pointer;
+    }
 
     .btn-cra-primary {
       background: linear-gradient(135deg, #1D4ED8 0%, #1E40AF 100%);
@@ -422,8 +432,9 @@
             </div>
 
             <div class="grid grid-cols-2 sm:flex items-center gap-2.5">
-              <select id="filter-status" class="cra-input sm:w-52">
+              <select id="filter-status" class="cra-input sm:w-56">
                 <option value="ALL">ทุกสถานะ (ปกติ)</option>
+                <option value="URGENT_DUE">ใกล้ครบกำหนด (&le; 3 วัน) / เกินกำหนด</option>
                 <option value="Pending_Review">รอคัดกรอง</option>
                 <option value="Need_More_Info">ขอข้อมูลเพิ่ม</option>
                 <option value="In_Progress">กำลังดำเนินการ</option>
@@ -516,7 +527,7 @@
                   </button>
                   <button type="button" class="wizard-step-btn" data-wizard-step-btn="3">
                     <span class="wizard-step-circle" data-step-circle="3">3</span>
-                    <span class="wizard-step-label">สเปกแต่ละบริการ</span>
+                    <span class="wizard-step-label">ขอบเขตงานบริการ</span>
                   </button>
                   <button type="button" class="wizard-step-btn" data-wizard-step-btn="4">
                     <span class="wizard-step-circle" data-step-circle="4">4</span>
@@ -623,7 +634,7 @@
                     <i data-lucide="arrow-left" class="w-4 h-4"></i> ย้อนกลับ
                   </button>
                   <button type="button" id="btn-wizard-next-2" class="btn-cra-primary px-8 py-3.5 text-base font-semibold inline-flex items-center gap-2">
-                    <span>ถัดไป: ระบุสเปกแต่ละบริการ</span>
+                    <span>ถัดไป: ระบุขอบเขตงานบริการ</span>
                     <i data-lucide="arrow-right" class="w-5 h-5"></i>
                   </button>
                 </div>
@@ -631,7 +642,7 @@
 
               <div id="wizard-panel-3" class="hidden space-y-6 animate-fade-in">
                 <div class="space-y-1.5">
-                  <h3 class="text-xl font-bold text-slate-900 dark:text-white">ระบุสเปกงานของแต่ละบริการ</h3>
+                  <h3 class="text-xl font-bold text-slate-900 dark:text-white">ระบุขอบเขตงานบริการ</h3>
                   <p class="text-sm sm:text-base text-slate-500 dark:text-slate-400">กรอกรายละเอียดของทุกบริการที่ท่านเลือกไว้ด้านล่างให้ครบถ้วนก่อนกดถัดไป</p>
                 </div>
 
@@ -1054,8 +1065,33 @@
           <textarea id="resubmit-reply-note" rows="2" required placeholder="แจ้งรายละเอียดที่แก้ไขหรือแนบเพิ่มเติม..." class="cra-input"></textarea>
         </div>
         <div class="flex justify-end gap-2">
-          <button type="button" data-close-modal="resubmit-modal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">ยกเลิก</button>
+          <button type="button" data-close-modal="resubmit-modal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">ปิดหน้าต่าง</button>
           <button type="submit" id="btn-confirm-resubmit" class="btn-cra-primary px-5 py-2 text-sm">ส่งข้อมูลกลับให้คัดกรอง</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Cancel Request Modal (บังคับกรอกสาเหตุ + แยกปุ่มชัดเจนไม่สับสน) -->
+  <div id="cancel-request-modal" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="bento-card max-w-lg w-full overflow-hidden">
+      <div class="p-5 bg-rose-600 text-white flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-lg">ยืนยันการยกเลิกคำขอรับบริการ</h3>
+          <p id="cancel-modal-req-label" class="text-xs text-rose-100 mt-0.5">-</p>
+        </div>
+        <button type="button" data-close-modal="cancel-request-modal" class="p-1.5 rounded-xl bg-white/15 hover:bg-white/25" aria-label="ปิด"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="cancel-request-form" class="p-5 space-y-4">
+        <input type="hidden" id="cancel-req-id" />
+        <div>
+          <label for="cancel-req-reason" class="block text-sm font-semibold mb-1.5">สาเหตุการยกเลิกคำขอ *</label>
+          <textarea id="cancel-req-reason" rows="3" required placeholder="กรุณาระบุสาเหตุการยกเลิก เช่น เลื่อนกำหนดการจัดงาน, ยื่นคำขอซ้ำ, หรือคิวงานไม่สะดวก..." class="cra-input"></textarea>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">สาเหตุนี้จะถูกบันทึกไว้บนหน้าคำขอเพื่อตรวจสอบย้อนหลัง และแนบไปในอีเมลแจ้งเตือนผู้ที่เกี่ยวข้อง</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" data-close-modal="cancel-request-modal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">ปิดหน้าต่าง</button>
+          <button type="submit" id="btn-confirm-cancel-req" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">ยืนยันการยกเลิกคำขอ</button>
         </div>
       </form>
     </div>
@@ -1181,9 +1217,9 @@
   </div>
 
   <!-- Core Scripts -->
-  <script src="js/config.js?v=2585"></script>
-  <script src="js/api.js?v=2585"></script>
-  <script src="js/admin.js?v=2585"></script>
-  <script src="js/app.js?v=2585"></script>
+  <script src="js/config.js?v=2586"></script>
+  <script src="js/api.js?v=2586"></script>
+  <script src="js/admin.js?v=2586"></script>
+  <script src="js/app.js?v=2586"></script>
 </body>
 </html>
