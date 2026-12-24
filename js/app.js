@@ -1080,29 +1080,35 @@
 
     if (!appState.selectedServices.length) {
       tabsEl.innerHTML = '<span class="text-sm text-rose-600">กรุณากลับไปเลือกบริการในขั้นตอนที่ 1</span>';
+      ['photo', 'video', 'graphic', 'pr'].forEach(function (k) {
+        document.getElementById('fields-' + k)?.classList.add('hidden');
+      });
       return;
     }
 
-    if (appState.selectedServices.indexOf(appState.activeServiceTab) === -1) {
-      appState.activeServiceTab = appState.selectedServices[0];
-    }
+    // แสดงป้ายสรุปบริการที่เลือก (กดเพื่อเลื่อนไปยังกล่องสเปกของบริการนั้นได้ทันที)
+    tabsEl.innerHTML =
+      '<span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">กรอกสเปกครบทั้ง ' + appState.selectedServices.length + ' บริการด้านล่าง:</span>' +
+      appState.selectedServices.map(function (svc, idx) {
+        const key = getServiceKeyByName(svc);
+        return '<button type="button" data-jump-svc-field="' + escapeAttr(key) + '" class="svc-tab-btn active !py-1.5 !px-3 !text-xs">' + (idx + 1) + '. ' + window.CRA_UI.escapeHtml(svc) + '</button>';
+      }).join('');
 
-    tabsEl.innerHTML = appState.selectedServices.map(function (svc) {
-      const active = svc === appState.activeServiceTab;
-      return '<button type="button" data-svc-tab="' + escapeAttr(svc) + '" class="svc-tab-btn' + (active ? ' active' : '') + '">' + window.CRA_UI.escapeHtml(svc) + '</button>';
-    }).join('');
-
-    tabsEl.querySelectorAll('[data-svc-tab]').forEach(function (btn) {
+    tabsEl.querySelectorAll('[data-jump-svc-field]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        appState.activeServiceTab = btn.getAttribute('data-svc-tab');
-        renderWizardServiceTabs();
+        const key = btn.getAttribute('data-jump-svc-field');
+        document.getElementById('fields-' + key)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       });
     });
 
-    const activeKey = getServiceKeyByName(appState.activeServiceTab);
+    // กางกล่องกรอกสเปกของทุกบริการที่เลือกพร้อมกัน เพื่อไม่ให้ผู้ขอเผลอกดข้ามบริการที่ 2
+    const selectedKeys = appState.selectedServices.map(getServiceKeyByName).filter(Boolean);
+    const fieldsWrap = document.getElementById('fields-photo')?.parentElement;
+    if (fieldsWrap) fieldsWrap.classList.add('space-y-5');
+
     ['photo', 'video', 'graphic', 'pr'].forEach(function (k) {
       const el = document.getElementById('fields-' + k);
-      if (el) el.classList.toggle('hidden', k !== activeKey);
+      if (el) el.classList.toggle('hidden', selectedKeys.indexOf(k) === -1);
     });
   }
 
