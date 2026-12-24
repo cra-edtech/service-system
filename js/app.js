@@ -175,11 +175,13 @@
 
     renderSidebarUser();
     applyRolePermissionsToUi();
-    initWizardServiceCards();
-    initGraphicItemsDefault();
-    bindGlobalEvents();
 
-    await reloadAll();
+    // ผูก Event ปุ่มทั้งหมดก่อน เพื่อให้ทุกปุ่มใช้งานได้ทันที
+    try { bindGlobalEvents(); } catch (e) { console.error('bindGlobalEvents error:', e); }
+    try { initWizardServiceCards(); } catch (e) { console.error('initWizardServiceCards error:', e); }
+    try { initGraphicItemsDefault(); } catch (e) { console.error('initGraphicItemsDefault error:', e); }
+
+    try { await reloadAll(); } catch (e) { console.error('reloadAll error:', e); }
     switchView('requests');
     refreshIcons();
   }
