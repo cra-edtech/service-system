@@ -1290,6 +1290,82 @@
       const isMotion = mType.indexOf('เคลื่อนไหว') > -1;
 
       return (
+        '<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-purple-200/80 dark:border-purple-800/60 space-y-3">' +
+          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">' +
+            '<div class="sm:col-span-3">' +
+              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">ประเภทสื่อ</label>' +
+              '<select data-g-idx="' + idx + '" data-g-field="mediaType" class="cra-input !py-2 !text-xs">' +
+                mediaTypes.map(function (mt) { return '<option value="' + escapeAttr(mt) + '"' + (mt === mType ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(mt) + '</option>'; }).join('') +
+              '</select>' +
+            '</div>' +
+            '<div class="sm:col-span-4">' +
+              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">รูปแบบ / ช่องทาง</label>' +
+              '<select data-g-idx="' + idx + '" data-g-field="channel" class="cra-input !py-2 !text-xs">' +
+                channels.map(function (c) { return '<option value="' + escapeAttr(c) + '"' + (c === chVal ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(c) + '</option>'; }).join('') +
+              '</select>' +
+            '</div>' +
+            '<div class="sm:col-span-3">' +
+              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">ขนาด (Size)</label>' +
+              '<select data-g-idx="' + idx + '" data-g-field="size" class="cra-input !py-2 !text-xs">' +
+                sizes.map(function (sz) { return '<option value="' + escapeAttr(sz) + '"' + (sz === it.size ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(sz) + '</option>'; }).join('') +
+              '</select>' +
+            '</div>' +
+            '<div class="sm:col-span-1">' +
+              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">จำนวน</label>' +
+              '<input type="number" min="1" data-g-idx="' + idx + '" data-g-field="quantity" value="' + (it.quantity || 1) + '" class="cra-input !py-2 !text-xs text-center" />' +
+            '</div>' +
+            '<div class="sm:col-span-1 flex sm:justify-end sm:pt-4">' +
+              (appState.graphicItems.length > 1
+                ? '<button type="button" data-g-remove="' + idx + '" class="px-2.5 py-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบ</button>'
+                : '') +
+            '</div>' +
+          '</div>' +
+          (isMotion
+            ? '<div class="pt-1">' +
+                '<input type="text" data-g-idx="' + idx + '" data-g-field="duration" value="' + escapeAttr(it.duration || '') + '" placeholder="ระบุความยาวภาพเคลื่อนไหวโดยประมาณ เช่น 15 วินาที, 30 วินาที, Loop 10 วินาที" class="cra-input !py-1.5 !text-xs" />' +
+              '</div>'
+            : '') +
+        '</div>'
+      );
+    }).join('');
+
+    listEl.querySelectorAll('[data-g-idx]').forEach(function (el) {
+      const handler = function () {
+        const i = Number(el.getAttribute('data-g-idx'));
+        const f = el.getAttribute('data-g-field');
+        const target = appState.graphicItems[i];
+        if (!target) return;
+
+        if (f === 'mediaType') {
+          target.mediaType = el.value;
+          const nextChs = Object.keys(GRAPHIC_CATALOG[target.mediaType] || {});
+          target.channel = nextChs[0] || '';
+          const nextSizes = (GRAPHIC_CATALOG[target.mediaType] && GRAPHIC_CATALOG[target.mediaType][target.channel]) || [];
+          target.size = nextSizes[0] || '';
+          if (target.mediaType.indexOf('เคลื่อนไหว') === -1) target.duration = '';
+          renderGraphicItems();
+        } else if (f === 'channel') {
+          target.channel = el.value;
+          const nextSizes = (GRAPHIC_CATALOG[target.mediaType] && GRAPHIC_CATALOG[target.mediaType][target.channel]) || [];
+          target.size = nextSizes[0] || '';
+          renderGraphicItems();
+        } else if (f === 'quantity') {
+          target.quantity = Math.max(1, Number(el.value || 1));
+        } else {
+          target[f] = el.value;
+        }
+      };
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', handler);
+    });
+
+    listEl.querySelectorAll('[data-g-remove]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        appState.graphicItems.splice(Number(btn.getAttribute('data-g-remove')), 1);
+        renderGraphicItems();
+      });
+    });
+  }
+
   function renderVideoFormatSpecs() {
     const wrap = document.getElementById('video-format-specs-wrap');
     const listEl = document.getElementById('video-format-specs-list');
@@ -1621,6 +1697,11 @@
         channel: 'ภาพโซเชียล (Facebook / IG)',
         size: '1080x1350 (4:5 แนวตั้ง)',
         duration: '',
+        quantity: 1
+      });
+      renderGraphicItems();
+    });
+
     // ข้อ 11: แยกจำนวนและความยาวตามรูปแบบวิดีโอที่เลือก + แสดงกล่องสถานที่เมื่อติ๊ก "สื่อการสอน"
     document.querySelectorAll('.video-format-cb').forEach(function (cb) {
       cb.addEventListener('change', function () {
