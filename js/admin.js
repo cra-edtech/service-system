@@ -115,6 +115,49 @@
           '<div class="text-xs text-slate-500 dark:text-slate-400">' + c.sub + '</div>' +
         '</div>'
       );
+    }).join('');
+  }
+
+  function renderWorkloadMatrix(teamWorkload) {
+    const el = document.getElementById('analytics-workload-list');
+    if (!el) return;
+    if (!Array.isArray(teamWorkload) || !teamWorkload.length) {
+      el.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูลภาระงานทีม</p>';
+      return;
+    }
+
+    el.innerHTML = teamWorkload.map(function (st) {
+      const total = Math.max(1, Number(st.totalAssigned || 0));
+      const active = Number(st.activeSubtasks || 0);
+      const done = Number(st.completedSubtasks || 0);
+      const donePct = Math.round((done / total) * 100);
+      const activePct = Math.round((active / total) * 100);
+      const statusBadge = active >= 4
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">งานแน่น</span>'
+        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">สมดุล</span>';
+
+      return (
+        '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<div class="text-sm font-bold text-slate-900 dark:text-white truncate">' + window.CRA_UI.escapeHtml(st.name || '-') + '</div>' +
+              '<div class="text-[11px] text-slate-500 truncate">' + window.CRA_UI.escapeHtml(st.email || '') + '</div>' +
+            '</div>' +
+            statusBadge +
+          '</div>' +
+          '<div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">' +
+            '<div class="h-full bg-orange-500" style="width:' + activePct + '%"></div>' +
+            '<div class="h-full bg-emerald-500" style="width:' + donePct + '%"></div>' +
+          '</div>' +
+          '<div class="flex items-center justify-between text-[11px] text-slate-500">' +
+            '<span>กำลังทำ: <strong class="text-orange-600 dark:text-orange-400">' + active + ' งานย่อย</strong></span>' +
+            '<span>เสร็จแล้ว: <strong class="text-emerald-600 dark:text-emerald-400">' + done + '</strong> (รวม ' + (st.totalAssigned || 0) + ')</span>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
   function renderSatisfactionPanel(kpi, comments, staffSatisfaction, futureNeeds) {
     const barsEl = document.getElementById('analytics-satisfaction-bars');
     const commentsEl = document.getElementById('analytics-comments-list');
