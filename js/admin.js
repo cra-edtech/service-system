@@ -698,6 +698,7 @@
 
   function renderDetailedSurveyReport() {
     const rows = getFilteredSurveyRecords();
+    const stFilter = document.getElementById('filter-survey-staff')?.value || 'ALL';
     const n = rows.length;
 
     let sumSp = 0, sumQ = 0, sumSv = 0, sumOv = 0;
@@ -722,6 +723,7 @@
       (r.staffRatings || []).forEach(function (sr) {
         const name = String(sr.staffName || '').trim();
         if (!name) return;
+        if (stFilter !== 'ALL' && name !== stFilter) return;
         if (!staffMap[name]) {
           staffMap[name] = { name: name, count: 0, comm: 0, punc: 0, qual: 0, avgSum: 0, tags: {} };
         }
@@ -827,7 +829,11 @@
               '</div>' +
               (topTags.length
                 ? '<div class="flex flex-wrap gap-1">' + topTags.map(function (t) {
-                    return '<span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">' + window.CRA_UI.escapeHtml(t + ' (' + st.tags[t] + ')') + '</span>';
+                    const isImprove = String(t || '').indexOf('ควร') === 0;
+                    const tagCls = isImprove
+                      ? 'bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300';
+                    return '<span class="px-2 py-0.5 rounded-full ' + tagCls + ' text-[10px] font-medium">' + window.CRA_UI.escapeHtml(t + ' (' + st.tags[t] + ')') + '</span>';
                   }).join('') + '</div>'
                 : '') +
             '</div>'
