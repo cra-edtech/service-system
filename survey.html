@@ -31,7 +31,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=2586" />
 
   <style>
     .star-btn svg { transition: transform 0.14s ease, color 0.14s ease, fill 0.14s ease; }
@@ -178,7 +178,7 @@
           <div data-rating-group="scoreSpeed" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white">1. ความรวดเร็วและความตรงต่อเวลา</h3>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">1. ความรวดเร็วและความตรงต่อเวลา *</h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400">การตอบรับคำขอ การนัดหมาย และการส่งมอบผลงานตามกำหนด</p>
               </div>
               <span data-rating-label class="text-xs font-medium text-slate-400">กรุณาเลือกคะแนน</span>
@@ -189,7 +189,7 @@
           <div data-rating-group="scoreQuality" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white">2. คุณภาพและความสวยงามของผลงาน</h3>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">2. คุณภาพและความสวยงามของผลงาน *</h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400">ความคมชัด ความถูกต้องตามบรีฟ และความพร้อมนำไปใช้งานจริง</p>
               </div>
               <span data-rating-label class="text-xs font-medium text-slate-400">กรุณาเลือกคะแนน</span>
@@ -200,7 +200,7 @@
           <div data-rating-group="scoreService" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white">3. การประสานงานและการให้บริการ</h3>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">3. การประสานงานและการให้บริการ *</h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400">ความสุภาพ ความใส่ใจ การให้คำแนะนำ และความสะดวกในการติดต่อ</p>
               </div>
               <span data-rating-label class="text-xs font-medium text-slate-400">กรุณาเลือกคะแนน</span>
@@ -211,7 +211,7 @@
           <div data-rating-group="scoreOverall" class="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-800/60 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white">4. ความพึงพอใจในภาพรวม</h3>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">4. ความพึงพอใจในภาพรวม *</h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400">ประสบการณ์โดยรวมตั้งแต่วันยื่นคำขอจนถึงการส่งมอบผลงาน</p>
               </div>
               <span data-rating-label class="text-xs font-medium text-slate-400">กรุณาเลือกคะแนน</span>
@@ -293,8 +293,8 @@
   </footer>
 
   <!-- Scripts -->
-  <script src="js/config.js"></script>
-  <script src="js/api.js"></script>
+  <script src="js/config.js?v=2586"></script>
+  <script src="js/api.js?v=2586"></script>
 
   <script>
     (function () {
@@ -557,8 +557,13 @@
               target.scores = { communication: 0, punctuality: 0, quality: 0 };
               target.avgScore = 0;
               target.tags = [];
-              card.querySelectorAll('.star-btn').forEach(function (b) { b.classList.remove('active'); });
-              card.querySelectorAll('.tag-chip').forEach(function (b) { b.classList.remove('active-pos', 'active-imp'); });
+              target.note = '';
+              if (card) {
+                card.querySelectorAll('.star-btn').forEach(function (b) { b.classList.remove('active'); });
+                card.querySelectorAll('.tag-chip').forEach(function (b) { b.classList.remove('active-pos', 'active-imp'); });
+                const noteInp = card.querySelector('[data-staff-note-idx="' + idx + '"]');
+                if (noteInp) noteInp.value = '';
+              }
             }
           });
         });
@@ -573,75 +578,6 @@
             target.avgScore = vals.length ? Number((vals.reduce(function (a, b) { return a + b; }, 0) / vals.length).toFixed(2)) : 0;
             const card = wrap.querySelector('[data-staff-card="' + idx + '"]');
             if (card) card.classList.remove('validation-missing');
-          });
-        });
-      }
-
-      function renderStaffCards(assignedStaff) {
-        const section = document.getElementById('survey-staff-section');
-        const wrap = document.getElementById('survey-staff-cards');
-        if (!Array.isArray(assignedStaff) || !assignedStaff.length || !section || !wrap) return;
-
-        state.staffRatings = assignedStaff.map(function (st) {
-          return {
-            staffId: st.staffId || '',
-            staffName: st.staffName || 'เจ้าหน้าที่',
-            subtasks: Array.isArray(st.subtasks) ? st.subtasks : [],
-            scores: { communication: 0, punctuality: 0, quality: 0 },
-            avgScore: 0,
-            tags: [],
-            note: ''
-          };
-        });
-
-        section.classList.remove('hidden');
-        wrap.innerHTML = state.staffRatings.map(function (st, idx) {
-          const initial = (st.staffName || 'ส').charAt(0);
-          const posChips = POSITIVE_TAGS.map(function (t) {
-            return '<button type="button" class="tag-chip px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 transition" data-staff-idx="' + idx + '" data-tag-type="pos" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>';
-          }).join('');
-          const impChips = IMPROVE_TAGS.map(function (t) {
-            return '<button type="button" class="tag-chip px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 transition" data-staff-idx="' + idx + '" data-tag-type="imp" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>';
-          }).join('');
-
-          return '<div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-4">' +
-            '<div class="flex items-center gap-3">' +
-              '<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 text-white font-bold text-sm flex items-center justify-center shrink-0">' + escapeHtml(initial) + '</div>' +
-              '<div class="min-w-0">' +
-                '<div class="font-bold text-sm text-slate-900 dark:text-white truncate">' + escapeHtml(st.staffName) + '</div>' +
-                '<div class="text-xs text-slate-500 dark:text-slate-400 truncate">' + escapeHtml(st.subtasks.join(', ') || 'ทีมงานผู้รับผิดชอบ') + '</div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="space-y-2.5">' +
-              '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">' +
-                '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">การสื่อสารและอัธยาศัย</span>' +
-                '<div class="staff-star-row flex items-center gap-0.5 shrink-0" data-staff-idx="' + idx + '" data-dim="communication"></div>' +
-              '</div>' +
-              '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">' +
-                '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">ความตรงต่อเวลาและความรับผิดชอบ</span>' +
-                '<div class="staff-star-row flex items-center gap-0.5 shrink-0" data-staff-idx="' + idx + '" data-dim="punctuality"></div>' +
-              '</div>' +
-              '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">' +
-                '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">คุณภาพผลงานที่รับผิดชอบ</span>' +
-                '<div class="staff-star-row flex items-center gap-0.5 shrink-0" data-staff-idx="' + idx + '" data-dim="quality"></div>' +
-              '</div>' +
-            '</div>' +
-            '<div class="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">' +
-              '<div class="text-[11px] font-semibold text-slate-500">เลือกแท็กเพิ่มเติม (ไม่บังคับ)</div>' +
-              '<div class="flex flex-wrap gap-1.5">' + posChips + impChips + '</div>' +
-            '</div>' +
-            '<input type="text" data-staff-note-idx="' + idx + '" placeholder="หมายเหตุถึงเจ้าหน้าที่ท่านนี้ (ไม่บังคับ)" class="cra-input !py-2 !text-xs" />' +
-          '</div>';
-        }).join('');
-
-        wrap.querySelectorAll('.staff-star-row').forEach(function (row) {
-          const idx = Number(row.getAttribute('data-staff-idx'));
-          const dim = row.getAttribute('data-dim');
-          buildStarRow(row, 0, function (val) {
-            const target = state.staffRatings[idx];
-            target.scores[dim] = val;
-            const vals = [target.scores.communication, target.scores.punctuality, target.scores.quality].filter(function (v) { return v > 0; });
-            target.avgScore = vals.length ? Number((vals.reduce(function (a, b) { return a + b; }, 0) / vals.length).toFixed(2)) : 0;
           });
         });
 
