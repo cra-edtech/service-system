@@ -44,33 +44,66 @@
     return months[m - 1] + ' ' + String(y + 543).slice(-2);
   }
 
-  function populateDashboardFilters() {
-    const monthSel = document.getElementById('analytics-filter-month');
-    if (!monthSel) return;
-    const prev = monthSel.value || 'ALL';
-    const requests = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
-    const monthSet = new Set();
-    requests.forEach(function (r) {
-      const ym = String(r.Created_At || '').slice(0, 7);
-      if (ym) monthSet.add(ym);
-    });
-    if (adminState.analytics && adminState.analytics.monthlyTrends) {
-      Object.keys(adminState.analytics.monthlyTrends).forEach(function (ym) { monthSet.add(ym); });
+  /**
+   * คำนวณปีงบประมาณราชการไทย (พ.ศ.) จากวันที่ ISO: ต.ค.-ธ.ค. นับเป็นปีงบประมาณถัดไป
+   */
+  function getFiscalYearFromDate(dateStr) {
+    const s = String(dateStr || '').trim();
+    const m = s.match(/^(\d{4})-(\d{2})/);
+    if (!m) return null;
+    const yearAD = Number(m[1]);
+    const month = Number(m[2]);
+    return month >= 10 ? (yearAD + 544) : (yearAD + 543);
+  }
+
+  function matchesFiscalPeriod(dateStr, fyFilter, periodFilter) {
+    const s = String(dateStr || '').trim();
+    const m = s.match(/^(\d{4})-(\d{2})/);
+    if (!m) return fyFilter === 'ALL' && periodFilter === 'ALL';
+    const month = Number(m[2]);
+    const fy = getFiscalYearFromDate(s);
+
+    if (fyFilter !== 'ALL' && String(fy) !== String(fyFilter)) return false;
+    if (periodFilter === 'ALL') return true;
+    if (periodFilter === 'Q1') return month >= 10 && month <= 12;
+    if (periodFilter === 'Q2') return month >= 1 && month <= 3;
+    if (periodFilter === 'Q3') return month >= 4 && month <= 6;
+    if (periodFilter === 'Q4') return month >= 7 && month <= 9;
+    if (periodFilter.indexOf('M') === 0) {
+      return month === Number(periodFilter.slice(1));
     }
-    const sorted = Array.from(monthSet).sort().reverse();
-    monthSel.innerHTML = '<option value="ALL">ทุกช่วงเวลา</option>' + sorted.map(function (ym) {
-      return '<option value="' + window.CRA_UI.escapeHtml(ym) + '">' + window.CRA_UI.escapeHtml(formatThaiShortMonth(ym) + ' (' + ym + ')') + '</option>';
+    return true;
+  }
+
+  function populateDashboardFilters() {
+    const fySel = document.getElementById('analytics-filter-fy');
+    if (!fySel) return;
+    const prev = fySel.value || 'ALL';
+    const now = new Date();
+    const currentFy = (now.getMonth() + 1) >= 10 ? (now.getFullYear() + 544) : (now.getFullYear() + 543);
+    const fySet = new Set([currentFy, currentFy - 1, currentFy - 2]);
+
+    const requests = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
+    requests.forEach(function (r) {
+      const fy = getFiscalYearFromDate(r.Created_At);
+      if (fy) fySet.add(fy);
+    });
+
+    const sortedFy = Array.from(fySet).sort(function (a, b) { return b - a; });
+    fySel.innerHTML = '<option value="ALL">ทุกปีงบประมาณ</option>' + sortedFy.map(function (fy) {
+      return '<option value="' + fy + '">ปีงบประมาณ ' + fy + '</option>';
     }).join('');
-    if (prev && (prev === 'ALL' || sorted.indexOf(prev) > -1)) {
-      monthSel.value = prev;
+    if (prev && (prev === 'ALL' || sortedFy.indexOf(Number(prev)) > -1)) {
+      fySel.value = prev;
     }
   }
 
   function computeDashboardViewModel() {
     const base = adminState.analytics;
-    const monthF = document.getElementById('analytics-filter-month')?.value || 'ALL';
+    const fyF = document.getElementById('analytics-filter-fy')?.value || 'ALL';
+    const periodF = document.getElementById('analytics-filter-period')?.value || 'ALL';
     const svcF = document.getElementById('analytics-filter-service')?.value || 'ALL';
-    const isFiltered = monthF !== 'ALL' || svcF !== 'ALL';
+    const isFiltered = fyF !== 'ALL' || periodF !== 'ALL' || svcF !== 'ALL';
 
     const resetBtn = document.getElementById('btn-reset-analytics-filter');
     if (resetBtn) resetBtn.classList.toggle('hidden', !isFiltered);
@@ -80,7 +113,7 @@
     });
 
     const filteredReqs = allReqs.filter(function (r) {
-      if (monthF !== 'ALL' && String(r.Created_At || '').slice(0, 7) !== monthF) return false;
+      if (!matchesFiscalPeriod(r.Created_At, fyF, periodF)) return false;
       if (svcF !== 'ALL' && String(r.Services_List || '').indexOf(svcF) === -1) return false;
       return true;
     });
@@ -92,12 +125,20 @@
         : 'ข้อมูลทั้งหมด ' + allReqs.length + ' คำขอ';
     }
 
-    // คำนวณ Pipeline & Top Departments จาก filteredReqs
+    // คำนวณ Pipeline, Top Departments, Workload และ KPI จาก filteredReqs
     const pipeline = { Pending_Review: 0, Need_More_Info: 0, In_Progress: 0, Completed: 0 };
     const deptCounts = {};
     const serviceBreakdown = {};
     const monthlyTrends = {};
     let completedCount = 0, onTimeCount = 0, totalDays = 0;
+
+    const workloadMap = {};
+    (base.teamWorkload || []).forEach(function (st) {
+      workloadMap[st.userId] = {
+        userId: st.userId, name: st.name, email: st.email,
+        activeSubtasks: 0, completedSubtasks: 0, totalAssigned: 0
+      };
+    });
 
     filteredReqs.forEach(function (r) {
       if (pipeline[r.Status] !== undefined) pipeline[r.Status]++;
@@ -118,6 +159,16 @@
           onTimeCount++;
         }
       }
+
+      (r.Subtasks || []).forEach(function (sub) {
+        (sub.assignees || []).forEach(function (a) {
+          if (workloadMap[a.userId]) {
+            workloadMap[a.userId].totalAssigned++;
+            if (sub.status === 'Completed' || r.Status === 'Completed') workloadMap[a.userId].completedSubtasks++;
+            else workloadMap[a.userId].activeSubtasks++;
+          }
+        });
+      });
     });
 
     const topDepts = Object.keys(deptCounts)
@@ -125,14 +176,73 @@
       .sort(function (a, b) { return b.count - a.count; })
       .slice(0, 5);
 
-    const kpi = isFiltered
-      ? Object.assign({}, base.kpi, {
-          totalRequests: filteredReqs.length,
-          completedRequests: completedCount,
-          onTimeRate: completedCount > 0 ? Math.round((onTimeCount / completedCount) * 100) : 100,
-          avgTurnaroundDays: completedCount > 0 ? Number((totalDays / completedCount).toFixed(1)) : 0
+    // กรองผลแบบประเมินตามปีงบประมาณ + ช่วงเวลา + บริการด้วย
+    const allSurveys = Array.isArray(base.surveyRecords) ? base.surveyRecords : [];
+    const filteredSurveys = isFiltered
+      ? allSurveys.filter(function (sv) {
+          if (!matchesFiscalPeriod(sv.submittedAt, fyF, periodF)) return false;
+          if (svcF !== 'ALL' && String(sv.services || '').indexOf(svcF) === -1) return false;
+          return true;
         })
-      : base.kpi;
+      : allSurveys;
+
+    let kpi = base.kpi;
+    let staffSatisfaction = base.staffSatisfaction || [];
+    let recentComments = base.recentAnonymousComments || [];
+    let futureNeeds = base.futureNeeds || [];
+
+    if (isFiltered) {
+      let sSp = 0, sQ = 0, sSv = 0, sOv = 0, npsSum = 0, npsCnt = 0;
+      const stMap = {};
+      filteredSurveys.forEach(function (sv) {
+        sSp += Number(sv.scoreSpeed || 0);
+        sQ += Number(sv.scoreQuality || 0);
+        sSv += Number(sv.scoreService || 0);
+        sOv += Number(sv.scoreOverall || 0);
+        if (sv.npsScore !== null && sv.npsScore !== undefined && !isNaN(Number(sv.npsScore))) {
+          npsSum += Number(sv.npsScore);
+          npsCnt++;
+        }
+        (sv.staffRatings || []).forEach(function (sr) {
+          if (sr.notContacted) return;
+          const k = String(sr.staffId || sr.staffName || '').trim();
+          if (!k) return;
+          if (!stMap[k]) stMap[k] = { staffName: sr.staffName || k, count: 0, totalAvg: 0, tags: {} };
+          if (Number(sr.avgScore || 0) > 0) {
+            stMap[k].count++;
+            stMap[k].totalAvg += Number(sr.avgScore);
+          }
+          (sr.tags || []).forEach(function (t) { stMap[k].tags[t] = (stMap[k].tags[t] || 0) + 1; });
+        });
+      });
+      const sc = filteredSurveys.length;
+      kpi = {
+        totalRequests: filteredReqs.length,
+        completedRequests: completedCount,
+        onTimeRate: completedCount > 0 ? Math.round((onTimeCount / completedCount) * 100) : 100,
+        avgTurnaroundDays: completedCount > 0 ? Number((totalDays / completedCount).toFixed(1)) : 0,
+        surveyCount: sc,
+        avgSatisfaction: sc > 0 ? Number((sOv / sc).toFixed(2)) : 0,
+        avgNps: npsCnt > 0 ? Number((npsSum / npsCnt).toFixed(1)) : null,
+        satisfactionBreakdown: {
+          speed: sc > 0 ? Number((sSp / sc).toFixed(2)) : 0,
+          quality: sc > 0 ? Number((sQ / sc).toFixed(2)) : 0,
+          service: sc > 0 ? Number((sSv / sc).toFixed(2)) : 0,
+          overall: sc > 0 ? Number((sOv / sc).toFixed(2)) : 0
+        }
+      };
+      staffSatisfaction = Object.keys(stMap).map(function (k) {
+        const it = stMap[k];
+        return {
+          staffName: it.staffName,
+          ratingCount: it.count,
+          avgScore: it.count > 0 ? Number((it.totalAvg / it.count).toFixed(2)) : 0,
+          topTags: Object.keys(it.tags).sort(function (a, b) { return it.tags[b] - it.tags[a]; }).slice(0, 3)
+        };
+      });
+      recentComments = filteredSurveys.slice(0, 10);
+      futureNeeds = filteredSurveys.map(function (sv) { return sv.futureNeed; }).filter(Boolean).slice(0, 5);
+    }
 
     return {
       alerts: base.alerts,
@@ -140,10 +250,10 @@
       pipeline: pipeline,
       totalActive: filteredReqs.length,
       topDepts: topDepts,
-      teamWorkload: base.teamWorkload || [],
-      staffSatisfaction: base.staffSatisfaction || [],
-      recentAnonymousComments: base.recentAnonymousComments || [],
-      futureNeeds: base.futureNeeds || [],
+      teamWorkload: isFiltered ? Object.keys(workloadMap).map(function (k) { return workloadMap[k]; }) : (base.teamWorkload || []),
+      staffSatisfaction: staffSatisfaction,
+      recentAnonymousComments: recentComments,
+      futureNeeds: futureNeeds,
       serviceBreakdown: isFiltered ? serviceBreakdown : (base.serviceBreakdown || serviceBreakdown),
       monthlyTrends: isFiltered ? monthlyTrends : (base.monthlyTrends || monthlyTrends)
     };
@@ -1160,14 +1270,15 @@
     ['filter-survey-month', 'filter-survey-service', 'filter-survey-staff'].forEach(function (id) {
       document.getElementById(id)?.addEventListener('change', renderDetailedSurveyReport);
     });
-
-    ['analytics-filter-month', 'analytics-filter-service'].forEach(function (id) {
+    ['analytics-filter-fy', 'analytics-filter-period', 'analytics-filter-service'].forEach(function (id) {
       document.getElementById(id)?.addEventListener('change', renderDashboardAll);
     });
     document.getElementById('btn-reset-analytics-filter')?.addEventListener('click', function () {
-      const m = document.getElementById('analytics-filter-month');
+      const fy = document.getElementById('analytics-filter-fy');
+      const p = document.getElementById('analytics-filter-period');
       const s = document.getElementById('analytics-filter-service');
-      if (m) m.value = 'ALL';
+      if (fy) fy.value = 'ALL';
+      if (p) p.value = 'ALL';
       if (s) s.value = 'ALL';
       renderDashboardAll();
     });
