@@ -628,8 +628,9 @@
   // ==========================================================================
   // 6. Request Detail Page (2-Column Split + Timeline Drawer + Survey Button)
   // ==========================================================================
-  function renderServiceDetailsHtml(details) {
+  function renderServiceDetailsHtml(details, opts) {
     if (!details || typeof details !== 'object') return '';
+    const hideCopy = Boolean(opts && opts.hideCopyBtn);
     const blocks = [];
 
     if (details.photo) {
@@ -667,7 +668,7 @@
         '<div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 text-xs space-y-1.5">' +
           '<div class="flex items-center justify-between gap-2">' +
             '<span class="font-bold text-emerald-800 dark:text-emerald-300">รายละเอียดงานประชาสัมพันธ์</span>' +
-            (details.pr.copy ? '<button type="button" id="btn-copy-pr-caption" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">คัดลอก Caption</button>' : '') +
+            (!hideCopy && details.pr.copy ? '<button type="button" id="btn-copy-pr-caption" class="px-2 py-0.5 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">คัดลอก Caption</button>' : '') +
           '</div>' +
           (ch ? '<div>ช่องทาง: ' + window.CRA_UI.escapeHtml(ch) + '</div>' : '') +
           (details.pr.copy ? '<div class="whitespace-pre-line text-slate-700 dark:text-slate-200 pt-1">' + window.CRA_UI.escapeHtml(details.pr.copy) + '</div>' : '') +
@@ -1208,15 +1209,47 @@
     const obj = document.getElementById('req-objective')?.value.trim() || '-';
     const deadline = document.getElementById('req-deadline')?.value || '-';
     const priority = document.getElementById('req-priority')?.value || 'ปกติ';
+    const evDate = document.getElementById('req-event-date')?.value || '';
+    const startTime = document.getElementById('req-start-time')?.value || '';
+    const endTime = document.getElementById('req-end-time')?.value || '';
+    const location = document.getElementById('req-location')?.value.trim() || '';
+    const refLink = document.getElementById('req-reference-link')?.value.trim() || '';
+
+    const hasOnsite = appState.selectedServices.some(function (s) {
+      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1;
+    });
+    const evTimeStr = (startTime && endTime) ? ' (' + startTime + ' - ' + endTime + ' น.)' : (startTime ? ' (' + startTime + ' น.)' : '');
+    const details = collectServiceDetails();
+    const specsHtml = renderServiceDetailsHtml(details, { hideCopyBtn: true });
 
     el.innerHTML =
-      '<div class="bento-card p-5 space-y-3 text-sm">' +
-        '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">บริการที่เลือก</span><button type="button" data-jump-step="1" class="text-blue-700 text-xs font-semibold underline">แก้ไข</button></div>' +
-        '<div class="text-slate-700 dark:text-slate-200">' + window.CRA_UI.escapeHtml(appState.selectedServices.join(', ') || '-') + '</div>' +
-        '<div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800"><span class="font-bold text-slate-900 dark:text-white">ชื่องาน / ความเร่งด่วน</span><button type="button" data-jump-step="2" class="text-blue-700 text-xs font-semibold underline">แก้ไข</button></div>' +
-        '<div class="text-slate-700 dark:text-slate-200">' + window.CRA_UI.escapeHtml(name) + ' (' + window.CRA_UI.escapeHtml(priority) + ')</div>' +
-        '<div class="text-xs text-slate-500">กำหนดรับผลงาน: ' + window.CRA_UI.formatThaiDate(deadline) + '</div>' +
-        '<div class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">' + window.CRA_UI.escapeHtml(obj) + '</div>' +
+      '<div class="bento-card p-5 space-y-4 text-sm">' +
+        '<div class="space-y-1.5">' +
+          '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">1. บริการที่เลือก</span><button type="button" data-jump-step="1" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            appState.selectedServices.map(function (s) {
+              return '<span class="px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-semibold">' + window.CRA_UI.escapeHtml(s) + '</span>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+
+        '<div class="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">' +
+          '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">2. ข้อมูลโครงการ / กำหนดส่ง</span><button type="button" data-jump-step="2" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
+          '<div class="font-semibold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(name) + ' <span class="text-xs font-normal text-slate-500">(' + window.CRA_UI.escapeHtml(priority) + ')</span></div>' +
+          '<div class="text-xs text-slate-500">กำหนดรับผลงาน: <strong class="text-slate-700 dark:text-slate-200">' + window.CRA_UI.formatThaiDate(deadline) + '</strong></div>' +
+          (hasOnsite && (evDate || location)
+            ? '<div class="text-xs text-slate-500">วันเวลาและสถานที่: <strong class="text-slate-700 dark:text-slate-200">' + window.CRA_UI.escapeHtml((evDate ? window.CRA_UI.formatThaiDate(evDate) : '-') + evTimeStr) + '</strong>' + (location ? ' • ' + window.CRA_UI.escapeHtml(location) : '') + '</div>'
+            : '') +
+          '<div class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed pt-1">' + window.CRA_UI.escapeHtml(obj) + '</div>' +
+          (refLink
+            ? '<div class="text-xs text-slate-500 pt-1">ลิงก์ไฟล์ประกอบ: <a href="' + escapeAttr(refLink) + '" target="_blank" rel="noopener noreferrer" class="text-blue-700 dark:text-blue-400 underline break-all">' + window.CRA_UI.escapeHtml(refLink) + '</a></div>'
+            : '') +
+        '</div>' +
+
+        '<div class="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">' +
+          '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">3. สเปกของแต่ละบริการ</span><button type="button" data-jump-step="3" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
+          '<div class="space-y-2.5">' + (specsHtml || '<div class="text-xs text-slate-400">ไม่ได้ระบุสเปกเพิ่มเติม</div>') + '</div>' +
+        '</div>' +
       '</div>';
 
     el.querySelectorAll('[data-jump-step]').forEach(function (btn) {
