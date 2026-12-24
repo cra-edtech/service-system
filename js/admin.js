@@ -25,6 +25,12 @@
     }
   }
 
+  function isMeaningfulText(val) {
+    const s = String(val || '').trim();
+    if (!s) return false;
+    return !/^[-–—._/]+$/.test(s);
+  }
+
   // ==========================================================================
   // 1. EXECUTIVE ANALYTICS DASHBOARD
   // ==========================================================================
@@ -460,12 +466,12 @@
             }).join('') +
           '</div>';
       }
-
-      if (Array.isArray(futureNeeds) && futureNeeds.length) {
+      const cleanFutureNeeds = (Array.isArray(futureNeeds) ? futureNeeds : []).filter(isMeaningfulText);
+      if (cleanFutureNeeds.length) {
         html +=
           '<div class="pt-2 text-xs text-slate-600 dark:text-slate-300">' +
             '<span class="font-bold text-slate-500">บริการที่ผู้รับบริการอยากให้เพิ่ม: </span>' +
-            window.CRA_UI.escapeHtml(futureNeeds.join(', ')) +
+            window.CRA_UI.escapeHtml(cleanFutureNeeds.join(', ')) +
           '</div>';
       }
 
@@ -474,13 +480,13 @@
 
     if (commentsEl) {
       const meaningful = (comments || []).filter(function (c) {
-        return String(c.comment || '').trim() || String(c.strengthNote || '').trim();
+        return isMeaningfulText(c.comment) || isMeaningfulText(c.strengthNote);
       });
       if (!meaningful.length) {
         commentsEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อความข้อเสนอแนะเพิ่มเติมจากผู้ประเมิน</p>';
       } else {
         commentsEl.innerHTML = meaningful.map(function (c) {
-          const text = String(c.comment || '').trim() || String(c.strengthNote || '').trim();
+          const text = isMeaningfulText(c.comment) ? String(c.comment).trim() : String(c.strengthNote).trim();
           return (
             '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 text-xs space-y-1">' +
               '<div class="flex items-center justify-between gap-2">' +
@@ -833,19 +839,22 @@
     // 5. Anonymous Feedback List
     const fbEl = document.getElementById('survey-report-feedback-list');
     if (fbEl) {
-      if (!rows.length) {
-        fbEl.innerHTML = '<p class="text-xs text-slate-400">ไม่พบรายการแบบประเมินในช่วงที่เลือก</p>';
+      const feedbackRows = rows.filter(function (r) {
+        return isMeaningfulText(r.strengthNote) || isMeaningfulText(r.comment) || isMeaningfulText(r.futureNeed);
+      });
+      if (!feedbackRows.length) {
+        fbEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อความข้อเสนอแนะเพิ่มเติมในช่วงที่เลือก</p>';
       } else {
-        fbEl.innerHTML = rows.map(function (r) {
+        fbEl.innerHTML = feedbackRows.map(function (r) {
           return (
             '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-xs space-y-1.5">' +
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<span class="font-bold text-blue-700 dark:text-blue-400">' + window.CRA_UI.escapeHtml(r.services || 'บริการสื่อดิจิทัล') + '</span>' +
                 '<span class="font-bold text-amber-500">★ ' + r.scoreOverall + '/5' + (r.npsScore !== null ? ' • NPS ' + r.npsScore : '') + '</span>' +
               '</div>' +
-              (r.strengthNote ? '<div><strong class="text-emerald-700 dark:text-emerald-400">ประทับใจ:</strong> ' + window.CRA_UI.escapeHtml(r.strengthNote) + '</div>' : '') +
-              (r.comment ? '<div><strong class="text-slate-700 dark:text-slate-300">ข้อเสนอแนะ:</strong> ' + window.CRA_UI.escapeHtml(r.comment) + '</div>' : '') +
-              (r.futureNeed ? '<div><strong class="text-blue-700 dark:text-blue-300">อยากให้เพิ่มบริการ:</strong> ' + window.CRA_UI.escapeHtml(r.futureNeed) + '</div>' : '') +
+              (isMeaningfulText(r.strengthNote) ? '<div><strong class="text-emerald-700 dark:text-emerald-400">ประทับใจ:</strong> ' + window.CRA_UI.escapeHtml(String(r.strengthNote).trim()) + '</div>' : '') +
+              (isMeaningfulText(r.comment) ? '<div><strong class="text-slate-700 dark:text-slate-300">ข้อเสนอแนะ:</strong> ' + window.CRA_UI.escapeHtml(String(r.comment).trim()) + '</div>' : '') +
+              (isMeaningfulText(r.futureNeed) ? '<div><strong class="text-blue-700 dark:text-blue-300">อยากให้เพิ่มบริการ:</strong> ' + window.CRA_UI.escapeHtml(String(r.futureNeed).trim()) + '</div>' : '') +
               '<div class="text-[11px] text-slate-400">ไม่ระบุตัวตน (PDPA) • ' + window.CRA_UI.formatThaiDate(r.submittedAt) + '</div>' +
             '</div>'
           );
