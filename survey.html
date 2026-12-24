@@ -66,6 +66,10 @@
       color: #FDBA74;
       border-color: #F97316;
     }
+    .validation-missing {
+      border-color: #E11D48 !important;
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.18) !important;
+    }
   </style>
 </head>
 <body data-page="survey" class="bg-cra-mesh min-h-screen flex flex-col">
@@ -216,13 +220,13 @@
           </div>
 
           <!-- NPS 0-10 -->
-          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
+          <div id="nps-card" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-bold text-slate-900 dark:text-white">5. โอกาสที่ท่านจะแนะนำบริการ CRA EdTech ให้แก่หน่วยงานอื่น (NPS)</h3>
+                <h3 class="text-sm font-bold text-slate-900 dark:text-white">5. โอกาสที่ท่านจะแนะนำบริการ CRA EdTech ให้แก่หน่วยงานอื่น (NPS) *</h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400">0 = ไม่แนะนำเลย, 10 = แนะนำอย่างยิ่ง</p>
               </div>
-              <span id="nps-label" class="text-xs font-semibold text-blue-700 dark:text-blue-300">ยังไม่เลือก</span>
+              <span id="nps-label" class="text-xs font-semibold text-blue-700 dark:text-blue-300">กรุณาเลือกคะแนน</span>
             </div>
             <div id="nps-buttons" class="grid grid-cols-6 sm:grid-cols-11 gap-1.5"></div>
           </div>
@@ -395,6 +399,7 @@
           const row = group.querySelector('.star-row');
           buildStarRow(row, state.scores[key], function (val) {
             state.scores[key] = val;
+            group.classList.remove('validation-missing');
             if (label) {
               label.textContent = STAR_LABELS[val];
               label.className = 'text-xs font-semibold text-amber-600 dark:text-amber-400';
@@ -406,6 +411,7 @@
       function initNpsButtons() {
         const wrap = document.getElementById('nps-buttons');
         const label = document.getElementById('nps-label');
+        const card = document.getElementById('nps-card');
         if (!wrap) return;
         wrap.innerHTML = Array.from({ length: 11 }, function (_, i) {
           return '<button type="button" data-nps="' + i + '" class="nps-btn py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">' + i + '</button>';
@@ -414,6 +420,7 @@
           btn.addEventListener('click', function () {
             const val = Number(btn.getAttribute('data-nps'));
             state.npsScore = val;
+            if (card) card.classList.remove('validation-missing');
             wrap.querySelectorAll('.nps-btn').forEach(function (b) {
               b.classList.toggle('active', Number(b.getAttribute('data-nps')) === val);
             });
@@ -445,9 +452,10 @@
         wrap.innerHTML = keys.map(function (k) {
           const meta = SERVICE_CRITERIA[k];
           state.serviceScores[k] = state.serviceScores[k] || {};
-          return '<div class="p-4 rounded-2xl border ' + meta.color + ' space-y-3">' +
-            '<div class="text-sm font-bold text-slate-900 dark:text-white">' + meta.title + '</div>' +
+          return '<div data-svc-card="' + k + '" class="p-4 rounded-2xl border ' + meta.color + ' space-y-3">' +
+            '<div class="text-sm font-bold text-slate-900 dark:text-white">' + meta.title + ' *</div>' +
             meta.items.map(function (it) {
+              state.serviceScores[k][it.key] = 0;
               return '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">' +
                 '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">' + it.label + '</span>' +
                 '<div class="svc-star-row flex items-center gap-0.5 shrink-0" data-svc-key="' + k + '" data-item-key="' + it.key + '"></div>' +
@@ -461,6 +469,110 @@
           const ik = row.getAttribute('data-item-key');
           buildStarRow(row, 0, function (val) {
             state.serviceScores[sk][ik] = val;
+            const card = wrap.querySelector('[data-svc-card="' + sk + '"]');
+            if (card) card.classList.remove('validation-missing');
+          });
+        });
+      }
+
+      function renderStaffCards(assignedStaff) {
+        const section = document.getElementById('survey-staff-section');
+        const wrap = document.getElementById('survey-staff-cards');
+        if (!Array.isArray(assignedStaff) || !assignedStaff.length || !section || !wrap) return;
+
+        state.staffRatings = assignedStaff.map(function (st) {
+          return {
+            staffId: st.staffId || '',
+            staffName: st.staffName || 'เจ้าหน้าที่',
+            subtasks: Array.isArray(st.subtasks) ? st.subtasks : [],
+            notContacted: false,
+            scores: { communication: 0, punctuality: 0, quality: 0 },
+            avgScore: 0,
+            tags: [],
+            note: ''
+          };
+        });
+
+        section.classList.remove('hidden');
+        wrap.innerHTML = state.staffRatings.map(function (st, idx) {
+          const initial = (st.staffName || 'ส').charAt(0);
+          const posChips = POSITIVE_TAGS.map(function (t) {
+            return '<button type="button" class="tag-chip px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 transition" data-staff-idx="' + idx + '" data-tag-type="pos" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>';
+          }).join('');
+          const impChips = IMPROVE_TAGS.map(function (t) {
+            return '<button type="button" class="tag-chip px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] text-slate-600 dark:text-slate-300 transition" data-staff-idx="' + idx + '" data-tag-type="imp" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>';
+          }).join('');
+
+          return '<div data-staff-card="' + idx + '" class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-4">' +
+            '<div class="flex flex-wrap items-center justify-between gap-3">' +
+              '<div class="flex items-center gap-3 min-w-0">' +
+                '<div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 text-white font-bold text-sm flex items-center justify-center shrink-0">' + escapeHtml(initial) + '</div>' +
+                '<div class="min-w-0">' +
+                  '<div class="font-bold text-sm text-slate-900 dark:text-white truncate">' + escapeHtml(st.staffName) + ' *</div>' +
+                  '<div class="text-xs text-slate-500 dark:text-slate-400 truncate">' + escapeHtml(st.subtasks.join(', ') || 'ทีมงานผู้รับผิดชอบ') + '</div>' +
+                '</div>' +
+              '</div>' +
+              '<label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer shrink-0">' +
+                '<input type="checkbox" class="staff-na-cb w-4 h-4 rounded text-blue-700" data-staff-idx="' + idx + '" />' +
+                '<span>ไม่ได้ติดต่อโดยตรง (N/A)</span>' +
+              '</label>' +
+            '</div>' +
+            '<div data-staff-rating-body="' + idx + '" class="space-y-4 transition-opacity">' +
+              '<div class="space-y-2.5">' +
+                '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">' +
+                  '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">การสื่อสารและอัธยาศัย</span>' +
+                  '<div class="staff-star-row flex items-center gap-0.5 shrink-0" data-staff-idx="' + idx + '" data-dim="communication"></div>' +
+                '</div>' +
+                '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">' +
+                  '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">ความตรงต่อเวลาและความรับผิดชอบ</span>' +
+                  '<div class="staff-star-row flex items-center gap-0.5 shrink-0" data-staff-idx="' + idx + '" data-dim="punctuality"></div>' +
+                '</div>' +
+                '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">' +
+                  '<span class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">คุณภาพผลงานที่รับผิดชอบ</span>' +
+                  '<div class="staff-star-row flex items-center gap-0.5 shrink-0" data-staff-idx="' + idx + '" data-dim="quality"></div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">' +
+                '<div class="text-[11px] font-semibold text-slate-500">เลือกแท็กเพิ่มเติม (ไม่บังคับ)</div>' +
+                '<div class="flex flex-wrap gap-1.5">' + posChips + impChips + '</div>' +
+              '</div>' +
+              '<input type="text" data-staff-note-idx="' + idx + '" placeholder="หมายเหตุถึงเจ้าหน้าที่ท่านนี้ (ไม่บังคับ)" class="cra-input !py-2 !text-xs" />' +
+            '</div>' +
+          '</div>';
+        }).join('');
+
+        wrap.querySelectorAll('.staff-na-cb').forEach(function (cb) {
+          cb.addEventListener('change', function () {
+            const idx = Number(cb.getAttribute('data-staff-idx'));
+            const target = state.staffRatings[idx];
+            const card = wrap.querySelector('[data-staff-card="' + idx + '"]');
+            const body = wrap.querySelector('[data-staff-rating-body="' + idx + '"]');
+            target.notContacted = cb.checked;
+            if (card) card.classList.remove('validation-missing');
+            if (body) {
+              body.classList.toggle('opacity-40', cb.checked);
+              body.classList.toggle('pointer-events-none', cb.checked);
+            }
+            if (cb.checked) {
+              target.scores = { communication: 0, punctuality: 0, quality: 0 };
+              target.avgScore = 0;
+              target.tags = [];
+              card.querySelectorAll('.star-btn').forEach(function (b) { b.classList.remove('active'); });
+              card.querySelectorAll('.tag-chip').forEach(function (b) { b.classList.remove('active-pos', 'active-imp'); });
+            }
+          });
+        });
+
+        wrap.querySelectorAll('.staff-star-row').forEach(function (row) {
+          const idx = Number(row.getAttribute('data-staff-idx'));
+          const dim = row.getAttribute('data-dim');
+          buildStarRow(row, 0, function (val) {
+            const target = state.staffRatings[idx];
+            target.scores[dim] = val;
+            const vals = [target.scores.communication, target.scores.punctuality, target.scores.quality].filter(function (v) { return v > 0; });
+            target.avgScore = vals.length ? Number((vals.reduce(function (a, b) { return a + b; }, 0) / vals.length).toFixed(2)) : 0;
+            const card = wrap.querySelector('[data-staff-card="' + idx + '"]');
+            if (card) card.classList.remove('validation-missing');
           });
         });
       }
@@ -622,12 +734,71 @@
 
         document.getElementById('anonymous-survey-form')?.addEventListener('submit', async function (e) {
           e.preventDefault();
-          const missing = ['scoreSpeed', 'scoreQuality', 'scoreService', 'scoreOverall'].some(function (k) {
-            return !state.scores[k];
+          let firstMissingEl = null;
+          let missingMsg = '';
+
+          // 1. ตรวจคะแนนภาพรวม 4 ข้อ
+          ['scoreSpeed', 'scoreQuality', 'scoreService', 'scoreOverall'].forEach(function (k) {
+            const el = document.querySelector('[data-rating-group="' + k + '"]');
+            if (!state.scores[k]) {
+              if (el) el.classList.add('validation-missing');
+              if (!firstMissingEl) {
+                firstMissingEl = el;
+                missingMsg = 'กรุณาให้คะแนนความพึงพอใจภาพรวมครบทั้ง 4 ข้อ';
+              }
+            } else if (el) {
+              el.classList.remove('validation-missing');
+            }
           });
-          if (missing) {
+
+          // 2. ตรวจคะแนน NPS (0-10)
+          const npsCard = document.getElementById('nps-card');
+          if (state.npsScore === '' || state.npsScore === null || state.npsScore === undefined) {
+            if (npsCard) npsCard.classList.add('validation-missing');
+            if (!firstMissingEl) {
+              firstMissingEl = npsCard;
+              missingMsg = 'กรุณาเลือกคะแนนโอกาสแนะนำบริการ (NPS 0-10)';
+            }
+          } else if (npsCard) {
+            npsCard.classList.remove('validation-missing');
+          }
+
+          // 3. ตรวจคะแนนเฉพาะบริการที่ได้รับ (ส่วนที่ 2)
+          Object.keys(state.serviceScores).forEach(function (sk) {
+            const svcObj = state.serviceScores[sk] || {};
+            const incomplete = Object.keys(svcObj).some(function (ik) { return !svcObj[ik]; });
+            const card = document.querySelector('[data-svc-card="' + sk + '"]');
+            if (incomplete) {
+              if (card) card.classList.add('validation-missing');
+              if (!firstMissingEl) {
+                firstMissingEl = card;
+                missingMsg = 'กรุณาให้คะแนนคุณภาพเฉพาะบริการให้ครบทุกข้อ';
+              }
+            } else if (card) {
+              card.classList.remove('validation-missing');
+            }
+          });
+
+          // 4. ตรวจคะแนนเจ้าหน้าที่รายบุคคล (ส่วนที่ 3: ต้องครบ 3 มิติ หรือเลือก N/A)
+          state.staffRatings.forEach(function (st, idx) {
+            const card = document.querySelector('[data-staff-card="' + idx + '"]');
+            const sc = st.scores || {};
+            const incomplete = !st.notContacted && (!sc.communication || !sc.punctuality || !sc.quality);
+            if (incomplete) {
+              if (card) card.classList.add('validation-missing');
+              if (!firstMissingEl) {
+                firstMissingEl = card;
+                missingMsg = 'กรุณาประเมินเจ้าหน้าที่ให้ครบทุกท่าน (หรือติ๊ก "ไม่ได้ติดต่อโดยตรง (N/A)")';
+              }
+            } else if (card) {
+              card.classList.remove('validation-missing');
+            }
+          });
+
+          if (firstMissingEl) {
+            firstMissingEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
             if (window.CRA_UI && window.CRA_UI.showToast) {
-              window.CRA_UI.showToast('กรุณาให้คะแนนความพึงพอใจภาพรวมครบทั้ง 4 ข้อ', 'warning');
+              window.CRA_UI.showToast(missingMsg, 'warning');
             }
             return;
           }
