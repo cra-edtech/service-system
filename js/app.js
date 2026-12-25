@@ -1274,6 +1274,7 @@
     });
     document.getElementById('onsite-schedule-section')?.classList.toggle('hidden', !hasOnsite);
     document.getElementById('online-only-notice')?.classList.toggle('hidden', hasOnsite || appState.selectedServices.length === 0);
+    updateDeadlinePickerConstraints();
     if (hasOnsite) {
       if (!appState.eventSchedules.length) initEventSchedulesDefault();
       if (hasStudioOnly) {
@@ -1286,7 +1287,10 @@
         });
         if (changed) renderEventSchedules();
       }
+      // บังคับวาดปฏิทินใหม่ทุกครั้งที่เข้าขั้นที่ 2 เพื่อให้สีแดง/สีส้มตรงกับบริการที่เลือก
+      redrawScheduleCalendars();
       evaluateScheduleConflicts();
+      loadBusySlots();
     }
   }
 
@@ -1295,7 +1299,15 @@
       if (window.CRA_API && typeof window.CRA_API.request === 'function' && !window.CRA_API.isDemoMode()) {
         const res = await window.CRA_API.request('getBusySlots', {}, true);
         if (res && res.success) {
-          appState.busySlots = res.slots || [];
+          appState.busySlots = (res.slots || []).map(function (sl) {
+            return {
+              date: formatSheetsDate(sl.date),
+              startTime: formatSheetsTime(sl.startTime, '09:00'),
+              endTime: formatSheetsTime(sl.endTime, '12:00'),
+              isStudio: Boolean(sl.isStudio),
+              assignedStaffIds: Array.isArray(sl.assignedStaffIds) ? sl.assignedStaffIds : []
+            };
+          }).filter(function (sl) { return Boolean(sl.date); });
           appState.totalStaffCount = Number(res.totalStaff || 0);
           redrawScheduleCalendars();
           evaluateScheduleConflicts();
@@ -1307,9 +1319,10 @@
     }
     const fallbackSlots = [];
     (appState.requests || []).forEach(function (r) {
-      if (r.Status !== 'In_Progress') return;
+      if (r.Status === 'Cancelled' || r.Status === 'Completed') return;
       const svcStr = String(r.Services_List || '');
-      const isStudio = svcStr.indexOf('สตูดิโอ') > -1;
+      const isStudio = svcStr.indexOf('สตูดิโอ') > -1 || (r.Service_Details && r.Service_Details.video && String(r.Service_Details.video.eduLocation || '').indexOf('สตูดิโอ') > -1);
+      // ทุกบริการที่นัดวัน-เวลาลงพื้นที่ ใช้กฎล็อกคิวทันทีตั้งแต่ยื่นจอง (Pending_Review / Need_More_Info / In_Progress)
       const staffSet = {};
       (r.Subtasks || []).forEach(function (sub) {
         (sub.assignees || []).forEach(function (a) {
@@ -1354,6 +1367,43 @@
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
+  function getGraphicMinDeadlineIso() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + 7);
+    return formatDateObjToIso(d);
+  }
+
+  function hasGraphicServiceSelected() {
+    return appState.selectedServices.some(function (s) {
+      return s.indexOf('กราฟิก') > -1;
+    });
+  }
+
+  function updateDeadlinePickerConstraints() {
+    const el = document.getElementById('req-deadline');
+    const hintEl = document.getElementById('req-deadline-leadtime-hint');
+    const needGraphicLead = hasGraphicServiceSelected();
+    const minIso = needGraphicLead ? getGraphicMinDeadlineIso() : null;
+
+    if (el && el._flatpickr) {
+      el._flatpickr.set('minDate', minIso);
+      const curVal = formatSheetsDate(el.value);
+      if (minIso && curVal && curVal < minIso) {
+        el._flatpickr.clear();
+      }
+    }
+    if (hintEl) {
+      if (needGraphicLead) {
+        hintEl.textContent = 'บริการผลิตสื่อกราฟิกต้องกำหนดวันรับผลงานล่วงหน้าอย่างน้อย 7 วัน (เลือกได้เร็วสุดวันที่ ' + formatDateDMY(minIso) + ')';
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.textContent = '';
+        hintEl.classList.add('hidden');
+      }
+    }
+  }
+
   function isTimeOverlapLocal(s1, e1, s2, e2) {
     const a1 = timeToMinutesLocal(s1 || '09:00');
     const b1 = Math.max(a1 + 30, timeToMinutesLocal(e1 || '12:00'));
@@ -1385,40 +1435,20 @@
     const empty = { status: 'available', blockedRanges: [], morningFree: true, afternoonFree: true };
     if (!isoDate) return empty;
 
-    const reqInfo = getCurrentScheduleRequirements();
     const daySlots = (appState.busySlots || []).filter(function (sl) { return sl.date === isoDate; });
     if (!daySlots.length) return empty;
 
     // ตรวจสอบทีละช่วง 30 นาที ตั้งแต่ 08:30 ถึง 16:30 (510 - 990 นาที)
+    // ใช้กฎเดียวกันทุกบริการ: ช่วงเวลาใดมีคิวงานจองอยู่แล้ว ให้ถือว่าไม่ว่างทันที
     const blockedIntervals = [];
     for (let m = 510; m < 990; m += 30) {
       const segStart = m;
       const segEnd = m + 30;
-      let isBlocked = false;
-
-      if (reqInfo.reqUsesStudio) {
-        const hitStudio = daySlots.some(function (sl) {
-          if (!sl.isStudio) return false;
-          const a = timeToMinutesLocal(sl.startTime || '09:00');
-          const b = Math.max(a + 30, timeToMinutesLocal(sl.endTime || '12:00'));
-          return segStart < b && a < segEnd;
-        });
-        if (hitStudio) isBlocked = true;
-      }
-
-      if (!isBlocked && reqInfo.reqNeedsCrew && reqInfo.totalStaff > 0) {
-        const busyStaffSet = {};
-        daySlots.forEach(function (sl) {
-          const a = timeToMinutesLocal(sl.startTime || '09:00');
-          const b = Math.max(a + 30, timeToMinutesLocal(sl.endTime || '12:00'));
-          if (segStart < b && a < segEnd) {
-            (sl.assignedStaffIds || []).forEach(function (sid) { busyStaffSet[sid] = true; });
-          }
-        });
-        if (Object.keys(busyStaffSet).length >= reqInfo.totalStaff) {
-          isBlocked = true;
-        }
-      }
+      const isBlocked = daySlots.some(function (sl) {
+        const a = timeToMinutesLocal(sl.startTime || '09:00');
+        const b = Math.max(a + 30, timeToMinutesLocal(sl.endTime || '12:00'));
+        return segStart < b && a < segEnd;
+      });
 
       if (isBlocked) {
         if (blockedIntervals.length && blockedIntervals[blockedIntervals.length - 1].end === segStart) {
@@ -1468,6 +1498,13 @@
   function redrawScheduleCalendars() {
     document.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
       if (inp._flatpickr) {
+        // อัปเดตเงื่อนไข disable และวาดวันสีแดง/สีส้มใหม่ทุกครั้ง
+        inp._flatpickr.set('disable', [
+          function (dateObj) {
+            const iso = formatDateObjToIso(dateObj);
+            return getDayAvailability(iso).status === 'full';
+          }
+        ]);
         inp._flatpickr.redraw();
       }
     });
@@ -1554,6 +1591,10 @@
               dayElem.title = 'ไม่ว่างช่วง ' + busyText + ' (' + freePart + ')';
             }
           },
+          onOpen: function (_selectedDates, _dateStr, fp) {
+            // รีเฟรชสถานะวันว่าง/เต็มทุกครั้งที่เปิดปฏิทิน
+            fp.redraw();
+          },
           onChange: function (_selectedDates, dateStr) {
             if (appState.eventSchedules[i]) {
               appState.eventSchedules[i].date = dateStr || '';
@@ -1568,13 +1609,15 @@
     listEl.querySelectorAll('[data-sc-idx]').forEach(function (el) {
       const f = el.getAttribute('data-sc-field');
       if (f === 'date' && typeof window.flatpickr === 'function') return;
-      el.addEventListener(el.type === 'time' ? 'change' : 'input', function () {
+      const syncField = function () {
         const i = Number(el.getAttribute('data-sc-idx'));
         if (appState.eventSchedules[i]) {
           appState.eventSchedules[i][f] = el.value;
           if (f === 'startTime' || f === 'endTime' || f === 'date') evaluateScheduleConflicts();
         }
-      });
+      };
+      el.addEventListener('input', syncField);
+      if (el.type === 'time') el.addEventListener('change', syncField);
     });
 
     listEl.querySelectorAll('[data-sc-remove]').forEach(function (btn) {
@@ -1618,23 +1661,19 @@
       });
 
       let rowHasConflict = false;
-      if (reqInfo.reqUsesStudio) {
-        const studioHit = overlapping.find(function (sl) { return sl.isStudio; });
-        if (studioHit) {
-          rowHasConflict = true;
-          messages.push('ห้องสตูดิโอไม่ว่างในวันที่ ' + formatDateDMY(sc.date) + ' เวลา ' + studioHit.startTime + '-' + studioHit.endTime + ' น. (กรุณาเปลี่ยนช่วงเวลาหรือเลือกวันอื่น)');
-        }
+      // ตรวจสอบการเลือกวัน-เวลาซ้ำกันเองในฟอร์มหลายวัน
+      const selfOverlap = appState.eventSchedules.some(function (other, oIdx) {
+        return oIdx !== idx && other.date && other.date === sc.date && isTimeOverlapLocal(sc.startTime, sc.endTime, other.startTime, other.endTime);
+      });
+      if (selfOverlap) {
+        rowHasConflict = true;
+        messages.push('วันจัดกิจกรรมที่ ' + (idx + 1) + ' (' + formatDateDMY(sc.date) + ' เวลา ' + sc.startTime + '-' + sc.endTime + ' น.) มีช่วงเวลาซ้ำซ้อนกับรายการอื่นในคำขอเดียวกัน');
       }
 
-      if (reqInfo.reqNeedsCrew && totalStaff > 0) {
-        const busyStaffSet = {};
-        overlapping.forEach(function (sl) {
-          (sl.assignedStaffIds || []).forEach(function (sid) { busyStaffSet[sid] = true; });
-        });
-        if (Object.keys(busyStaffSet).length >= totalStaff) {
-          rowHasConflict = true;
-          messages.push('คิวเจ้าหน้าที่ไม่ว่างในวันที่ ' + formatDateDMY(sc.date) + ' เวลา ' + sc.startTime + '-' + sc.endTime + ' น. (กรุณาเปลี่ยนช่วงเวลาหรือเลือกวันอื่น)');
-        }
+      if (overlapping.length > 0) {
+        rowHasConflict = true;
+        const firstHit = overlapping[0];
+        messages.push('คิวงานไม่ว่างในวันที่ ' + formatDateDMY(sc.date) + ' เวลา ' + firstHit.startTime + '-' + firstHit.endTime + ' น. (กรุณาเปลี่ยนช่วงเวลาหรือเลือกวันอื่น)');
       }
 
       // แสดงแถบแจ้งเตือนรายวัน (เช้าไม่ว่าง/บ่ายว่าง + ปุ่มลัดสลับช่วงเวลา)
@@ -2238,6 +2277,17 @@
           return;
         }
       }
+      if (hasGraphicServiceSelected()) {
+        const dlEl = document.getElementById('req-deadline');
+        const dlVal = dlEl && dlEl._flatpickr
+          ? formatSheetsDate(dlEl._flatpickr.selectedDates[0] || dlEl.value)
+          : formatSheetsDate(dlEl ? dlEl.value : '');
+        const minIso = getGraphicMinDeadlineIso();
+        if (!dlVal || dlVal < minIso) {
+          window.CRA_UI.showToast('บริการผลิตสื่อกราฟิกต้องกำหนดวันรับผลงานล่วงหน้าอย่างน้อย 7 วัน (เร็วสุดวันที่ ' + formatDateDMY(minIso) + ')', 'warning');
+          return;
+        }
+      }
       goToWizardStep(3);
     });
     document.getElementById('btn-add-schedule-row')?.addEventListener('click', function () {
@@ -2304,6 +2354,18 @@
         window.CRA_UI.showToast('ไม่สามารถส่งคำขอได้ เนื่องจากคิวห้องสตูดิโอหรือเจ้าหน้าที่เต็มในช่วงเวลาที่เลือก', 'error');
         goToWizardStep(2);
         return;
+      }
+      if (hasGraphicServiceSelected()) {
+        const dlEl = document.getElementById('req-deadline');
+        const dlVal = dlEl && dlEl._flatpickr
+          ? formatSheetsDate(dlEl._flatpickr.selectedDates[0] || dlEl.value)
+          : formatSheetsDate(dlEl ? dlEl.value : '');
+        const minIso = getGraphicMinDeadlineIso();
+        if (!dlVal || dlVal < minIso) {
+          window.CRA_UI.showToast('บริการผลิตสื่อกราฟิกต้องกำหนดวันรับผลงานล่วงหน้าอย่างน้อย 7 วัน (เร็วสุดวันที่ ' + formatDateDMY(minIso) + ')', 'warning');
+          goToWizardStep(2);
+          return;
+        }
       }
       const btn = document.getElementById('btn-submit-new-req');
       if (btn) btn.disabled = true;
