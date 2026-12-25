@@ -43,11 +43,32 @@
 
   <!-- Embedded Core Styles & Dark Mode Date/Time Fix (ป้องกันหน้าเว็บพังและปรับขนาดตัวอักษรให้อ่านสบายตา) -->
   <style>
-    html { font-size: 16px; }
+    /* ขยายฐานตัวอักษรทั้งระบบให้เหมาะกับฟอนต์ไทย (ChulabhornLikit / Sarabun) */
+    html { font-size: 18px; }
+    @media (max-width: 640px) {
+      html { font-size: 16.5px; }
+    }
     body {
       font-family: 'ChulabhornLikitText', 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 15px;
+      font-size: 1rem;
       line-height: 1.65;
+    }
+    /* ปรับขั้นต่ำของคลาสตัวอักษรขนาดเล็กทั้งหมดให้อ่านง่ายชัดเจน */
+    .text-\[10px\],
+    .text-\[11px\] {
+      font-size: 0.82rem !important;
+      line-height: 1.45 !important;
+    }
+    .text-xs {
+      font-size: 0.88rem !important;
+      line-height: 1.5 !important;
+    }
+    .text-sm {
+      font-size: 0.96rem !important;
+      line-height: 1.55 !important;
+    }
+    #detail-page-body {
+      font-size: 1rem;
     }
     .bg-cra-mesh {
       background:
@@ -84,8 +105,8 @@
       border: 1.5px solid #CBD5E1;
       background-color: #FFFFFF;
       color: #0F172A;
-      padding: 0.68rem 0.95rem;
-      font-size: 0.95rem;
+      padding: 0.72rem 1rem;
+      font-size: 1rem;
       line-height: 1.5;
       transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
     }
@@ -138,6 +159,45 @@
       background: #2563EB;
       border-color: #2563EB;
       color: #FFFFFF;
+    }
+    /* สีสถานะคิวว่าง/เต็มบนปฏิทิน Flatpickr */
+    .flatpickr-day.cra-day-full,
+    .flatpickr-day.cra-day-full.flatpickr-disabled,
+    .flatpickr-day.cra-day-full:hover {
+      background: #FEE2E2 !important;
+      border-color: #FCA5A5 !important;
+      color: #B91C1C !important;
+      font-weight: 700;
+      text-decoration: line-through;
+      cursor: not-allowed !important;
+      opacity: 1 !important;
+    }
+    html.dark .flatpickr-day.cra-day-full,
+    html.dark .flatpickr-day.cra-day-full.flatpickr-disabled,
+    html.dark .flatpickr-day.cra-day-full:hover {
+      background: rgba(185, 28, 28, 0.35) !important;
+      border-color: #EF4444 !important;
+      color: #FCA5A5 !important;
+    }
+    .flatpickr-day.cra-day-partial {
+      background: #FEF3C7 !important;
+      border-color: #FCD34D !important;
+      color: #B45309 !important;
+      font-weight: 700;
+    }
+    .flatpickr-day.cra-day-partial:hover {
+      background: #FDE68A !important;
+      border-color: #F59E0B !important;
+    }
+    html.dark .flatpickr-day.cra-day-partial {
+      background: rgba(180, 83, 9, 0.32) !important;
+      border-color: #F59E0B !important;
+      color: #FDE68A !important;
+    }
+    .flatpickr-day.cra-day-partial.selected {
+      background: #2563EB !important;
+      border-color: #2563EB !important;
+      color: #FFFFFF !important;
     }
     .btn-cra-primary {
       background: linear-gradient(135deg, #1D4ED8 0%, #2563EB 100%);
@@ -511,6 +571,10 @@
                     <p class="text-sm text-slate-500">รองรับงานที่จัดหลายวัน (ทั้งวันติดกันและวันเว้นระยะ เช่น วันที่ 13 และ 20 ม.ค.) ระบบจะตรวจสอบคิวว่างอัตโนมัติ</p>
                   </div>
                   <button type="button" id="btn-add-schedule-row" class="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:bg-blue-50">+ เพิ่มวันจัดกิจกรรม</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300 pt-1">
+                  <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-rose-100 border border-rose-400 inline-block"></span> สีแดง = คิวเต็มทั้งวัน (ล็อกไม่ให้เลือก)</span>
+                  <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-100 border border-amber-400 inline-block"></span> สีส้ม = ไม่ว่างบางช่วงเวลา (เลือกช่วงเช้า/บ่ายที่ว่างได้)</span>
                 </div>
                 <div id="event-schedules-list" class="space-y-3"></div>
                 <div id="schedule-conflict-alert" class="hidden p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-sm text-rose-800 dark:text-rose-200 space-y-1"></div>
@@ -1065,6 +1129,6 @@
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
   <script src="js/admin.js?v=2591"></script>
-  <script src="js/app.js?v=2592"></script>
+  <script src="js/app.js?v=2593"></script>
 </body>
 </html>
