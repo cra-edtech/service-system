@@ -1104,7 +1104,32 @@
       </div>
       <div class="p-5 overflow-y-auto space-y-5">
         <div class="flex flex-wrap gap-2.5">
-          <select id="filter-survey-month" class="cra-input !w-auto"><option value="ALL">ทุกเดือน</option></select>
+          <select id="filter-survey-fy" class="cra-input !w-auto">
+            <option value="ALL">ทุกปีงบประมาณ</option>
+          </select>
+          <select id="filter-survey-period" class="cra-input !w-auto">
+            <option value="ALL">ทั้งปีงบประมาณ</option>
+            <optgroup label="รายไตรมาส (ปีงบประมาณราชการ)">
+              <option value="Q1">ไตรมาส 1 (ต.ค. – ธ.ค.)</option>
+              <option value="Q2">ไตรมาส 2 (ม.ค. – มี.ค.)</option>
+              <option value="Q3">ไตรมาส 3 (เม.ย. – มิ.ย.)</option>
+              <option value="Q4">ไตรมาส 4 (ก.ค. – ก.ย.)</option>
+            </optgroup>
+            <optgroup label="รายเดือน (เรียงตามปีงบประมาณ)">
+              <option value="M10">เดือนตุลาคม</option>
+              <option value="M11">เดือนพฤศจิกายน</option>
+              <option value="M12">เดือนธันวาคม</option>
+              <option value="M1">เดือนมกราคม</option>
+              <option value="M2">เดือนกุมภาพันธ์</option>
+              <option value="M3">เดือนมีนาคม</option>
+              <option value="M4">เดือนเมษายน</option>
+              <option value="M5">เดือนพฤษภาคม</option>
+              <option value="M6">เดือนมิถุนายน</option>
+              <option value="M7">เดือนกรกฎาคม</option>
+              <option value="M8">เดือนสิงหาคม</option>
+              <option value="M9">เดือนกันยายน</option>
+            </optgroup>
+          </select>
           <select id="filter-survey-service" class="cra-input !w-auto">
             <option value="ALL">ทุกประเภทบริการ</option>
             <option value="บริการถ่ายภาพนิ่ง">บริการถ่ายภาพนิ่ง</option>
@@ -1129,7 +1154,7 @@
   <!-- Scripts -->
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
-  <script src="js/admin.js?v=2591"></script>
+  <script src="js/admin.js?v=2598"></script>
   <script src="js/app.js?v=2596"></script>
 </body>
 </html>
