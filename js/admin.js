@@ -1,7 +1,7 @@
 /**
  * ============================================================================
- * CRA EdTech — โมดูลสำหรับหัวหน้างาน / ผู้ดูแลระบบ (admin.js v2605)
- * 1. Executive Dashboard (KPI, Alerts, Team Workload, Chart.js, Anonymous Survey, CSV Export)
+ * CRA EdTech — โมดูลสำหรับหัวหน้างาน / ผู้ดูแลระบบ (admin.js v2606)
+ * 1. Executive Dashboard (KPI, Alerts, Team Workload Chart & Matrix, Chart.js, Anonymous Survey, CSV Export)
  * 2. User Management & Approval Queue (รองรับ 4 บทบาท: admin, supervisor, staff, user)
  * 3. Email Template Editor (6 รูปแบบ + ตัวแปรแทรกอัตโนมัติ)
  * ============================================================================
@@ -36,16 +36,6 @@
   // ==========================================================================
   // 1. EXECUTIVE ANALYTICS DASHBOARD
   // ==========================================================================
-  function formatThaiShortMonth(ym) {
-    if (!ym || ym.indexOf('-') === -1) return ym || '-';
-    const parts = String(ym).split('-');
-    const y = Number(parts[0]);
-    const m = Number(parts[1]);
-    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    if (!y || !m || m < 1 || m > 12) return ym;
-    return months[m - 1] + ' ' + String(y + 543).slice(-2);
-  }
-
   function getBangkokYearMonth(dateStr) {
     if (!dateStr) return null;
     const s = String(dateStr).trim();
@@ -69,7 +59,6 @@
   function getFiscalYearFromDate(dateStr) {
     const ym = getBangkokYearMonth(dateStr);
     if (!ym) return null;
-    // ใช้ปีปฏิทิน พ.ศ. (ม.ค. – ธ.ค.)
     return ym.year + 543;
   }
 
@@ -107,12 +96,6 @@
     return text.indexOf(f) > -1;
   }
 
-  /**
-   * หาวันที่อ้างอิงสำหรับการปฏิบัติงานจริงของคำขอ:
-   * 1) วันจัดกิจกรรม (Event_Date / eventSchedules[0].date)
-   * 2) วันกำหนดรับผลงาน (Deadline) สำหรับงานออนไลน์
-   * 3) วันที่สร้างคำขอ (Created_At) เป็นค่าสำรอง
-   */
   function getRequestWorkDate(r) {
     if (!r) return '';
     if (r.Event_Date && String(r.Event_Date).trim()) return r.Event_Date;
@@ -122,23 +105,6 @@
     if (scs.length && scs[0] && scs[0].date) return scs[0].date;
     if (r.Deadline && String(r.Deadline).trim()) return r.Deadline;
     return r.Created_At || '';
-  }
-
-  function isOnsiteRequest(r) {
-    if (!r) return false;
-    const svc = String(r.Services_List || '').toLowerCase();
-    return svc.indexOf('ถ่ายภาพ') > -1 || svc.indexOf('ภาพนิ่ง') > -1 ||
-      svc.indexOf('วิดีโอ') > -1 || svc.indexOf('ตัดต่อ') > -1 ||
-      svc.indexOf('สตูดิโอ') > -1 || svc.indexOf('studio') > -1;
-  }
-
-  function getRequestChartDate(r, mode) {
-    if (!r) return '';
-    if (mode === 'deadline') {
-      if (r.Deadline && String(r.Deadline).trim()) return r.Deadline;
-      return getRequestWorkDate(r);
-    }
-    return getRequestWorkDate(r);
   }
 
   function populateDashboardFilters() {
@@ -198,8 +164,6 @@
     const pipeline = { Pending_Review: 0, Need_More_Info: 0, In_Progress: 0, Completed: 0 };
     const deptCounts = {};
     const serviceBreakdown = {};
-    const monthlyTrends = {};
-    const monthlyStacked = {};
     let completedCount = 0, onTimeCount = 0, totalDays = 0, urgentOrOverdue = 0;
 
     const today = new Date();
@@ -243,15 +207,6 @@
         if (svcF !== 'ALL' && !matchesServiceFilter(s, svcF)) return;
         serviceBreakdown[s] = (serviceBreakdown[s] || 0) + 1;
       });
-      const chartDate = getRequestChartDate(r, adminState.monthlyChartMode);
-      const ymObj = getBangkokYearMonth(chartDate);
-      const ym = ymObj ? (ymObj.year + '-' + String(ymObj.month).padStart(2, '0')) : '';
-      if (ym) {
-        monthlyTrends[ym] = (monthlyTrends[ym] || 0) + 1;
-        if (!monthlyStacked[ym]) monthlyStacked[ym] = { onsite: 0, online: 0 };
-        if (isOnsiteRequest(r)) monthlyStacked[ym].onsite++;
-        else monthlyStacked[ym].online++;
-      }
 
       (r.Subtasks || []).forEach(function (sub) {
         if (svcF !== 'ALL' && !matchesServiceFilter(sub.service || sub.title, svcF)) return;
@@ -345,19 +300,21 @@
       futureNeeds = filteredSurveys.map(function (sv) { return sv.futureNeed; }).filter(Boolean).slice(0, 5);
     }
 
+    const workloadList = isFiltered
+      ? Object.keys(workloadMap).map(function (k) { return workloadMap[k]; })
+      : (base.teamWorkload || []);
+
     return {
       alerts: isFiltered ? filteredAlerts : base.alerts,
       kpi: kpi,
       pipeline: pipeline,
       totalActive: filteredReqs.length,
       topDepts: topDepts,
-      teamWorkload: isFiltered ? Object.keys(workloadMap).map(function (k) { return workloadMap[k]; }) : (base.teamWorkload || []),
+      teamWorkload: workloadList,
       staffSatisfaction: staffSatisfaction,
       recentAnonymousComments: recentComments,
       futureNeeds: futureNeeds,
-      serviceBreakdown: isFiltered ? serviceBreakdown : (base.serviceBreakdown || serviceBreakdown),
-      monthlyTrends: monthlyTrends,
-      monthlyStacked: monthlyStacked
+      serviceBreakdown: isFiltered ? serviceBreakdown : (base.serviceBreakdown || serviceBreakdown)
     };
   }
 
@@ -783,52 +740,56 @@
       }
     }
 
-    const monthCanvas = document.getElementById('chart-monthly-trends');
-    if (monthCanvas) {
+    const workloadCanvas = document.getElementById('chart-monthly-trends');
+    if (workloadCanvas) {
       if (adminState.monthlyChart) adminState.monthlyChart.destroy();
-      const stackedMap = analytics.monthlyStacked || {};
-      const sortedMonths = Object.keys(stackedMap).sort();
-      const thaiLabels = sortedMonths.map(formatThaiShortMonth);
-      const onsiteValues = sortedMonths.map(function (k) { return (stackedMap[k] && stackedMap[k].onsite) || 0; });
-      const onlineValues = sortedMonths.map(function (k) { return (stackedMap[k] && stackedMap[k].online) || 0; });
+      const team = (analytics.teamWorkload || []).slice().sort(function (a, b) {
+        const aScore = Number(a.activeSubtasks || 0) * 100 + Number(a.totalAssigned || 0);
+        const bScore = Number(b.activeSubtasks || 0) * 100 + Number(b.totalAssigned || 0);
+        return bScore - aScore;
+      });
+      const staffNames = team.map(function (st) { return st.name || '-'; });
+      const activeData = team.map(function (st) { return Number(st.activeSubtasks || 0); });
+      const completedData = team.map(function (st) { return Number(st.completedSubtasks || 0); });
 
-      adminState.monthlyChart = new window.Chart(monthCanvas, {
+      adminState.monthlyChart = new window.Chart(workloadCanvas, {
         type: 'bar',
         data: {
-          labels: thaiLabels.length ? thaiLabels : ['-'],
+          labels: staffNames.length ? staffNames : ['ยังไม่มีข้อมูลทีม'],
           datasets: [
             {
-              label: 'งานลงพื้นที่ / สตูดิโอ',
-              data: onsiteValues.length ? onsiteValues : [0],
-              backgroundColor: '#2563EB',
-              hoverBackgroundColor: '#1D4ED8',
-              borderRadius: 6,
-              maxBarThickness: 44
-            },
-            {
-              label: 'งานออนไลน์ / กราฟิก / PR',
-              data: onlineValues.length ? onlineValues : [0],
+              label: 'กำลังทำ (งานย่อย)',
+              data: activeData.length ? activeData : [0],
               backgroundColor: '#F97316',
               hoverBackgroundColor: '#EA580C',
               borderRadius: 6,
-              maxBarThickness: 44
+              barThickness: 22
+            },
+            {
+              label: 'เสร็จแล้ว (งานย่อย)',
+              data: completedData.length ? completedData : [0],
+              backgroundColor: '#10B981',
+              hoverBackgroundColor: '#059669',
+              borderRadius: 6,
+              barThickness: 22
             }
           ]
         },
         options: {
+          indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
           scales: {
             x: {
               stacked: true,
-              ticks: { color: textColor, font: { family: 'Sarabun', size: 12 } },
-              grid: { display: false }
-            },
-            y: {
-              stacked: true,
               beginAtZero: true,
               ticks: { stepSize: 1, color: textColor },
               grid: { color: gridColor }
+            },
+            y: {
+              stacked: true,
+              ticks: { color: textColor, font: { family: 'Sarabun', size: 13, weight: '600' } },
+              grid: { display: false }
             }
           },
           plugins: {
@@ -848,8 +809,8 @@
               intersect: false,
               callbacks: {
                 footer: function (items) {
-                  const sum = items.reduce(function (acc, it) { return acc + Number(it.parsed.y || 0); }, 0);
-                  return 'รวมทั้งหมด: ' + sum + ' คำขอ';
+                  const sum = items.reduce(function (acc, it) { return acc + Number(it.parsed.x || 0); }, 0);
+                  return 'รวมงานที่ได้รับมอบหมาย: ' + sum + ' งานย่อย';
                 }
               }
             }
@@ -1429,25 +1390,6 @@
     });
     ['analytics-filter-fy', 'analytics-filter-period', 'analytics-filter-service'].forEach(function (id) {
       document.getElementById(id)?.addEventListener('change', renderDashboardAll);
-    });
-    document.querySelectorAll('[data-monthly-mode]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const mode = btn.getAttribute('data-monthly-mode') || 'work';
-        adminState.monthlyChartMode = mode;
-        document.querySelectorAll('[data-monthly-mode]').forEach(function (b) {
-          const isAct = b.getAttribute('data-monthly-mode') === mode;
-          b.className = isAct
-            ? 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm transition'
-            : 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
-        });
-        const descEl = document.getElementById('monthly-chart-mode-desc');
-        if (descEl) {
-          descEl.textContent = mode === 'deadline'
-            ? 'นับทุกคำขอตามวันกำหนดส่งมอบผลงาน (Deadline) เพื่อดูคอขวดการส่งงาน'
-            : 'นับตามวันจัดกิจกรรม (ลงพื้นที่) และกำหนดส่ง (ออนไลน์)';
-        }
-        renderDashboardAll();
-      });
     });
     document.getElementById('btn-reset-analytics-filter')?.addEventListener('click', function () {
       const fy = document.getElementById('analytics-filter-fy');
