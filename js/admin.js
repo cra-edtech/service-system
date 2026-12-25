@@ -68,25 +68,42 @@
   function getFiscalYearFromDate(dateStr) {
     const ym = getBangkokYearMonth(dateStr);
     if (!ym) return null;
-    return ym.month >= 10 ? (ym.year + 544) : (ym.year + 543);
+    // ใช้ปีปฏิทิน พ.ศ. (ม.ค. – ธ.ค.)
+    return ym.year + 543;
   }
 
   function matchesFiscalPeriod(dateStr, fyFilter, periodFilter) {
     if (fyFilter === 'ALL' && periodFilter === 'ALL') return true;
     const ym = getBangkokYearMonth(dateStr);
     if (!ym) return false;
-    const fy = ym.month >= 10 ? (ym.year + 544) : (ym.year + 543);
+    const calYear = ym.year + 543;
 
-    if (fyFilter !== 'ALL' && String(fy) !== String(fyFilter)) return false;
+    if (fyFilter !== 'ALL' && String(calYear) !== String(fyFilter)) return false;
     if (periodFilter === 'ALL') return true;
-    if (periodFilter === 'Q1') return ym.month >= 10 && ym.month <= 12;
-    if (periodFilter === 'Q2') return ym.month >= 1 && ym.month <= 3;
-    if (periodFilter === 'Q3') return ym.month >= 4 && ym.month <= 6;
-    if (periodFilter === 'Q4') return ym.month >= 7 && ym.month <= 9;
+    if (periodFilter === 'Q1') return ym.month >= 1 && ym.month <= 3;
+    if (periodFilter === 'Q2') return ym.month >= 4 && ym.month <= 6;
+    if (periodFilter === 'Q3') return ym.month >= 7 && ym.month <= 9;
+    if (periodFilter === 'Q4') return ym.month >= 10 && ym.month <= 12;
     if (periodFilter.indexOf('M') === 0) {
       return ym.month === Number(periodFilter.slice(1));
     }
     return true;
+  }
+
+  function formatFiscalYearLabel(yearBE) {
+    return 'ปี พ.ศ. ' + yearBE;
+  }
+
+  function matchesServiceFilter(servicesStr, svcFilter) {
+    if (!svcFilter || svcFilter === 'ALL') return true;
+    const text = String(servicesStr || '').toLowerCase();
+    const f = String(svcFilter || '').toLowerCase();
+    if (f.indexOf('ถ่ายภาพ') > -1) return text.indexOf('ถ่ายภาพ') > -1 || text.indexOf('ภาพนิ่ง') > -1;
+    if (f.indexOf('วิดีโอ') > -1) return text.indexOf('วิดีโอ') > -1 || text.indexOf('ตัดต่อ') > -1;
+    if (f.indexOf('กราฟิก') > -1) return text.indexOf('กราฟิก') > -1;
+    if (f.indexOf('ประชาสัมพันธ์') > -1) return text.indexOf('ประชาสัมพันธ์') > -1 || text.indexOf('ข่าว') > -1;
+    if (f.indexOf('สตูดิโอ') > -1) return text.indexOf('สตูดิโอ') > -1 || text.indexOf('studio') > -1;
+    return text.indexOf(f) > -1;
   }
 
   function populateDashboardFilters() {
@@ -94,18 +111,18 @@
     if (!fySel) return;
     const prev = fySel.value || 'ALL';
     const now = new Date();
-    const currentFy = (now.getMonth() + 1) >= 10 ? (now.getFullYear() + 544) : (now.getFullYear() + 543);
-    const fySet = new Set([currentFy, currentFy - 1, currentFy - 2]);
+    const currentYear = now.getFullYear() + 543;
+    const fySet = new Set([currentYear, currentYear - 1, currentYear - 2]);
 
     const requests = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
     requests.forEach(function (r) {
-      const fy = getFiscalYearFromDate(r.Created_At);
-      if (fy) fySet.add(fy);
+      const y = getFiscalYearFromDate(r.Created_At);
+      if (y) fySet.add(y);
     });
 
     const sortedFy = Array.from(fySet).sort(function (a, b) { return b - a; });
-    fySel.innerHTML = '<option value="ALL">ทุกปีงบประมาณ</option>' + sortedFy.map(function (fy) {
-      return '<option value="' + fy + '">ปีงบประมาณ ' + fy + '</option>';
+    fySel.innerHTML = '<option value="ALL">ทุกปี (พ.ศ.)</option>' + sortedFy.map(function (y) {
+      return '<option value="' + y + '">' + formatFiscalYearLabel(y) + '</option>';
     }).join('');
     if (prev && (prev === 'ALL' || sortedFy.indexOf(Number(prev)) > -1)) {
       fySel.value = prev;
@@ -128,7 +145,7 @@
 
     const filteredReqs = allReqs.filter(function (r) {
       if (!matchesFiscalPeriod(r.Created_At, fyF, periodF)) return false;
-      if (svcF !== 'ALL' && String(r.Services_List || '').indexOf(svcF) === -1) return false;
+      if (!matchesServiceFilter(r.Services_List, svcF)) return false;
       return true;
     });
     adminState.lastFilteredRequests = filteredReqs.slice();
@@ -176,6 +193,7 @@
       }
 
       String(r.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) {
+        if (svcF !== 'ALL' && !matchesServiceFilter(s, svcF)) return;
         serviceBreakdown[s] = (serviceBreakdown[s] || 0) + 1;
       });
       const ymObj = getBangkokYearMonth(r.Created_At);
@@ -192,6 +210,7 @@
       }
 
       (r.Subtasks || []).forEach(function (sub) {
+        if (svcF !== 'ALL' && !matchesServiceFilter(sub.service || sub.title, svcF)) return;
         (sub.assignees || []).forEach(function (a) {
           const target = workloadMap[String(a.userId || '')] ||
             (a.email ? workloadByEmail[String(a.email).trim().toLowerCase()] : null);
@@ -219,7 +238,7 @@
     const filteredSurveys = isFiltered
       ? allSurveys.filter(function (sv) {
           if (!matchesFiscalPeriod(sv.submittedAt, fyF, periodF)) return false;
-          if (svcF !== 'ALL' && String(sv.services || '').indexOf(svcF) === -1) return false;
+          if (!matchesServiceFilter(sv.services, svcF)) return false;
           return true;
         })
       : allSurveys;
@@ -804,7 +823,7 @@
 
     return records.filter(function (r) {
       if (!matchesFiscalPeriod(r.submittedAt, fyFilter, periodFilter)) return false;
-      if (sFilter !== 'ALL' && String(r.services || '').indexOf(sFilter) === -1) return false;
+      if (!matchesServiceFilter(r.services, sFilter)) return false;
       if (stFilter !== 'ALL') {
         const inList = String(r.assignedStaff || '').indexOf(stFilter) > -1;
         const inRatings = (r.staffRatings || []).some(function (sr) { return sr.staffName === stFilter; });
@@ -825,15 +844,15 @@
 
     if (fySel) {
       const now = new Date();
-      const currentFy = (now.getMonth() + 1) >= 10 ? (now.getFullYear() + 544) : (now.getFullYear() + 543);
-      const fySet = new Set([currentFy, currentFy - 1, currentFy - 2]);
+      const currentYear = now.getFullYear() + 543;
+      const fySet = new Set([currentYear, currentYear - 1, currentYear - 2]);
       records.forEach(function (r) {
-        const fy = getFiscalYearFromDate(r.submittedAt);
-        if (fy) fySet.add(fy);
+        const y = getFiscalYearFromDate(r.submittedAt);
+        if (y) fySet.add(y);
       });
       const sortedFy = Array.from(fySet).sort(function (a, b) { return b - a; });
-      fySel.innerHTML = '<option value="ALL">ทุกปีงบประมาณ</option>' + sortedFy.map(function (fy) {
-        return '<option value="' + fy + '">ปีงบประมาณ ' + fy + '</option>';
+      fySel.innerHTML = '<option value="ALL">ทุกปี (พ.ศ.)</option>' + sortedFy.map(function (y) {
+        return '<option value="' + y + '">' + formatFiscalYearLabel(y) + '</option>';
       }).join('');
 
       const dashFy = document.getElementById('analytics-filter-fy')?.value || 'ALL';
