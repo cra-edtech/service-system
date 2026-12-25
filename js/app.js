@@ -1223,10 +1223,10 @@
       return (
         '<button type="button" data-service-card="' + escapeAttr(svc.name) + '" class="' + spanClass + ' service-select-card relative p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-left space-y-3">' +
           '<span class="svc-check-badge absolute top-3 right-3 w-6 h-6 rounded-full bg-blue-700 text-white flex items-center justify-center text-xs font-bold">✓</span>' +
-          '<div class="w-11 h-11 rounded-xl bg-gradient-to-br ' + svc.color + ' text-white flex items-center justify-center"><i data-lucide="' + svc.icon + '" class="w-5 h-5"></i></div>' +
+          '<div class="w-12 h-12 rounded-xl bg-gradient-to-br ' + svc.color + ' text-white flex items-center justify-center"><i data-lucide="' + svc.icon + '" class="w-6 h-6"></i></div>' +
           '<div>' +
-            '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(svc.name) + '</div>' +
-            '<div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">' + window.CRA_UI.escapeHtml(svc.desc) + '</div>' +
+            '<div class="font-bold text-base text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(svc.name) + '</div>' +
+            '<div class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">' + window.CRA_UI.escapeHtml(svc.desc) + '</div>' +
           '</div>' +
         '</button>'
       );
@@ -1269,10 +1269,23 @@
     const hasOnsite = appState.selectedServices.some(function (s) {
       return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
     });
+    const hasStudioOnly = appState.selectedServices.length > 0 && appState.selectedServices.every(function (s) {
+      return s.indexOf('สตูดิโอ') > -1;
+    });
     document.getElementById('onsite-schedule-section')?.classList.toggle('hidden', !hasOnsite);
     document.getElementById('online-only-notice')?.classList.toggle('hidden', hasOnsite || appState.selectedServices.length === 0);
     if (hasOnsite) {
       if (!appState.eventSchedules.length) initEventSchedulesDefault();
+      if (hasStudioOnly) {
+        let changed = false;
+        appState.eventSchedules.forEach(function (sc) {
+          if (!String(sc.location || '').trim()) {
+            sc.location = 'ห้องสตูดิโอ งานเทคโนโลยีการศึกษา';
+            changed = true;
+          }
+        });
+        if (changed) renderEventSchedules();
+      }
       evaluateScheduleConflicts();
     }
   }
@@ -1356,28 +1369,28 @@
       return (
         '<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">' +
           '<div class="flex items-center justify-between gap-2">' +
-            '<span class="text-xs font-bold text-blue-700 dark:text-blue-400">วันจัดกิจกรรม / ถ่ายทำที่ ' + (idx + 1) + '</span>' +
+            '<span class="text-sm font-bold text-blue-700 dark:text-blue-400">วันจัดกิจกรรม / ถ่ายทำที่ ' + (idx + 1) + '</span>' +
             (appState.eventSchedules.length > 1
-              ? '<button type="button" data-sc-remove="' + idx + '" class="px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบวันนี้ออก</button>'
+              ? '<button type="button" data-sc-remove="' + idx + '" class="px-3 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-sm font-semibold">ลบวันนี้ออก</button>'
               : '') +
           '</div>' +
           '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
             '<div>' +
-              '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">วันที่ (วว/ดด/ปปปป) *</label>' +
-              '<input type="text" autocomplete="off" data-sc-idx="' + idx + '" data-sc-field="date" value="' + escapeAttr(sc.date || '') + '" placeholder="วว/ดด/ปปปป" class="cra-input cra-schedule-date !py-2 !text-sm" />' +
+              '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">วันที่ (วว/ดด/ปปปป) *</label>' +
+              '<input type="text" autocomplete="off" data-sc-idx="' + idx + '" data-sc-field="date" value="' + escapeAttr(sc.date || '') + '" placeholder="วว/ดด/ปปปป" class="cra-input cra-schedule-date" />' +
             '</div>' +
             '<div>' +
-              '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาเริ่ม</label>' +
-              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="startTime" value="' + escapeAttr(sc.startTime || '09:00') + '" class="cra-input !py-2 !text-sm" />' +
+              '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาเริ่ม</label>' +
+              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="startTime" value="' + escapeAttr(sc.startTime || '09:00') + '" class="cra-input" />' +
             '</div>' +
             '<div>' +
-              '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาสิ้นสุด</label>' +
-              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="endTime" value="' + escapeAttr(sc.endTime || '12:00') + '" class="cra-input !py-2 !text-sm" />' +
+              '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาสิ้นสุด</label>' +
+              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="endTime" value="' + escapeAttr(sc.endTime || '12:00') + '" class="cra-input" />' +
             '</div>' +
           '</div>' +
           '<div>' +
-            '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">สถานที่จัดกิจกรรม / ถ่ายทำ *</label>' +
-            '<input type="text" data-sc-idx="' + idx + '" data-sc-field="location" value="' + escapeAttr(sc.location || '') + '" placeholder="' + escapeAttr(locPlaceholder) + '" class="cra-input !py-2 !text-sm" />' +
+            '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">สถานที่จัดกิจกรรม / ถ่ายทำ *</label>' +
+            '<input type="text" data-sc-idx="' + idx + '" data-sc-field="location" value="' + escapeAttr(sc.location || '') + '" placeholder="' + escapeAttr(locPlaceholder) + '" class="cra-input" />' +
           '</div>' +
         '</div>'
       );
