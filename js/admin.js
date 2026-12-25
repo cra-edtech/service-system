@@ -15,6 +15,7 @@
     users: [],
     templates: [],
     lastFilteredRequests: [],
+    monthlyChartMode: 'work',
     serviceChart: null,
     monthlyChart: null,
     activeTemplateTextarea: null
@@ -123,26 +124,46 @@
     return r.Created_At || '';
   }
 
+  function isOnsiteRequest(r) {
+    if (!r) return false;
+    const svc = String(r.Services_List || '').toLowerCase();
+    return svc.indexOf('ถ่ายภาพ') > -1 || svc.indexOf('ภาพนิ่ง') > -1 ||
+      svc.indexOf('วิดีโอ') > -1 || svc.indexOf('ตัดต่อ') > -1 ||
+      svc.indexOf('สตูดิโอ') > -1 || svc.indexOf('studio') > -1;
+  }
+
+  function getRequestChartDate(r, mode) {
+    if (!r) return '';
+    if (mode === 'deadline') {
+      if (r.Deadline && String(r.Deadline).trim()) return r.Deadline;
+      return getRequestWorkDate(r);
+    }
+    return getRequestWorkDate(r);
+  }
+
   function populateDashboardFilters() {
     const fySel = document.getElementById('analytics-filter-fy');
     if (!fySel) return;
-    const prev = fySel.value || 'ALL';
+    const prevVal = fySel.value || 'ALL';
     const now = new Date();
-    const currentYear = now.getFullYear() + 543;
-    const fySet = new Set([currentYear, currentYear - 1, currentYear - 2]);
+    const currentYearBE = now.getFullYear() + 543;
+    const years = new Set([currentYearBE, currentYearBE - 1, currentYearBE - 2]);
 
-    const requests = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
-    requests.forEach(function (r) {
-      const y = getFiscalYearFromDate(getRequestWorkDate(r));
-      if (y) fySet.add(y);
+    const allReqs = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
+    allReqs.forEach(function (r) {
+      const y1 = getFiscalYearFromDate(getRequestWorkDate(r));
+      const y2 = getFiscalYearFromDate(r.Deadline);
+      if (y1) years.add(y1);
+      if (y2) years.add(y2);
     });
 
-    const sortedFy = Array.from(fySet).sort(function (a, b) { return b - a; });
-    fySel.innerHTML = '<option value="ALL">ทุกปี (พ.ศ.)</option>' + sortedFy.map(function (y) {
+    const sorted = Array.from(years).sort(function (a, b) { return b - a; });
+    fySel.innerHTML = '<option value="ALL">ทุกปี (พ.ศ.)</option>' + sorted.map(function (y) {
       return '<option value="' + y + '">' + formatFiscalYearLabel(y) + '</option>';
     }).join('');
-    if (prev && (prev === 'ALL' || sortedFy.indexOf(Number(prev)) > -1)) {
-      fySel.value = prev;
+
+    if (prevVal === 'ALL' || sorted.indexOf(Number(prevVal)) > -1) {
+      fySel.value = prevVal;
     }
   }
 
@@ -178,6 +199,7 @@
     const deptCounts = {};
     const serviceBreakdown = {};
     const monthlyTrends = {};
+    const monthlyStacked = {};
     let completedCount = 0, onTimeCount = 0, totalDays = 0, urgentOrOverdue = 0;
 
     const today = new Date();
@@ -208,15 +230,6 @@
           if (due <= threeDays) urgentOrOverdue++;
         }
       }
-
-      String(r.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) {
-        if (svcF !== 'ALL' && !matchesServiceFilter(s, svcF)) return;
-        serviceBreakdown[s] = (serviceBreakdown[s] || 0) + 1;
-      });
-      const ymObj = getBangkokYearMonth(getRequestWorkDate(r));
-      const ym = ymObj ? (ymObj.year + '-' + String(ymObj.month).padStart(2, '0')) : '';
-      if (ym) monthlyTrends[ym] = (monthlyTrends[ym] || 0) + 1;
-
       if (r.Status === 'Completed') {
         completedCount++;
         const diff = Math.max(0.5, (new Date(r.Updated_At) - new Date(r.Created_At)) / 86400000);
@@ -224,6 +237,20 @@
         if (!r.Deadline || new Date(r.Updated_At) <= new Date(String(r.Deadline).slice(0, 10) + 'T23:59:59')) {
           onTimeCount++;
         }
+      }
+
+      String(r.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) {
+        if (svcF !== 'ALL' && !matchesServiceFilter(s, svcF)) return;
+        serviceBreakdown[s] = (serviceBreakdown[s] || 0) + 1;
+      });
+      const chartDate = getRequestChartDate(r, adminState.monthlyChartMode);
+      const ymObj = getBangkokYearMonth(chartDate);
+      const ym = ymObj ? (ymObj.year + '-' + String(ymObj.month).padStart(2, '0')) : '';
+      if (ym) {
+        monthlyTrends[ym] = (monthlyTrends[ym] || 0) + 1;
+        if (!monthlyStacked[ym]) monthlyStacked[ym] = { onsite: 0, online: 0 };
+        if (isOnsiteRequest(r)) monthlyStacked[ym].onsite++;
+        else monthlyStacked[ym].online++;
       }
 
       (r.Subtasks || []).forEach(function (sub) {
@@ -329,7 +356,8 @@
       recentAnonymousComments: recentComments,
       futureNeeds: futureNeeds,
       serviceBreakdown: isFiltered ? serviceBreakdown : (base.serviceBreakdown || serviceBreakdown),
-      monthlyTrends: monthlyTrends
+      monthlyTrends: monthlyTrends,
+      monthlyStacked: monthlyStacked
     };
   }
 
@@ -758,32 +786,73 @@
     const monthCanvas = document.getElementById('chart-monthly-trends');
     if (monthCanvas) {
       if (adminState.monthlyChart) adminState.monthlyChart.destroy();
-      const sortedMonths = Object.keys(analytics.monthlyTrends || {}).sort();
+      const stackedMap = analytics.monthlyStacked || {};
+      const sortedMonths = Object.keys(stackedMap).sort();
       const thaiLabels = sortedMonths.map(formatThaiShortMonth);
-      const mValues = sortedMonths.map(function (k) { return analytics.monthlyTrends[k]; });
+      const onsiteValues = sortedMonths.map(function (k) { return (stackedMap[k] && stackedMap[k].onsite) || 0; });
+      const onlineValues = sortedMonths.map(function (k) { return (stackedMap[k] && stackedMap[k].online) || 0; });
 
       adminState.monthlyChart = new window.Chart(monthCanvas, {
         type: 'bar',
         data: {
           labels: thaiLabels.length ? thaiLabels : ['-'],
-          datasets: [{
-            label: 'จำนวนคำขอ (รายการ)',
-            data: mValues.length ? mValues : [0],
-            backgroundColor: '#2563EB',
-            hoverBackgroundColor: '#1D4ED8',
-            borderRadius: 10,
-            maxBarThickness: 44
-          }]
+          datasets: [
+            {
+              label: 'งานลงพื้นที่ / สตูดิโอ',
+              data: onsiteValues.length ? onsiteValues : [0],
+              backgroundColor: '#2563EB',
+              hoverBackgroundColor: '#1D4ED8',
+              borderRadius: 6,
+              maxBarThickness: 44
+            },
+            {
+              label: 'งานออนไลน์ / กราฟิก / PR',
+              data: onlineValues.length ? onlineValues : [0],
+              backgroundColor: '#F97316',
+              hoverBackgroundColor: '#EA580C',
+              borderRadius: 6,
+              maxBarThickness: 44
+            }
+          ]
         },
         options: {
           responsive: true,
           maintainAspectRatio: false,
           scales: {
-            x: { ticks: { color: textColor, font: { family: 'Sarabun', size: 12 } }, grid: { display: false } },
-            y: { beginAtZero: true, ticks: { stepSize: 1, color: textColor }, grid: { color: gridColor } }
+            x: {
+              stacked: true,
+              ticks: { color: textColor, font: { family: 'Sarabun', size: 12 } },
+              grid: { display: false }
+            },
+            y: {
+              stacked: true,
+              beginAtZero: true,
+              ticks: { stepSize: 1, color: textColor },
+              grid: { color: gridColor }
+            }
           },
           plugins: {
-            legend: { display: false }
+            legend: {
+              display: true,
+              position: 'top',
+              align: 'end',
+              labels: {
+                color: textColor,
+                usePointStyle: true,
+                boxWidth: 10,
+                font: { family: 'Sarabun', size: 12 }
+              }
+            },
+            tooltip: {
+              mode: 'index',
+              intersect: false,
+              callbacks: {
+                footer: function (items) {
+                  const sum = items.reduce(function (acc, it) { return acc + Number(it.parsed.y || 0); }, 0);
+                  return 'รวมทั้งหมด: ' + sum + ' คำขอ';
+                }
+              }
+            }
           }
         }
       });
@@ -1360,6 +1429,25 @@
     });
     ['analytics-filter-fy', 'analytics-filter-period', 'analytics-filter-service'].forEach(function (id) {
       document.getElementById(id)?.addEventListener('change', renderDashboardAll);
+    });
+    document.querySelectorAll('[data-monthly-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const mode = btn.getAttribute('data-monthly-mode') || 'work';
+        adminState.monthlyChartMode = mode;
+        document.querySelectorAll('[data-monthly-mode]').forEach(function (b) {
+          const isAct = b.getAttribute('data-monthly-mode') === mode;
+          b.className = isAct
+            ? 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs transition'
+            : 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
+        });
+        const descEl = document.getElementById('monthly-chart-mode-desc');
+        if (descEl) {
+          descEl.textContent = mode === 'deadline'
+            ? 'นับทุกคำขอตามวันกำหนดส่งมอบผลงาน (Deadline) เพื่อดูคอขวดการส่งงาน'
+            : 'นับตามวันจัดกิจกรรม (ลงพื้นที่) และกำหนดส่ง (ออนไลน์)';
+        }
+        renderDashboardAll();
+      });
     });
     document.getElementById('btn-reset-analytics-filter')?.addEventListener('click', function () {
       const fy = document.getElementById('analytics-filter-fy');
