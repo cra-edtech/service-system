@@ -850,10 +850,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-base font-bold">ภาระงานทีมแยกตามสถานะ (งานย่อย)</h3>
-              </div>
-              <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold">
-                <button type="button" data-monthly-mode="work" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm transition">วันจัดงาน / ปฏิบัติงาน</button>
-                <button type="button" data-monthly-mode="deadline" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition">กำหนดส่ง (Deadline)</button>
+                <p id="monthly-chart-mode-desc" class="text-xs text-slate-500 dark:text-slate-400">เรียงลำดับผู้รับผิดชอบจากมากไปน้อย (กำลังทำ vs เสร็จแล้ว)</p>
               </div>
             </div>
             <div class="h-72 relative"><canvas id="chart-monthly-trends"></canvas></div>
@@ -1162,7 +1159,7 @@
   <!-- Scripts -->
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
-  <script src="js/admin.js?v=2605"></script>
-  <script src="js/app.js?v=2605"></script>
+  <script src="js/admin.js?v=2606"></script>
+  <script src="js/app.js?v=2606"></script>
 </body>
 </html>
