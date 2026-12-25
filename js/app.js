@@ -1,24 +1,68 @@
 /**
  * ============================================================================
- * CRA EdTech — โมดูลสำหรับหัวหน้างาน / ผู้ดูแลระบบ (admin.js)
- * 1. Executive Dashboard (KPI, Alerts, Team Workload, Chart.js, Anonymous Survey, CSV Export)
- * 2. User Management & Approval Queue (รองรับ 4 บทบาท: admin, supervisor, staff, user)
- * 3. Email Template Editor (6 รูปแบบ + ตัวแปรแทรกอัตโนมัติ)
+ * CRA EdTech — ลอจิกหลักหน้า Workspace (app.js)
+ * งานเทคโนโลยีการศึกษา ราชวิทยาลัยจุฬาภรณ์ (ปีงบประมาณ พ.ศ. 2570)
  * ============================================================================
  */
 
 (function (window) {
   'use strict';
 
-  const adminState = {
-    analytics: null,
-    users: [],
-    templates: [],
-    lastFilteredRequests: [],
-    serviceChart: null,
-    monthlyChart: null,
-    activeTemplateTextarea: null
+  const appState = {
+    user: null,
+    requests: [],
+    staffList: [],
+    currentView: 'requests',
+    previousView: 'requests',
+    currentDetailReqId: '',
+    selectedServices: [],
+    activeWizardStep: 1,
+    activeServiceTab: '',
+    graphicItems: [],
+    videoFormatSpecs: {},
+    eventSchedules: [],
+    busySlots: [],
+    totalStaffCount: 0,
+    calendarYear: new Date().getFullYear(),
+    calendarMonth: new Date().getMonth(),
+    assignSubtasksDraft: []
   };
+
+  // ==========================================================================
+  // 1. Role & Permission Helpers
+  // ==========================================================================
+  function getRole() {
+    return (appState.user && appState.user.System_Role) || 'user';
+  }
+  function isAdmin() { return getRole() === 'admin'; }
+  function isSupervisor() { return getRole() === 'supervisor'; }
+  function isStaff() { return getRole() === 'staff'; }
+  function isManagerOrAdmin() { return isAdmin() || isSupervisor(); }
+  function canManageRequest() { return isAdmin() || isSupervisor() || isStaff(); }
+
+  function isSubtaskAssignedToMe(subtask) {
+    if (!appState.user || !subtask) return false;
+    const myId = String(appState.user.User_ID || '').trim();
+    const myEmail = String(appState.user.Email || '').trim().toLowerCase();
+    const assignees = Array.isArray(subtask.assignees) ? subtask.assignees : [];
+    return assignees.some(function (a) {
+      const sameId = a.userId && myId && String(a.userId) === myId;
+      const sameEmail = a.email && myEmail && String(a.email).toLowerCase() === myEmail;
+      return sameId || sameEmail;
+    });
+  }
+
+  function isRequestAssignedToMe(req) {
+    if (!req) return false;
+    return (req.Subtasks || []).some(isSubtaskAssignedToMe);
+  }
+
+  function getVisibleRequestsForRole() {
+    const list = Array.isArray(appState.requests) ? appState.requests : [];
+    if (isManagerOrAdmin()) return list;
+    if (isStaff()) return list.filter(isRequestAssignedToMe);
+    return list;
+  }
 
   function refreshIcons() {
     if (window.lucide && typeof window.lucide.createIcons === 'function') {
@@ -26,1371 +70,2430 @@
     }
   }
 
-  function isMeaningfulText(val) {
-    const s = String(val || '').trim();
-    if (!s) return false;
-    return !/^[-–—._/]+$/.test(s);
+  function escapeAttr(str) {
+    return window.CRA_UI.escapeHtml(str).replace(/`/g, '&#96;');
   }
 
-  // ==========================================================================
-  // 1. EXECUTIVE ANALYTICS DASHBOARD
-  // ==========================================================================
-  function formatThaiShortMonth(ym) {
-    if (!ym || ym.indexOf('-') === -1) return ym || '-';
-    const parts = String(ym).split('-');
-    const y = Number(parts[0]);
-    const m = Number(parts[1]);
-    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-    if (!y || !m || m < 1 || m > 12) return ym;
-    return months[m - 1] + ' ' + String(y + 543).slice(-2);
-  }
-
-  /**
-   * แปลงวันที่จาก Google Sheets / ISO String เป็น { year, month } ตามเวลาประเทศไทย (Asia/Bangkok)
-   */
-  function getBangkokYearMonth(dateStr) {
-    if (!dateStr) return null;
-    const s = String(dateStr).trim();
-    const pureDate = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (pureDate) {
-      return { year: Number(pureDate[1]), month: Number(pureDate[2]) };
+  function formatSheetsTime(val, fallback) {
+    if (!val && val !== 0) return fallback || '';
+    const str = String(val).trim().replace(/^'/, '');
+    const hmMatch = str.match(/^(\d{1,2}):(\d{2})/);
+    if (hmMatch) return String(hmMatch[1]).padStart(2, '0') + ':' + hmMatch[2];
+    const isoTimeMatch = str.match(/T(\d{2}):(\d{2})/);
+    if (isoTimeMatch) return isoTimeMatch[1] + ':' + isoTimeMatch[2];
+    const d = new Date(str);
+    if (!isNaN(d.getTime())) {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false
+      }).formatToParts(d);
+      const hh = (parts.find(function (p) { return p.type === 'hour'; }) || {}).value || '00';
+      const mm = (parts.find(function (p) { return p.type === 'minute'; }) || {}).value || '00';
+      return hh + ':' + mm;
     }
-    const d = new Date(s);
+    return str;
+  }
+
+  function formatSheetsDate(val) {
+    if (!val) return '';
+    const str = String(val).trim();
+    const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (isoMatch) return isoMatch[1];
+    const d = new Date(str);
     if (!isNaN(d.getTime())) {
       const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit'
+        timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit'
       }).formatToParts(d);
-      const y = Number((parts.find(function (p) { return p.type === 'year'; }) || {}).value || 0);
-      const m = Number((parts.find(function (p) { return p.type === 'month'; }) || {}).value || 0);
-      if (y && m) return { year: y, month: m };
+      const y = (parts.find(function (p) { return p.type === 'year'; }) || {}).value || '';
+      const m = (parts.find(function (p) { return p.type === 'month'; }) || {}).value || '';
+      const day = (parts.find(function (p) { return p.type === 'day'; }) || {}).value || '';
+      if (y && m && day) return y + '-' + m + '-' + day;
     }
-    const fallback = s.match(/^(\d{4})-(\d{2})/);
-    return fallback ? { year: Number(fallback[1]), month: Number(fallback[2]) } : null;
+    return str;
   }
 
-  /**
-   * คำนวณปีงบประมาณราชการไทย (พ.ศ.) จากวันที่: ต.ค.-ธ.ค. นับเป็นปีงบประมาณถัดไป
-   */
-  function getFiscalYearFromDate(dateStr) {
-    const ym = getBangkokYearMonth(dateStr);
-    if (!ym) return null;
-    return ym.month >= 10 ? (ym.year + 544) : (ym.year + 543);
+  function formatDateDMY(val) {
+    const iso = formatSheetsDate(val);
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return val ? String(val) : '-';
+    const parts = iso.split('-');
+    return parts[2] + '/' + parts[1] + '/' + (Number(parts[0]) + 543);
   }
 
-  function matchesFiscalPeriod(dateStr, fyFilter, periodFilter) {
-    if (fyFilter === 'ALL' && periodFilter === 'ALL') return true;
-    const ym = getBangkokYearMonth(dateStr);
-    if (!ym) return false;
-    const fy = ym.month >= 10 ? (ym.year + 544) : (ym.year + 543);
-
-    if (fyFilter !== 'ALL' && String(fy) !== String(fyFilter)) return false;
-    if (periodFilter === 'ALL') return true;
-    if (periodFilter === 'Q1') return ym.month >= 10 && ym.month <= 12;
-    if (periodFilter === 'Q2') return ym.month >= 1 && ym.month <= 3;
-    if (periodFilter === 'Q3') return ym.month >= 4 && ym.month <= 6;
-    if (periodFilter === 'Q4') return ym.month >= 7 && ym.month <= 9;
-    if (periodFilter.indexOf('M') === 0) {
-      return ym.month === Number(periodFilter.slice(1));
-    }
-    return true;
-  }
-
-  function populateDashboardFilters() {
-    const fySel = document.getElementById('analytics-filter-fy');
-    if (!fySel) return;
-    const prev = fySel.value || 'ALL';
-    const now = new Date();
-    const currentFy = (now.getMonth() + 1) >= 10 ? (now.getFullYear() + 544) : (now.getFullYear() + 543);
-    const fySet = new Set([currentFy, currentFy - 1, currentFy - 2]);
-
-    const requests = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
-    requests.forEach(function (r) {
-      const fy = getFiscalYearFromDate(r.Created_At);
-      if (fy) fySet.add(fy);
-    });
-
-    const sortedFy = Array.from(fySet).sort(function (a, b) { return b - a; });
-    fySel.innerHTML = '<option value="ALL">ทุกปีงบประมาณ</option>' + sortedFy.map(function (fy) {
-      return '<option value="' + fy + '">ปีงบประมาณ ' + fy + '</option>';
-    }).join('');
-    if (prev && (prev === 'ALL' || sortedFy.indexOf(Number(prev)) > -1)) {
-      fySel.value = prev;
-    }
-  }
-
-  function computeDashboardViewModel() {
-    const base = adminState.analytics;
-    const fyF = document.getElementById('analytics-filter-fy')?.value || 'ALL';
-    const periodF = document.getElementById('analytics-filter-period')?.value || 'ALL';
-    const svcF = document.getElementById('analytics-filter-service')?.value || 'ALL';
-    const isFiltered = fyF !== 'ALL' || periodF !== 'ALL' || svcF !== 'ALL';
-
-    const resetBtn = document.getElementById('btn-reset-analytics-filter');
-    if (resetBtn) resetBtn.classList.toggle('hidden', !isFiltered);
-
-    const allReqs = ((window.CRA_APP && window.CRA_APP.getState().requests) || []).filter(function (r) {
-      return r.Status !== 'Cancelled';
-    });
-
-    const filteredReqs = allReqs.filter(function (r) {
-      if (!matchesFiscalPeriod(r.Created_At, fyF, periodF)) return false;
-      if (svcF !== 'ALL' && String(r.Services_List || '').indexOf(svcF) === -1) return false;
-      return true;
-    });
-    adminState.lastFilteredRequests = filteredReqs.slice();
-
-    const summaryEl = document.getElementById('analytics-filter-summary');
-    if (summaryEl) {
-      summaryEl.textContent = isFiltered
-        ? 'กำลังแสดง ' + filteredReqs.length + ' จาก ' + allReqs.length + ' คำขอ'
-        : 'ข้อมูลทั้งหมด ' + allReqs.length + ' คำขอ';
-    }
-
-    // คำนวณ Alerts, Pipeline, Top Departments, Workload และ KPI จาก filteredReqs
-    const pipeline = { Pending_Review: 0, Need_More_Info: 0, In_Progress: 0, Completed: 0 };
-    const deptCounts = {};
-    const serviceBreakdown = {};
-    const monthlyTrends = {};
-    let completedCount = 0, onTimeCount = 0, totalDays = 0, urgentOrOverdue = 0;
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const threeDays = new Date(today.getTime() + 3 * 86400000);
-
-    const workloadMap = {};
-    const workloadByEmail = {};
-    (base.teamWorkload || []).forEach(function (st) {
-      const entry = {
-        userId: st.userId, name: st.name, email: st.email,
-        activeSubtasks: 0, completedSubtasks: 0, totalAssigned: 0
-      };
-      workloadMap[String(st.userId)] = entry;
-      if (st.email) workloadByEmail[String(st.email).trim().toLowerCase()] = entry;
-    });
-
-    filteredReqs.forEach(function (r) {
-      if (pipeline[r.Status] !== undefined) pipeline[r.Status]++;
-      const dept = String(r.Requester_Dept || 'ไม่ระบุสังกัด').trim();
-      deptCounts[dept] = (deptCounts[dept] || 0) + 1;
-
-      if (r.Status !== 'Completed' && r.Deadline) {
-        const dlStr = String(r.Deadline).slice(0, 10);
-        if (/^\d{4}-\d{2}-\d{2}$/.test(dlStr)) {
-          const dp = dlStr.split('-');
-          const due = new Date(Number(dp[0]), Number(dp[1]) - 1, Number(dp[2]));
-          if (due <= threeDays) urgentOrOverdue++;
-        }
-      }
-
-      String(r.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) {
-        serviceBreakdown[s] = (serviceBreakdown[s] || 0) + 1;
-      });
-      const ymObj = getBangkokYearMonth(r.Created_At);
-      const ym = ymObj ? (ymObj.year + '-' + String(ymObj.month).padStart(2, '0')) : '';
-      if (ym) monthlyTrends[ym] = (monthlyTrends[ym] || 0) + 1;
-
-      if (r.Status === 'Completed') {
-        completedCount++;
-        const diff = Math.max(0.5, (new Date(r.Updated_At) - new Date(r.Created_At)) / 86400000);
-        if (!isNaN(diff)) totalDays += diff;
-        if (!r.Deadline || new Date(r.Updated_At) <= new Date(String(r.Deadline).slice(0, 10) + 'T23:59:59')) {
-          onTimeCount++;
-        }
-      }
-
-      (r.Subtasks || []).forEach(function (sub) {
-        (sub.assignees || []).forEach(function (a) {
-          const target = workloadMap[String(a.userId || '')] ||
-            (a.email ? workloadByEmail[String(a.email).trim().toLowerCase()] : null);
-          if (target) {
-            target.totalAssigned++;
-            if (sub.status === 'Completed' || r.Status === 'Completed') target.completedSubtasks++;
-            else target.activeSubtasks++;
-          }
-        });
+  function initDatePickers() {
+    if (typeof window.flatpickr !== 'function') return;
+    document.querySelectorAll('.cra-date-picker').forEach(function (el) {
+      if (el._flatpickr) return;
+      window.flatpickr(el, {
+        locale: (window.flatpickr.l10ns && window.flatpickr.l10ns.th) ? 'th' : 'default',
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        altInputClass: el.className.replace('cra-date-picker', '').trim(),
+        allowInput: false,
+        disableMobile: true
       });
     });
+  }
 
-    const filteredAlerts = {
-      pendingReview: pipeline.Pending_Review,
-      needMoreInfo: pipeline.Need_More_Info,
-      urgentOrOverdue: urgentOrOverdue
-    };
-
-    const topDepts = Object.keys(deptCounts)
-      .map(function (d) { return { dept: d, count: deptCounts[d] }; })
-      .sort(function (a, b) { return b.count - a.count; })
-      .slice(0, 5);
-
-    // กรองผลแบบประเมินตามปีงบประมาณ + ช่วงเวลา + บริการด้วย
-    const allSurveys = Array.isArray(base.surveyRecords) ? base.surveyRecords : [];
-    const filteredSurveys = isFiltered
-      ? allSurveys.filter(function (sv) {
-          if (!matchesFiscalPeriod(sv.submittedAt, fyF, periodF)) return false;
-          if (svcF !== 'ALL' && String(sv.services || '').indexOf(svcF) === -1) return false;
-          return true;
-        })
-      : allSurveys;
-
-    let kpi = base.kpi;
-    let staffSatisfaction = base.staffSatisfaction || [];
-    let recentComments = base.recentAnonymousComments || [];
-    let futureNeeds = base.futureNeeds || [];
-
-    if (isFiltered) {
-      let sSp = 0, sQ = 0, sSv = 0, sOv = 0, npsSum = 0, npsCnt = 0;
-      const stMap = {};
-      filteredSurveys.forEach(function (sv) {
-        sSp += Number(sv.scoreSpeed || 0);
-        sQ += Number(sv.scoreQuality || 0);
-        sSv += Number(sv.scoreService || 0);
-        sOv += Number(sv.scoreOverall || 0);
-        if (sv.npsScore !== null && sv.npsScore !== undefined && !isNaN(Number(sv.npsScore))) {
-          npsSum += Number(sv.npsScore);
-          npsCnt++;
-        }
-        (sv.staffRatings || []).forEach(function (sr) {
-          if (sr.notContacted) return;
-          const k = String(sr.staffId || sr.staffName || '').trim();
-          if (!k) return;
-          if (!stMap[k]) stMap[k] = { staffName: sr.staffName || k, count: 0, totalAvg: 0, tags: {} };
-          if (Number(sr.avgScore || 0) > 0) {
-            stMap[k].count++;
-            stMap[k].totalAvg += Number(sr.avgScore);
-          }
-          (sr.tags || []).forEach(function (t) { stMap[k].tags[t] = (stMap[k].tags[t] || 0) + 1; });
-        });
-      });
-      const sc = filteredSurveys.length;
-      kpi = {
-        totalRequests: filteredReqs.length,
-        completedRequests: completedCount,
-        onTimeRate: completedCount > 0 ? Math.round((onTimeCount / completedCount) * 100) : 100,
-        avgTurnaroundDays: completedCount > 0 ? Number((totalDays / completedCount).toFixed(1)) : 0,
-        surveyCount: sc,
-        avgSatisfaction: sc > 0 ? Number((sOv / sc).toFixed(2)) : 0,
-        avgNps: npsCnt > 0 ? Number((npsSum / npsCnt).toFixed(1)) : null,
-        satisfactionBreakdown: {
-          speed: sc > 0 ? Number((sSp / sc).toFixed(2)) : 0,
-          quality: sc > 0 ? Number((sQ / sc).toFixed(2)) : 0,
-          service: sc > 0 ? Number((sSv / sc).toFixed(2)) : 0,
-          overall: sc > 0 ? Number((sOv / sc).toFixed(2)) : 0
-        }
-      };
-      staffSatisfaction = Object.keys(stMap).map(function (k) {
-        const it = stMap[k];
-        return {
-          staffName: it.staffName,
-          ratingCount: it.count,
-          avgScore: it.count > 0 ? Number((it.totalAvg / it.count).toFixed(2)) : 0,
-          topTags: Object.keys(it.tags).sort(function (a, b) { return it.tags[b] - it.tags[a]; }).slice(0, 3)
-        };
-      });
-      recentComments = filteredSurveys.slice(0, 10);
-      futureNeeds = filteredSurveys.map(function (sv) { return sv.futureNeed; }).filter(Boolean).slice(0, 5);
+  function setDateInputValue(id, isoDate) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const clean = formatSheetsDate(isoDate);
+    if (el._flatpickr) {
+      if (clean) el._flatpickr.setDate(clean, true, 'Y-m-d');
+      else el._flatpickr.clear();
+    } else {
+      el.value = clean || '';
     }
-
-    return {
-      alerts: isFiltered ? filteredAlerts : base.alerts,
-      kpi: kpi,
-      pipeline: pipeline,
-      totalActive: filteredReqs.length,
-      topDepts: topDepts,
-      teamWorkload: isFiltered ? Object.keys(workloadMap).map(function (k) { return workloadMap[k]; }) : (base.teamWorkload || []),
-      staffSatisfaction: staffSatisfaction,
-      recentAnonymousComments: recentComments,
-      futureNeeds: futureNeeds,
-      serviceBreakdown: isFiltered ? serviceBreakdown : (base.serviceBreakdown || serviceBreakdown),
-      monthlyTrends: isFiltered ? monthlyTrends : (base.monthlyTrends || monthlyTrends)
-    };
   }
 
-  function renderDashboardAll() {
-    if (!adminState.analytics) return;
-    const vm = computeDashboardViewModel();
-    renderAnalyticsAlerts(vm.alerts);
-    renderAnalyticsKpis(vm.kpi);
-    renderPipelineCard(vm.pipeline, vm.totalActive);
-    renderTopDepartmentsCard(vm.topDepts, vm.totalActive);
-    renderWorkloadMatrix(vm.teamWorkload, vm.staffSatisfaction);
-    renderSatisfactionPanel(vm.kpi, vm.recentAnonymousComments, vm.staffSatisfaction, vm.futureNeeds);
-    renderAnalyticsCharts(vm);
-    refreshIcons();
+  function getServiceKeyByName(name) {
+    const s = String(name || '');
+    if (s.indexOf('ถ่ายภาพนิ่ง') > -1) return 'photo';
+    if (s.indexOf('วิดีโอ') > -1) return 'video';
+    if (s.indexOf('กราฟิก') > -1) return 'graphic';
+    if (s.indexOf('ประชาสัมพันธ์') > -1) return 'pr';
+    if (s.indexOf('สตูดิโอ') > -1) return 'studio';
+    return '';
   }
 
-  async function loadAnalyticsView() {
-    const res = await window.CRA_API.getAnalytics();
-    if (!res.success || !res.analytics) {
-      window.CRA_UI.showToast(res.error || 'โหลดข้อมูลแดชบอร์ดไม่สำเร็จ', 'error');
+  function isStudioOnlyRequest(req) {
+    if (!req) return false;
+    const arr = String(req.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    return arr.length > 0 && arr.every(function (s) { return s.indexOf('สตูดิโอ') > -1; });
+  }
+
+  // ==========================================================================
+  // 2. Theme Toggle
+  // ==========================================================================
+  function syncAppThemeButton() {
+    const isDark = document.documentElement.classList.contains('dark');
+    const sun = document.getElementById('app-theme-icon-sun');
+    const moon = document.getElementById('app-theme-icon-moon');
+    const label = document.getElementById('app-theme-label');
+    if (sun) sun.classList.toggle('hidden', !isDark);
+    if (moon) moon.classList.toggle('hidden', isDark);
+    if (label) label.textContent = isDark ? 'โหมดสว่าง' : 'โหมดมืด';
+  }
+
+  function toggleAppTheme() {
+    window.CRA_UI.toggleTheme();
+    syncAppThemeButton();
+  }
+
+  // ==========================================================================
+  // 3. Initialization & Session
+  // ==========================================================================
+  async function initApp() {
+    syncAppThemeButton();
+
+    if (!window.CRA_API.getToken() || !window.CRA_API.getCurrentUser()) {
+      window.location.href = 'index.html';
       return;
     }
 
-    adminState.analytics = res.analytics;
-    populateDashboardFilters();
-    renderDashboardAll();
+    appState.user = window.CRA_API.getCurrentUser();
+    renderSidebarUser();
+    applyRolePermissionsToUi();
+
+    try { initDatePickers(); } catch (e) { console.error('initDatePickers error:', e); }
+    try { bindGlobalEvents(); } catch (e) { console.error('bindGlobalEvents error:', e); }
+    try { initWizardServiceCards(); } catch (e) { console.error('initWizardServiceCards error:', e); }
+    try { initGraphicItemsDefault(); } catch (e) { console.error('initGraphicItemsDefault error:', e); }
+    try { initEventSchedulesDefault(); } catch (e) { console.error('initEventSchedulesDefault error:', e); }
+
+    switchView('requests');
+    refreshIcons();
+
+    try {
+      const verifyRes = await window.CRA_API.verifySession();
+      if (verifyRes && verifyRes.success && verifyRes.user) {
+        appState.user = verifyRes.user;
+        window.CRA_API.saveSession(window.CRA_API.getToken(), verifyRes.user);
+        renderSidebarUser();
+        applyRolePermissionsToUi();
+      } else if (verifyRes && verifyRes.code === 'UNAUTHORIZED') {
+        window.CRA_API.clearSession();
+        window.location.href = 'index.html';
+        return;
+      }
+    } catch (e) {
+      console.error('verifySession error:', e);
+    }
+
+    try { await reloadAll(); } catch (e) { console.error('reloadAll error:', e); }
+    refreshIcons();
   }
 
-  function renderAnalyticsAlerts(alerts) {
-    const el = document.getElementById('analytics-alerts-row');
-    if (!el) return;
+  function renderSidebarUser() {
+    const u = appState.user;
+    if (!u) return;
+    const fullName = ((u.FirstName || '') + ' ' + (u.LastName || '')).trim() || u.Email;
+    const avatarEl = document.getElementById('sidebar-user-avatar');
+    const nameEl = document.getElementById('sidebar-user-name');
+    const roleEl = document.getElementById('sidebar-user-role');
 
-    const allReqs = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
-    const needMoreInfoCount = (alerts && alerts.needMoreInfo !== undefined)
-      ? alerts.needMoreInfo
-      : allReqs.filter(function (r) { return r.Status === 'Need_More_Info'; }).length;
+    if (avatarEl) avatarEl.textContent = (u.FirstName || u.Email || 'U').charAt(0).toUpperCase();
+    if (nameEl) nameEl.textContent = fullName;
 
-    el.innerHTML =
-      '<div class="bento-card p-4 border-l-4 border-l-amber-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-review">' +
-        '<div>' +
-          '<div class="text-xs font-semibold text-amber-600 dark:text-amber-400">คำขอใหม่รอคัดกรอง</div>' +
-          '<div class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">' + (alerts.pendingReview || 0) + ' <span class="text-xs font-normal text-slate-500">รายการ</span></div>' +
-        '</div>' +
-        '<div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center"><i data-lucide="clipboard-check" class="w-5 h-5"></i></div>' +
-      '</div>' +
+    const roleMap = {
+      admin: { label: 'ผู้ดูแลระบบ', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300' },
+      supervisor: { label: 'หัวหน้างาน', cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300' },
+      staff: { label: 'เจ้าหน้าที่ทีมงาน', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300' },
+      user: { label: 'ผู้ขอรับบริการ', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' }
+    };
+    const meta = roleMap[getRole()] || roleMap.user;
+    if (roleEl) {
+      roleEl.textContent = meta.label;
+      roleEl.className = 'inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold ' + meta.cls;
+    }
+  }
 
-      '<div class="bento-card p-4 border-l-4 border-l-rose-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-more-info">' +
-        '<div>' +
-          '<div class="text-xs font-semibold text-rose-600 dark:text-rose-400">รอผู้รับบริการส่งข้อมูลเพิ่ม</div>' +
-          '<div class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">' + needMoreInfoCount + ' <span class="text-xs font-normal text-slate-500">รายการ</span></div>' +
-        '</div>' +
-        '<div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center"><i data-lucide="message-square-warning" class="w-5 h-5"></i></div>' +
-      '</div>' +
+  function applyRolePermissionsToUi() {
+    const adminGroup = document.getElementById('supervisor-nav-group');
+    if (adminGroup) adminGroup.classList.toggle('hidden', !isManagerOrAdmin());
 
-      '<div class="bento-card p-4 border-l-4 border-l-orange-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-urgent">' +
-        '<div>' +
-          '<div class="text-xs font-semibold text-orange-600 dark:text-orange-400">ใกล้ครบกำหนด (&le; 3 วัน) / เกินกำหนด</div>' +
-          '<div class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">' + (alerts.urgentOrOverdue || 0) + ' <span class="text-xs font-normal text-slate-500">งาน</span></div>' +
-        '</div>' +
-        '<div class="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 flex items-center justify-center"><i data-lucide="flame" class="w-5 h-5"></i></div>' +
+    const usersNavBtn = document.querySelector('.nav-item[data-nav="users"]');
+    if (usersNavBtn) usersNavBtn.classList.toggle('hidden', !isAdmin());
+
+    const templatesNavBtn = document.querySelector('.nav-item[data-nav="templates"]');
+    if (templatesNavBtn) templatesNavBtn.classList.toggle('hidden', !isAdmin());
+
+    const demoBox = document.getElementById('sidebar-demo-switcher');
+    if (demoBox) demoBox.classList.toggle('hidden', !window.CRA_API.isDemoMode());
+
+    const myTasksWrap = document.getElementById('filter-my-tasks-wrap');
+    if (myTasksWrap) myTasksWrap.classList.toggle('hidden', !isManagerOrAdmin());
+
+    const navRequestsLabel = document.getElementById('nav-label-requests');
+    if (navRequestsLabel) {
+      navRequestsLabel.textContent = isStaff() ? 'งานที่ได้รับมอบหมาย' : 'รายการคำขอรับบริการ';
+    }
+  }
+
+  function renderRequestsLoading() {
+    const container = document.getElementById('requests-list-container');
+    if (!container) return;
+    container.innerHTML =
+      '<div class="bento-card p-10 text-center space-y-3">' +
+        '<div class="w-8 h-8 mx-auto rounded-full border-4 border-blue-200 border-t-blue-700 animate-spin"></div>' +
+        '<p class="text-xs text-slate-500 dark:text-slate-400">กำลังโหลดรายการคำขอรับบริการ...</p>' +
       '</div>';
-
-    document.getElementById('alert-go-review')?.addEventListener('click', function () {
-      const sel = document.getElementById('filter-status');
-      if (sel) sel.value = 'Pending_Review';
-      window.CRA_APP.switchView('requests');
-      if (window.CRA_APP && window.CRA_APP.renderRequestsList) window.CRA_APP.renderRequestsList();
-    });
-    document.getElementById('alert-go-more-info')?.addEventListener('click', function () {
-      const sel = document.getElementById('filter-status');
-      if (sel) sel.value = 'Need_More_Info';
-      window.CRA_APP.switchView('requests');
-      if (window.CRA_APP && window.CRA_APP.renderRequestsList) window.CRA_APP.renderRequestsList();
-    });
-    document.getElementById('alert-go-urgent')?.addEventListener('click', function () {
-      const sel = document.getElementById('filter-status');
-      if (sel) sel.value = 'URGENT_DUE';
-      window.CRA_APP.switchView('requests');
-      if (window.CRA_APP && window.CRA_APP.renderRequestsList) window.CRA_APP.renderRequestsList();
-    });
   }
 
-  function renderAnalyticsKpis(kpi) {
-    const el = document.getElementById('analytics-kpi-row');
-    if (!el) return;
+  async function reloadAll() {
+    renderRequestsLoading();
 
-    const total = Number(kpi.totalRequests || 0);
-    const done = Number(kpi.completedRequests || 0);
-    const donePct = total > 0 ? Math.round((done / total) * 100) : 0;
-    const onTime = Number(kpi.onTimeRate || 0);
-    const sat = Number(kpi.avgSatisfaction || 0);
+    const reqPromise = window.CRA_API.getRequests();
+    const staffPromise = canManageRequest() ? window.CRA_API.getStaffList() : Promise.resolve({ success: true, staff: [] });
+
+    const [reqRes, staffRes] = await Promise.all([reqPromise, staffPromise]);
+
+    if (reqRes && reqRes.success) {
+      appState.requests = reqRes.requests || [];
+    } else {
+      appState.requests = [];
+      window.CRA_UI.showToast((reqRes && reqRes.error) || 'โหลดรายการคำขอไม่สำเร็จ', 'error');
+    }
+
+    if (staffRes && staffRes.success) {
+      appState.staffList = staffRes.staff || [];
+    }
+
+    updatePendingReviewBadge();
+    renderInAppNotifications();
+    renderRequestsSummaryCards();
+    renderRequestsList();
+
+    if (appState.currentView === 'calendar') renderCalendar();
+    if (appState.currentView === 'request-detail' && appState.currentDetailReqId) {
+      openRequestDetailPage(appState.currentDetailReqId, true);
+    }
+
+    if (isAdmin() && window.CRA_ADMIN && typeof window.CRA_ADMIN.refreshPendingUsersBadge === 'function') {
+      try { await window.CRA_ADMIN.refreshPendingUsersBadge(); } catch (e) {}
+    }
+  }
+
+  function updatePendingReviewBadge() {
+    const badge = document.getElementById('badge-pending-review');
+    if (!badge) return;
+    if (!isManagerOrAdmin()) {
+      badge.classList.add('hidden');
+      return;
+    }
+    const count = appState.requests.filter(function (r) { return r.Status === 'Pending_Review'; }).length;
+    badge.textContent = count;
+    badge.classList.toggle('hidden', count === 0);
+  }
+
+  function buildInAppNotifications() {
+    const items = [];
+    const role = getRole();
+    const list = getVisibleRequestsForRole();
+
+    list.forEach(function (r) {
+      if (role === 'user') {
+        if (r.Status === 'Need_More_Info') {
+          items.push({
+            type: 'warning',
+            reqId: r.Req_ID,
+            title: 'ขอข้อมูลเพิ่มเติม: ' + r.Req_ID,
+            desc: r.Project_Name || 'กรุณาแนบข้อมูลเพิ่มเติมตามหมายเหตุหัวหน้างาน',
+            badge: 'รอคุณตอบกลับ'
+          });
+        } else if (r.Status === 'Completed' && !r.Survey_Done) {
+          items.push({
+            type: 'success',
+            reqId: r.Req_ID,
+            title: 'ส่งมอบผลงานแล้ว: ' + r.Req_ID,
+            desc: r.Project_Name || 'กดดูลิงก์รับผลงานและร่วมประเมินความพึงพอใจ',
+            badge: 'รอประเมิน',
+            surveyToken: r.Survey_Token || ''
+          });
+        }
+      } else if (isManagerOrAdmin()) {
+        if (r.Status === 'Pending_Review') {
+          items.push({
+            type: 'warning',
+            reqId: r.Req_ID,
+            title: 'คำขอใหม่รอคัดกรอง: ' + r.Req_ID,
+            desc: (r.Project_Name || '-') + ' • โดย ' + (r.Requester_Name || '-'),
+            badge: 'รอมอบหมาย'
+          });
+        }
+      } else if (isStaff()) {
+        if (r.Status === 'In_Progress' && isRequestAssignedToMe(r)) {
+          items.push({
+            type: 'info',
+            reqId: r.Req_ID,
+            title: 'งานที่กำลังดำเนินการ: ' + r.Req_ID,
+            desc: r.Project_Name || '-',
+            badge: 'งานของคุณ'
+          });
+        }
+      }
+    });
+
+    return items;
+  }
+
+  function renderInAppNotifications() {
+    const items = buildInAppNotifications();
+    const badge = document.getElementById('inapp-notif-badge');
+    const countText = document.getElementById('inapp-notif-count-text');
+    const listEl = document.getElementById('inapp-notif-list');
+    const bannerEl = document.getElementById('inapp-banner-container');
+
+    if (badge) {
+      badge.textContent = items.length > 9 ? '9+' : String(items.length);
+      badge.classList.toggle('hidden', items.length === 0);
+    }
+    if (countText) countText.textContent = items.length + ' รายการ';
+
+    if (listEl) {
+      if (!items.length) {
+        listEl.innerHTML = '<div class="p-6 text-center text-xs text-slate-400">ไม่มีการแจ้งเตือนใหม่</div>';
+      } else {
+        listEl.innerHTML = items.map(function (it) {
+          const dotCls = it.type === 'success' ? 'bg-emerald-500' : (it.type === 'warning' ? 'bg-amber-500' : 'bg-blue-600');
+          return (
+            '<button type="button" data-notif-req="' + escapeAttr(it.reqId) + '" class="w-full text-left p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition flex items-start gap-2.5">' +
+              '<span class="w-2 h-2 rounded-full mt-1.5 shrink-0 ' + dotCls + '"></span>' +
+              '<div class="min-w-0 flex-1 space-y-0.5">' +
+                '<div class="flex items-center justify-between gap-2">' +
+                  '<span class="text-xs font-bold text-slate-900 dark:text-white truncate">' + window.CRA_UI.escapeHtml(it.title) + '</span>' +
+                  '<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">' + window.CRA_UI.escapeHtml(it.badge) + '</span>' +
+                '</div>' +
+                '<div class="text-xs text-slate-500 dark:text-slate-400 truncate">' + window.CRA_UI.escapeHtml(it.desc) + '</div>' +
+              '</div>' +
+            '</button>'
+          );
+        }).join('');
+
+        listEl.querySelectorAll('[data-notif-req]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            document.getElementById('inapp-notif-dropdown')?.classList.add('hidden');
+            openRequestDetailPage(btn.getAttribute('data-notif-req'));
+          });
+        });
+      }
+    }
+
+    if (bannerEl) {
+      const role = getRole();
+      const bannerItems = role === 'user' ? items.slice(0, 2) : [];
+      if (!bannerItems.length) {
+        bannerEl.classList.add('hidden');
+        bannerEl.innerHTML = '';
+      } else {
+        bannerEl.classList.remove('hidden');
+        bannerEl.innerHTML = bannerItems.map(function (it) {
+          const isSuccess = it.type === 'success';
+          const boxCls = isSuccess
+            ? 'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100'
+            : 'bg-amber-50/90 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-100';
+          return (
+            '<div class="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ' + boxCls + '">' +
+              '<div class="space-y-0.5 min-w-0">' +
+                '<div class="text-sm font-bold">' + window.CRA_UI.escapeHtml(it.title) + '</div>' +
+                '<div class="text-xs opacity-90 truncate">' + window.CRA_UI.escapeHtml(it.desc) + '</div>' +
+              '</div>' +
+              '<div class="flex items-center gap-2 shrink-0">' +
+                '<button type="button" data-banner-open="' + escapeAttr(it.reqId) + '" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-50">เปิดดูรายละเอียด</button>' +
+                (it.surveyToken
+                  ? '<a href="survey.html?token=' + encodeURIComponent(it.surveyToken) + '" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">★ ประเมินความพึงพอใจ</a>'
+                  : '') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        bannerEl.querySelectorAll('[data-banner-open]').forEach(function (btn) {
+          btn.addEventListener('click', function () { openRequestDetailPage(btn.getAttribute('data-banner-open')); });
+        });
+      }
+    }
+  }
+
+  // ==========================================================================
+  // 4. Navigation, Drawer & Modal Helpers
+  // ==========================================================================
+  function openMobileDrawer() {
+    document.getElementById('app-sidebar')?.classList.remove('-translate-x-full');
+    document.getElementById('mobile-drawer-backdrop')?.classList.remove('hidden');
+  }
+
+  function closeMobileDrawer() {
+    document.getElementById('app-sidebar')?.classList.add('-translate-x-full');
+    document.getElementById('mobile-drawer-backdrop')?.classList.add('hidden');
+  }
+
+  function closeModal(modalId) {
+    document.getElementById(modalId)?.classList.add('hidden');
+  }
+
+  function switchView(viewName) {
+    const allowedAdminViews = ['analytics', 'users', 'templates'];
+    if (allowedAdminViews.indexOf(viewName) > -1 && !isManagerOrAdmin()) {
+      window.CRA_UI.showToast('ไม่มีสิทธิ์เข้าถึงหน้านี้', 'warning');
+      viewName = 'requests';
+    }
+    if ((viewName === 'users' || viewName === 'templates') && !isAdmin()) {
+      window.CRA_UI.showToast('หน้านี้สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin)', 'warning');
+      viewName = 'requests';
+    }
+
+    if (appState.currentView !== 'request-detail') {
+      appState.previousView = appState.currentView;
+    }
+    appState.currentView = viewName;
+
+    const allViews = ['requests', 'request-detail', 'new-request', 'calendar', 'analytics', 'users', 'templates'];
+    allViews.forEach(function (v) {
+      document.getElementById('view-' + v)?.classList.toggle('hidden', v !== viewName);
+    });
+
+    document.querySelectorAll('.nav-item[data-nav]').forEach(function (btn) {
+      const target = btn.getAttribute('data-nav');
+      const isActive = target === viewName || (viewName === 'request-detail' && target === 'requests');
+      btn.classList.toggle('active', isActive);
+    });
+
+    const titles = {
+      requests: { title: isStaff() ? 'งานที่ได้รับมอบหมาย' : 'รายการคำขอรับบริการ', sub: 'ติดตามสถานะและจัดการงานบริการสื่อดิจิทัล' },
+      'request-detail': { title: 'รายละเอียดคำขอรับบริการ', sub: 'แยกข้อมูลผู้ขอ สิ่งที่ต้องทำ และเปิดดูประวัติได้ทันที' },
+      'new-request': { title: 'ยื่นคำขอรับบริการใหม่', sub: 'เลือกบริการและกรอกรายละเอียดงานทีละขั้นตอน' },
+      calendar: { title: 'ปฏิทินตารางงานทีม', sub: 'ตรวจสอบคิวงานและซิงก์เข้า Microsoft Outlook (.ics)' },
+      analytics: { title: 'Executive Dashboard', sub: 'สรุปปริมาณงาน ภาระงานทีม และคะแนนความพึงพอใจ' },
+      users: { title: 'จัดการสมาชิก & อนุมัติบัญชี', sub: 'กำหนดบทบาทและสิทธิ์การใช้งาน 4 ระดับ' },
+      templates: { title: 'แพทเทิร์นอีเมลแจ้งเตือน', sub: 'แก้ไขหัวข้อและข้อความอีเมลอัตโนมัติ 6 รูปแบบ' }
+    };
+    const meta = titles[viewName] || titles.requests;
+    const tEl = document.getElementById('topbar-title');
+    const sEl = document.getElementById('topbar-subtitle');
+    if (tEl) tEl.textContent = meta.title;
+    if (sEl) sEl.textContent = meta.sub;
+
+    closeMobileDrawer();
+
+    if (viewName === 'calendar') renderCalendar();
+    if (viewName === 'new-request') {
+      loadBusySlots();
+      goToWizardStep(appState.activeWizardStep || 1);
+    }
+    if (viewName === 'analytics' && window.CRA_ADMIN) window.CRA_ADMIN.loadAnalyticsView();
+    if (viewName === 'users' && window.CRA_ADMIN) window.CRA_ADMIN.loadUsersView();
+    if (viewName === 'templates' && window.CRA_ADMIN) window.CRA_ADMIN.loadTemplatesView();
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    refreshIcons();
+  }
+
+  // ==========================================================================
+  // 5. Status Badges & Requests List
+  // ==========================================================================
+  function renderStatusBadge(status) {
+    const map = {
+      Pending_Review: { label: 'รอคัดกรอง', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' },
+      Need_More_Info: { label: 'ขอข้อมูลเพิ่ม', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' },
+      In_Progress: { label: 'กำลังดำเนินการ', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
+      Completed: { label: 'ส่งมอบผลงานแล้ว', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
+      Cancelled: { label: 'ยกเลิกแล้ว', cls: 'bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800/60' }
+    };
+    const m = map[status] || { label: status || '-', cls: 'bg-slate-100 text-slate-700' };
+    return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ' + m.cls + '">' + window.CRA_UI.escapeHtml(m.label) + '</span>';
+  }
+
+  function renderPriorityBadge(priority) {
+    if (!priority || priority === 'ปกติ') return '';
+    const cls = priority === 'ด่วนมาก'
+      ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300'
+      : 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300';
+    return '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ' + cls + '">' + window.CRA_UI.escapeHtml(priority) + '</span>';
+  }
+
+  function getSubtaskStatusLabel(status) {
+    const map = { Pending: 'รอมอบหมาย', In_Progress: 'กำลังดำเนินการ', Completed: 'เสร็จสมบูรณ์' };
+    return map[status] || status || 'รอมอบหมาย';
+  }
+
+  function getDeadlineUrgencyMeta(req) {
+    if (!req || req.Status === 'Completed' || req.Status === 'Cancelled' || !req.Deadline) {
+      return { isUrgent: false, isOverdue: false, diffDays: null, badgeHtml: '' };
+    }
+    const dStr = formatSheetsDate(req.Deadline);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) {
+      return { isUrgent: false, isOverdue: false, diffDays: null, badgeHtml: '' };
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const parts = dStr.split('-');
+    const due = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    const diffDays = Math.round((due.getTime() - today.getTime()) / 86400000);
+    if (diffDays < 0) {
+      return {
+        isUrgent: true,
+        isOverdue: true,
+        diffDays: diffDays,
+        badgeHtml: '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-600 text-white">เกินกำหนด ' + Math.abs(diffDays) + ' วัน</span>'
+      };
+    }
+    if (diffDays <= 3) {
+      const text = diffDays === 0 ? 'ครบกำหนดวันนี้' : ('เหลืออีก ' + diffDays + ' วัน');
+      return {
+        isUrgent: true,
+        isOverdue: false,
+        diffDays: diffDays,
+        badgeHtml: '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300 border border-orange-200 dark:border-orange-800">' + text + '</span>'
+      };
+    }
+    return { isUrgent: false, isOverdue: false, diffDays: diffDays, badgeHtml: '' };
+  }
+
+  function renderRequestsSummaryCards() {
+    const el = document.getElementById('requests-summary-cards');
+    if (!el) return;
+    const list = getVisibleRequestsForRole();
+    const active = list.filter(function (r) { return r.Status !== 'Cancelled'; });
+    const pending = active.filter(function (r) { return r.Status === 'Pending_Review' || r.Status === 'Need_More_Info'; }).length;
+    const inProg = active.filter(function (r) { return r.Status === 'In_Progress'; }).length;
+    const done = active.filter(function (r) { return r.Status === 'Completed'; }).length;
 
     const cards = [
-      {
-        label: 'ปริมาณงานทั้งหมด',
-        val: total,
-        sub: 'เสร็จสมบูรณ์ ' + done + ' งาน (' + donePct + '%)',
-        icon: 'briefcase',
-        iconBg: 'bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-400',
-        barColor: 'from-blue-600 to-indigo-500',
-        barPct: donePct
-      },
-      {
-        label: 'อัตราการส่งมอบตรงเวลา',
-        val: onTime + '%',
-        sub: onTime >= 90 ? 'ผ่านเป้าหมายองค์กร (>= 90%)' : 'ต่ำกว่าเป้าหมาย (>= 90%)',
-        icon: 'target',
-        iconBg: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400',
-        barColor: onTime >= 90 ? 'from-emerald-500 to-teal-500' : 'from-amber-500 to-rose-500',
-        barPct: Math.min(100, onTime)
-      },
-      {
-        label: 'ระยะเวลาดำเนินการเฉลี่ย',
-        val: (kpi.avgTurnaroundDays || 0) + ' วัน',
-        sub: 'นับจากยื่นคำขอถึงส่งมอบ',
-        icon: 'timer',
-        iconBg: 'bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400',
-        barColor: 'from-orange-500 to-amber-400',
-        barPct: Math.min(100, Math.max(15, 100 - Math.round((kpi.avgTurnaroundDays || 0) * 10)))
-      },
-      {
-        label: 'คะแนนความพึงพอใจเฉลี่ย',
-        val: sat + ' / 5',
-        sub: 'จากผู้ประเมิน ' + (kpi.surveyCount || 0) + ' รายการ' + (kpi.avgNps !== null && kpi.avgNps !== undefined ? ' • NPS ' + kpi.avgNps : ''),
-        icon: 'star',
-        iconBg: 'bg-amber-50 dark:bg-amber-950/50 text-amber-500',
-        barColor: 'from-amber-400 to-orange-500',
-        barPct: Math.round((sat / 5) * 100)
-      }
+      { label: 'คำขอทั้งหมด', val: active.length, filter: 'ALL', color: 'text-blue-700 dark:text-blue-400' },
+      { label: 'รอคัดกรอง / ขอข้อมูลเพิ่ม', val: pending, filter: 'Pending_Review', color: 'text-amber-600 dark:text-amber-400' },
+      { label: 'กำลังดำเนินการ', val: inProg, filter: 'In_Progress', color: 'text-indigo-600 dark:text-indigo-400' },
+      { label: 'ส่งมอบผลงานแล้ว', val: done, filter: 'Completed', color: 'text-emerald-600 dark:text-emerald-400' }
     ];
 
     el.innerHTML = cards.map(function (c) {
       return (
-        '<div class="bento-card p-4 sm:p-5 flex flex-col justify-between gap-3">' +
-          '<div class="flex items-start justify-between gap-2">' +
-            '<div class="space-y-1">' +
-              '<div class="text-xs font-semibold text-slate-500 dark:text-slate-400">' + c.label + '</div>' +
-              '<div class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">' + c.val + '</div>' +
-            '</div>' +
-            '<div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ' + c.iconBg + '"><i data-lucide="' + c.icon + '" class="w-5 h-5"></i></div>' +
-          '</div>' +
-          '<div class="space-y-1.5">' +
-            '<div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r ' + c.barColor + '" style="width:' + c.barPct + '%"></div></div>' +
-            '<div class="text-[11px] text-slate-500 dark:text-slate-400">' + c.sub + '</div>' +
-          '</div>' +
-        '</div>'
+        '<button type="button" data-summary-filter="' + c.filter + '" class="bento-card bento-card-hover p-4 text-left space-y-1">' +
+          '<div class="text-xs font-semibold text-slate-500 dark:text-slate-400">' + c.label + '</div>' +
+          '<div class="text-2xl font-bold ' + c.color + '">' + c.val + '</div>' +
+        '</button>'
       );
     }).join('');
-  }
 
-  function renderPipelineCard(pipeline, total) {
-    const totalEl = document.getElementById('analytics-pipeline-total');
-    const barEl = document.getElementById('analytics-pipeline-bar');
-    const legEl = document.getElementById('analytics-pipeline-legend');
-    if (totalEl) totalEl.textContent = total + ' งาน';
-
-    const items = [
-      { key: 'Pending_Review', label: 'รอคัดกรอง', color: 'bg-amber-500', soft: 'bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300' },
-      { key: 'Need_More_Info', label: 'ขอข้อมูลเพิ่ม', color: 'bg-rose-500', soft: 'bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300' },
-      { key: 'In_Progress', label: 'กำลังดำเนินการ', color: 'bg-blue-600', soft: 'bg-blue-50 dark:bg-blue-950/30 text-blue-800 dark:text-blue-300' },
-      { key: 'Completed', label: 'ส่งมอบแล้ว', color: 'bg-emerald-500', soft: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300' }
-    ];
-
-    if (barEl) {
-      if (!total) {
-        barEl.innerHTML = '<div class="w-full h-full bg-slate-200 dark:bg-slate-800"></div>';
-      } else {
-        barEl.innerHTML = items.map(function (it) {
-          const pct = Math.round(((pipeline[it.key] || 0) / total) * 100);
-          return pct > 0 ? '<div class="h-full ' + it.color + '" style="width:' + pct + '%" title="' + it.label + ': ' + (pipeline[it.key] || 0) + '"></div>' : '';
-        }).join('');
-      }
-    }
-
-    if (legEl) {
-      legEl.innerHTML = items.map(function (it) {
-        const cnt = pipeline[it.key] || 0;
-        const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
-        return (
-          '<div class="p-3 rounded-xl ' + it.soft + ' flex items-center justify-between gap-2">' +
-            '<div class="flex items-center gap-2 min-w-0">' +
-              '<span class="w-2.5 h-2.5 rounded-full shrink-0 ' + it.color + '"></span>' +
-              '<span class="text-xs font-semibold truncate">' + it.label + '</span>' +
-            '</div>' +
-            '<div class="text-right shrink-0">' +
-              '<span class="text-sm font-bold">' + cnt + '</span>' +
-              '<span class="text-[10px] opacity-75 ml-1">(' + pct + '%)</span>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
-    }
-  }
-
-  function renderTopDepartmentsCard(topDepts, total) {
-    const el = document.getElementById('analytics-top-depts');
-    if (!el) return;
-    if (!topDepts || !topDepts.length) {
-      el.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูลหน่วยงานในช่วงเวลาที่เลือก</p>';
-      return;
-    }
-
-    const maxCnt = Math.max(1, topDepts[0].count);
-    el.innerHTML = topDepts.map(function (item, idx) {
-      const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
-      const widthPct = Math.round((item.count / maxCnt) * 100);
-      return (
-        '<div class="space-y-1.5">' +
-          '<div class="flex items-center justify-between gap-2 text-xs">' +
-            '<div class="flex items-center gap-2 min-w-0">' +
-              '<span class="w-5 h-5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[11px] flex items-center justify-center shrink-0">' + (idx + 1) + '</span>' +
-              '<span class="font-semibold text-slate-800 dark:text-slate-200 truncate">' + window.CRA_UI.escapeHtml(item.dept) + '</span>' +
-            '</div>' +
-            '<span class="font-bold text-blue-700 dark:text-blue-400 shrink-0">' + item.count + ' งาน <span class="text-[10px] font-normal text-slate-400">(' + pct + '%)</span></span>' +
-          '</div>' +
-          '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">' +
-            '<div class="h-full rounded-full bg-gradient-to-r from-blue-600 to-sky-400" style="width:' + widthPct + '%"></div>' +
-          '</div>' +
-        '</div>'
-      );
-    }).join('');
-  }
-
-  function renderWorkloadMatrix(teamWorkload, staffSatisfaction) {
-    const el = document.getElementById('analytics-workload-list');
-    if (!el) return;
-    if (!Array.isArray(teamWorkload) || !teamWorkload.length) {
-      el.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูลภาระงานทีม</p>';
-      return;
-    }
-
-    const satByName = {};
-    (staffSatisfaction || []).forEach(function (s) {
-      if (s && s.staffName) satByName[s.staffName] = s;
-    });
-
-    el.innerHTML = teamWorkload.map(function (st) {
-      const total = Math.max(1, Number(st.totalAssigned || 0));
-      const active = Number(st.activeSubtasks || 0);
-      const done = Number(st.completedSubtasks || 0);
-      const donePct = Math.round((done / total) * 100);
-      const activePct = Math.round((active / total) * 100);
-      const satInfo = satByName[st.name];
-      const statusBadge = active >= 4
-        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">งานแน่น</span>'
-        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">สมดุล</span>';
-      const starBadge = satInfo && satInfo.avgScore > 0
-        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">★ ' + satInfo.avgScore + '</span>'
-        : '';
-
-      return (
-        '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">' +
-          '<div class="flex items-center justify-between gap-2">' +
-            '<div class="min-w-0">' +
-              '<div class="text-sm font-bold text-slate-900 dark:text-white truncate">' + window.CRA_UI.escapeHtml(st.name || '-') + '</div>' +
-              '<div class="text-[11px] text-slate-500 truncate">' + window.CRA_UI.escapeHtml(st.email || '') + '</div>' +
-            '</div>' +
-            '<div class="flex items-center gap-1.5 shrink-0">' + starBadge + statusBadge + '</div>' +
-          '</div>' +
-          '<div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden flex">' +
-            '<div class="h-full bg-orange-500" style="width:' + activePct + '%"></div>' +
-            '<div class="h-full bg-emerald-500" style="width:' + donePct + '%"></div>' +
-          '</div>' +
-          '<div class="flex items-center justify-between text-[11px] text-slate-500">' +
-            '<span>กำลังทำ: <strong class="text-orange-600 dark:text-orange-400">' + active + ' งานย่อย</strong></span>' +
-            '<span>เสร็จแล้ว: <strong class="text-emerald-600 dark:text-emerald-400">' + done + '</strong> (รวม ' + (st.totalAssigned || 0) + ')</span>' +
-          '</div>' +
-        '</div>'
-      );
-    }).join('');
-  }
-
-  function renderSatisfactionPanel(kpi, comments, staffSatisfaction, futureNeeds) {
-    const barsEl = document.getElementById('analytics-satisfaction-bars');
-    const commentsEl = document.getElementById('analytics-comments-list');
-    const b = (kpi && kpi.satisfactionBreakdown) ? kpi.satisfactionBreakdown : { speed: 0, quality: 0, service: 0, overall: 0 };
-
-    if (barsEl) {
-      const items = [
-        { label: 'ความรวดเร็วและตรงต่อเวลา', score: b.speed },
-        { label: 'คุณภาพและความสวยงามของผลงาน', score: b.quality },
-        { label: 'การประสานงานและการให้บริการ', score: b.service },
-        { label: 'ความพึงพอใจในภาพรวม', score: b.overall }
-      ];
-      let html = items.map(function (it) {
-        const pct = Math.round((Number(it.score || 0) / 5) * 100);
-        return (
-          '<div class="space-y-1">' +
-            '<div class="flex justify-between text-xs">' +
-              '<span class="text-slate-600 dark:text-slate-300">' + it.label + '</span>' +
-              '<span class="font-bold text-amber-600 dark:text-amber-400">' + (it.score || 0) + ' / 5.0</span>' +
-            '</div>' +
-            '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">' +
-              '<div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500" style="width:' + pct + '%"></div>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join('');
-
-      if (kpi && kpi.avgNps !== null && kpi.avgNps !== undefined) {
-        html +=
-          '<div class="mt-3 p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 flex items-center justify-between">' +
-            '<span class="text-xs font-semibold text-blue-800 dark:text-blue-200">คะแนนแนะนำต่อ (NPS เฉลี่ย)</span>' +
-            '<span class="text-sm font-bold text-blue-700 dark:text-blue-300">' + kpi.avgNps + ' / 10</span>' +
-          '</div>';
-      }
-
-      if (Array.isArray(staffSatisfaction) && staffSatisfaction.length) {
-        html +=
-          '<div class="pt-3 mt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2">' +
-            '<div class="text-xs font-bold text-slate-600 dark:text-slate-300">คะแนนเฉลี่ยเจ้าหน้าที่รายบุคคล (PDPA Safe)</div>' +
-            staffSatisfaction.map(function (st) {
-              const tagsHtml = (st.topTags || []).map(function (t) {
-                return '<span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-medium">' + window.CRA_UI.escapeHtml(t) + '</span>';
-              }).join('');
-              return (
-                '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">' +
-                  '<div class="space-y-1">' +
-                    '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.staffName) + '</div>' +
-                    (tagsHtml ? '<div class="flex flex-wrap gap-1">' + tagsHtml + '</div>' : '') +
-                  '</div>' +
-                  '<div class="text-right shrink-0">' +
-                    '<div class="font-bold text-amber-600 dark:text-amber-400">★ ' + st.avgScore + ' / 5</div>' +
-                    '<div class="text-[10px] text-slate-400">(' + st.ratingCount + ' ประเมิน)</div>' +
-                  '</div>' +
-                '</div>'
-              );
-            }).join('') +
-          '</div>';
-      }
-      const cleanFutureNeeds = (Array.isArray(futureNeeds) ? futureNeeds : []).filter(isMeaningfulText);
-      if (cleanFutureNeeds.length) {
-        html +=
-          '<div class="pt-2 text-xs text-slate-600 dark:text-slate-300">' +
-            '<span class="font-bold text-slate-500">บริการที่ผู้รับบริการอยากให้เพิ่ม: </span>' +
-            window.CRA_UI.escapeHtml(cleanFutureNeeds.join(', ')) +
-          '</div>';
-      }
-
-      barsEl.innerHTML = html;
-    }
-
-    if (commentsEl) {
-      const meaningful = (comments || []).filter(function (c) {
-        return isMeaningfulText(c.comment) || isMeaningfulText(c.strengthNote);
-      });
-      if (!meaningful.length) {
-        commentsEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อความข้อเสนอแนะเพิ่มเติมจากผู้ประเมิน</p>';
-      } else {
-        commentsEl.innerHTML = meaningful.map(function (c) {
-          const text = isMeaningfulText(c.comment) ? String(c.comment).trim() : String(c.strengthNote).trim();
-          return (
-            '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 text-xs space-y-1">' +
-              '<div class="flex items-center justify-between gap-2">' +
-                '<span class="font-semibold text-blue-700 dark:text-blue-400 truncate">' + window.CRA_UI.escapeHtml(c.services || 'บริการสื่อดิจิทัล') + '</span>' +
-                '<span class="font-bold text-amber-500 shrink-0">★ ' + c.scoreOverall + '/5' + (c.npsScore !== '' && c.npsScore !== undefined ? ' • NPS ' + c.npsScore : '') + '</span>' +
-              '</div>' +
-              '<p class="text-slate-700 dark:text-slate-200 leading-relaxed">"' + window.CRA_UI.escapeHtml(text) + '"</p>' +
-              '<div class="text-[11px] text-slate-400">ไม่ระบุตัวตน • ' + window.CRA_UI.formatThaiDate(c.submittedAt) + '</div>' +
-            '</div>'
-          );
-        }).join('');
-      }
-    }
-  }
-
-  function renderAnalyticsCharts(analytics) {
-    if (!window.Chart) return;
-    const isDark = window.CRA_UI.isDarkMode();
-    const textColor = isDark ? '#CBD5E1' : '#334155';
-    const gridColor = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.25)';
-    const palette = ['#1D4ED8', '#EA580C', '#7C3AED', '#059669', '#0EA5E9'];
-
-    // 1. กราฟสัดส่วนประเภทบริการ (Doughnut + Custom Legend พร้อมตัวเลขและ %)
-    const svcCanvas = document.getElementById('chart-service-breakdown');
-    const svcLegEl = document.getElementById('analytics-service-legend');
-    const labels = Object.keys(analytics.serviceBreakdown || {});
-    const values = labels.map(function (k) { return analytics.serviceBreakdown[k]; });
-    const totalSvc = values.reduce(function (a, b) { return a + b; }, 0);
-
-    if (svcCanvas) {
-      if (adminState.serviceChart) adminState.serviceChart.destroy();
-      adminState.serviceChart = new window.Chart(svcCanvas, {
-        type: 'doughnut',
-        data: {
-          labels: labels.length ? labels : ['ยังไม่มีข้อมูล'],
-          datasets: [{
-            data: values.length ? values : [1],
-            backgroundColor: palette,
-            borderWidth: 2,
-            borderColor: isDark ? '#111827' : '#FFFFFF',
-            hoverOffset: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: '64%',
-          plugins: {
-            legend: { display: false }
-          }
+    el.querySelectorAll('[data-summary-filter]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const sel = document.getElementById('filter-status');
+        if (sel) {
+          sel.value = btn.getAttribute('data-summary-filter');
+          renderRequestsList();
         }
       });
-    }
-
-    if (svcLegEl) {
-      if (!labels.length) {
-        svcLegEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูลประเภทบริการ</p>';
-      } else {
-        svcLegEl.innerHTML = labels.map(function (lb, i) {
-          const val = values[i] || 0;
-          const pct = totalSvc > 0 ? Math.round((val / totalSvc) * 100) : 0;
-          const color = palette[i % palette.length];
-          return (
-            '<div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">' +
-              '<div class="flex items-center gap-2 min-w-0">' +
-                '<span class="w-3 h-3 rounded-full shrink-0" style="background:' + color + '"></span>' +
-                '<span class="font-medium text-slate-700 dark:text-slate-200 truncate">' + window.CRA_UI.escapeHtml(lb) + '</span>' +
-              '</div>' +
-              '<span class="font-bold text-slate-900 dark:text-white shrink-0">' + val + ' <span class="font-normal text-slate-400">(' + pct + '%)</span></span>' +
-            '</div>'
-          );
-        }).join('');
-      }
-    }
-
-    // 2. กราฟปริมาณงานรายเดือน (Bar + ชื่อเดือนภาษาไทย)
-    const monthCanvas = document.getElementById('chart-monthly-trends');
-    if (monthCanvas) {
-      if (adminState.monthlyChart) adminState.monthlyChart.destroy();
-      const sortedMonths = Object.keys(analytics.monthlyTrends || {}).sort();
-      const thaiLabels = sortedMonths.map(formatThaiShortMonth);
-      const mValues = sortedMonths.map(function (k) { return analytics.monthlyTrends[k]; });
-
-      adminState.monthlyChart = new window.Chart(monthCanvas, {
-        type: 'bar',
-        data: {
-          labels: thaiLabels.length ? thaiLabels : ['-'],
-          datasets: [{
-            label: 'จำนวนคำขอ (รายการ)',
-            data: mValues.length ? mValues : [0],
-            backgroundColor: '#2563EB',
-            hoverBackgroundColor: '#1D4ED8',
-            borderRadius: 10,
-            maxBarThickness: 44
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            x: { ticks: { color: textColor, font: { family: 'Sarabun', size: 12 } }, grid: { display: false } },
-            y: { beginAtZero: true, ticks: { stepSize: 1, color: textColor }, grid: { color: gridColor } }
-          },
-          plugins: {
-            legend: { display: false }
-          }
-        }
-      });
-    }
-  }
-
-  /**
-   * ส่งออกข้อมูลคำขอทั้งหมดเป็นไฟล์ CSV (UTF-8 BOM เปิดใน Excel ภาษาไทยไม่เพี้ยน)
-   */
-  function exportRequestsCsv() {
-    const requests = (adminState.lastFilteredRequests && adminState.lastFilteredRequests.length)
-      ? adminState.lastFilteredRequests
-      : (window.CRA_APP ? window.CRA_APP.getState().requests : []);
-    if (!requests.length) {
-      window.CRA_UI.showToast('ไม่มีข้อมูลคำขอสำหรับส่งออก', 'warning');
-      return;
-    }
-
-    const headers = ['รหัสคำขอ', 'ชื่องาน/โครงการ', 'บริการที่ขอ', 'ความเร่งด่วน', 'สถานะ', 'วันจัดกิจกรรม', 'กำหนดส่งมอบ', 'ผู้ขอรับบริการ', 'สังกัด', 'อีเมล', 'ลิงก์ส่งมอบงาน'];
-    const csvCell = function (v) {
-      const s = String(v === null || v === undefined ? '' : v).replace(/"/g, '""');
-      return '"' + s + '"';
-    };
-
-    const rows = requests.map(function (r) {
-      return [
-        r.Req_ID, r.Project_Name, r.Services_List, r.Priority, r.Status,
-        r.Event_Date, r.Deadline, r.Requester_Name, r.Requester_Dept,
-        r.Requester_Email, r.Deliverable_Link
-      ].map(csvCell).join(',');
     });
-
-    const csvContent = '\uFEFF' + headers.map(csvCell).join(',') + '\r\n' + rows.join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'CRA-EdTech-Report-' + new Date().toISOString().slice(0, 10) + '.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    window.CRA_UI.showToast('ส่งออกรายงาน CSV เรียบร้อยแล้ว', 'success');
   }
 
-  // ==========================================================================
-  // 1.5 DETAILED SURVEY REPORT MODAL (PDPA Safe)
-  // ==========================================================================
-  function getFilteredSurveyRecords() {
-    const records = (adminState.analytics && Array.isArray(adminState.analytics.surveyRecords))
-      ? adminState.analytics.surveyRecords
-      : [];
-    const fyFilter = document.getElementById('filter-survey-fy')?.value || 'ALL';
-    const periodFilter = document.getElementById('filter-survey-period')?.value || 'ALL';
-    const sFilter = document.getElementById('filter-survey-service')?.value || 'ALL';
-    const stFilter = document.getElementById('filter-survey-staff')?.value || 'ALL';
+  function renderRequestsList() {
+    const container = document.getElementById('requests-list-container');
+    if (!container) return;
 
-    return records.filter(function (r) {
-      if (!matchesFiscalPeriod(r.submittedAt, fyFilter, periodFilter)) return false;
-      if (sFilter !== 'ALL' && String(r.services || '').indexOf(sFilter) === -1) return false;
-      if (stFilter !== 'ALL') {
-        const inList = String(r.assignedStaff || '').indexOf(stFilter) > -1;
-        const inRatings = (r.staffRatings || []).some(function (sr) { return sr.staffName === stFilter; });
-        if (!inList && !inRatings) return false;
+    const q = (document.getElementById('filter-search')?.value || '').trim().toLowerCase();
+    const statusF = document.getElementById('filter-status')?.value || 'ALL';
+    const serviceF = document.getElementById('filter-service')?.value || 'ALL';
+    const myTasksOnly = Boolean(document.getElementById('filter-my-tasks')?.checked);
+
+    const visibleBase = getVisibleRequestsForRole();
+    const cancelledCount = visibleBase.filter(function (r) { return r.Status === 'Cancelled'; }).length;
+
+    const filtered = visibleBase.filter(function (r) {
+      if (statusF === 'ALL' && r.Status === 'Cancelled') return false;
+      if (statusF === 'URGENT_DUE') {
+        if (!getDeadlineUrgencyMeta(r).isUrgent) return false;
+      } else if (statusF !== 'ALL' && r.Status !== statusF) {
+        return false;
+      }
+      if (serviceF !== 'ALL' && String(r.Services_List || '').indexOf(serviceF) === -1) return false;
+      if (myTasksOnly && !isRequestAssignedToMe(r)) return false;
+      if (q) {
+        const hay = [r.Req_ID, r.Project_Name, r.Requester_Name, r.Requester_Dept, r.Services_List].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
       }
       return true;
     });
-  }
 
-  function populateSurveyReportFilters() {
-    const records = (adminState.analytics && Array.isArray(adminState.analytics.surveyRecords))
-      ? adminState.analytics.surveyRecords
-      : [];
-    const fySel = document.getElementById('filter-survey-fy');
-    const periodSel = document.getElementById('filter-survey-period');
-    const svcSel = document.getElementById('filter-survey-service');
-    const staffSel = document.getElementById('filter-survey-staff');
-
-    if (fySel) {
-      const now = new Date();
-      const currentFy = (now.getMonth() + 1) >= 10 ? (now.getFullYear() + 544) : (now.getFullYear() + 543);
-      const fySet = new Set([currentFy, currentFy - 1, currentFy - 2]);
-      records.forEach(function (r) {
-        const fy = getFiscalYearFromDate(r.submittedAt);
-        if (fy) fySet.add(fy);
-      });
-      const sortedFy = Array.from(fySet).sort(function (a, b) { return b - a; });
-      fySel.innerHTML = '<option value="ALL">ทุกปีงบประมาณ</option>' + sortedFy.map(function (fy) {
-        return '<option value="' + fy + '">ปีงบประมาณ ' + fy + '</option>';
-      }).join('');
-
-      const dashFy = document.getElementById('analytics-filter-fy')?.value || 'ALL';
-      if (dashFy === 'ALL' || sortedFy.indexOf(Number(dashFy)) > -1) {
-        fySel.value = dashFy;
-      }
-    }
-
-    if (periodSel) {
-      periodSel.value = document.getElementById('analytics-filter-period')?.value || 'ALL';
-    }
-    if (svcSel) {
-      svcSel.value = document.getElementById('analytics-filter-service')?.value || 'ALL';
-    }
-
-    if (staffSel) {
-      const staffSet = new Set();
-      records.forEach(function (r) {
-        (r.staffRatings || []).forEach(function (sr) {
-          if (sr.staffName) staffSet.add(sr.staffName);
-        });
-      });
-      staffSel.innerHTML = '<option value="ALL">เจ้าหน้าที่ทุกคน</option>' + Array.from(staffSet).sort().map(function (name) {
-        return '<option value="' + window.CRA_UI.escapeHtml(name) + '">' + window.CRA_UI.escapeHtml(name) + '</option>';
-      }).join('');
-    }
-  }
-
-  function openSurveyReportModal() {
-    if (!adminState.analytics) {
-      window.CRA_UI.showToast('กำลังโหลดข้อมูลแดชบอร์ด กรุณารอสักครู่', 'info');
-      return;
-    }
-    populateSurveyReportFilters();
-    renderDetailedSurveyReport();
-    document.getElementById('survey-report-modal')?.classList.remove('hidden');
-    refreshIcons();
-  }
-
-  function renderDetailedSurveyReport() {
-    const rows = getFilteredSurveyRecords();
-    const stFilter = document.getElementById('filter-survey-staff')?.value || 'ALL';
-    const n = rows.length;
-
-    let sumSp = 0, sumQ = 0, sumSv = 0, sumOv = 0;
-    let npsCount = 0, npsSum = 0, promoters = 0, passives = 0, detractors = 0;
-    const staffMap = {};
-
-    rows.forEach(function (r) {
-      sumSp += Number(r.scoreSpeed || 0);
-      sumQ += Number(r.scoreQuality || 0);
-      sumSv += Number(r.scoreService || 0);
-      sumOv += Number(r.scoreOverall || 0);
-
-      if (r.npsScore !== null && r.npsScore !== undefined && !isNaN(Number(r.npsScore))) {
-        const v = Number(r.npsScore);
-        npsCount++;
-        npsSum += v;
-        if (v >= 9) promoters++;
-        else if (v >= 7) passives++;
-        else detractors++;
-      }
-
-      (r.staffRatings || []).forEach(function (sr) {
-        if (sr.notContacted) return;
-        const name = String(sr.staffName || '').trim();
-        if (!name) return;
-        if (stFilter !== 'ALL' && name !== stFilter) return;
-        if (!staffMap[name]) {
-          staffMap[name] = { name: name, count: 0, comm: 0, punc: 0, qual: 0, avgSum: 0, tags: {} };
-        }
-        const sc = sr.scores || {};
-        if (Number(sr.avgScore || 0) > 0) {
-          staffMap[name].count++;
-          staffMap[name].comm += Number(sc.communication || 0);
-          staffMap[name].punc += Number(sc.punctuality || 0);
-          staffMap[name].qual += Number(sc.quality || 0);
-          staffMap[name].avgSum += Number(sr.avgScore || 0);
-        }
-        (sr.tags || []).forEach(function (t) {
-          staffMap[name].tags[t] = (staffMap[name].tags[t] || 0) + 1;
-        });
-      });
-    });
-
-    const avg = function (sum, cnt) { return cnt > 0 ? Number((sum / cnt).toFixed(2)) : 0; };
-    const netNps = npsCount > 0 ? Math.round(((promoters - detractors) / npsCount) * 100) : null;
-
-    // 1. KPI Row
-    const kpiEl = document.getElementById('survey-report-kpi-row');
-    if (kpiEl) {
-      kpiEl.innerHTML = [
-        { label: 'จำนวนแบบประเมิน', val: n + ' รายการ', color: 'text-blue-700 dark:text-blue-400' },
-        { label: 'คะแนนภาพรวมเฉลี่ย', val: avg(sumOv, n) + ' / 5.0', color: 'text-amber-500' },
-        { label: 'คะแนน NPS เฉลี่ย', val: npsCount > 0 ? (avg(npsSum, npsCount) + ' / 10') : '-', color: 'text-indigo-600 dark:text-indigo-400' },
-        { label: 'Net Promoter Score', val: netNps !== null ? (netNps + '%') : '-', color: 'text-emerald-600 dark:text-emerald-400' }
-      ].map(function (c) {
-        return (
-          '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800">' +
-            '<div class="text-xs font-semibold text-slate-500">' + c.label + '</div>' +
-            '<div class="text-xl font-bold mt-1 ' + c.color + '">' + c.val + '</div>' +
-          '</div>'
-        );
-      }).join('');
-    }
-
-    // 2. 4 Dimensions
-    const dimsEl = document.getElementById('survey-report-4dims');
-    if (dimsEl) {
-      const dims = [
-        { label: 'ความรวดเร็วและตรงต่อเวลา', val: avg(sumSp, n) },
-        { label: 'คุณภาพและความสวยงามของผลงาน', val: avg(sumQ, n) },
-        { label: 'การประสานงานและการให้บริการ', val: avg(sumSv, n) },
-        { label: 'ความพึงพอใจในภาพรวม', val: avg(sumOv, n) }
-      ];
-      dimsEl.innerHTML = dims.map(function (d) {
-        const pct = Math.round((d.val / 5) * 100);
-        return (
-          '<div class="space-y-1">' +
-            '<div class="flex justify-between text-xs"><span class="text-slate-600 dark:text-slate-300">' + d.label + '</span><span class="font-bold text-amber-600">' + d.val + ' / 5.0</span></div>' +
-            '<div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-gradient-to-r from-amber-400 to-orange-500" style="width:' + pct + '%"></div></div>' +
-          '</div>'
-        );
-      }).join('');
-    }
-
-    // 3. NPS Breakdown
-    const npsEl = document.getElementById('survey-report-nps-box');
-    if (npsEl) {
-      if (!npsCount) {
-        npsEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูลคะแนน NPS ในช่วงที่เลือก</p>';
-      } else {
-        const pPct = Math.round((promoters / npsCount) * 100);
-        const paPct = Math.round((passives / npsCount) * 100);
-        const dPct = Math.round((detractors / npsCount) * 100);
-        npsEl.innerHTML =
-          '<div class="w-full h-3 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800">' +
-            '<div class="bg-emerald-500 h-full" style="width:' + pPct + '%"></div>' +
-            '<div class="bg-amber-400 h-full" style="width:' + paPct + '%"></div>' +
-            '<div class="bg-rose-500 h-full" style="width:' + dPct + '%"></div>' +
-          '</div>' +
-          '<div class="grid grid-cols-3 gap-2 text-center text-xs">' +
-            '<div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"><div class="font-bold">' + pPct + '%</div><div>พร้อมแนะนำ (9-10)</div></div>' +
-            '<div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"><div class="font-bold">' + paPct + '%</div><div>ปานกลาง (7-8)</div></div>' +
-            '<div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"><div class="font-bold">' + dPct + '%</div><div>ควรปรับปรุง (0-6)</div></div>' +
-          '</div>';
-      }
-    }
-
-    // 4. Per-Staff 3 Dimensions
-    const staffEl = document.getElementById('survey-report-staff-table');
-    if (staffEl) {
-      const staffArr = Object.keys(staffMap).map(function (k) { return staffMap[k]; }).sort(function (a, b) {
-        return avg(b.avgSum, b.count) - avg(a.avgSum, a.count);
-      });
-      if (!staffArr.length) {
-        staffEl.innerHTML = '<p class="text-xs text-slate-400 col-span-2">ยังไม่มีคะแนนประเมินเจ้าหน้าที่รายบุคคลในช่วงที่เลือก</p>';
-      } else {
-        staffEl.innerHTML = staffArr.map(function (st) {
-          const topTags = Object.keys(st.tags).sort(function (a, b) { return st.tags[b] - st.tags[a]; }).slice(0, 5);
-          return (
-            '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">' +
-              '<div class="flex items-center justify-between gap-2">' +
-                '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.name) + '</div>' +
-                '<span class="text-xs font-bold text-amber-600">★ ' + avg(st.avgSum, st.count) + ' / 5 (' + st.count + ' ประเมิน)</span>' +
-              '</div>' +
-              '<div class="grid grid-cols-3 gap-2 text-[11px] text-center">' +
-                '<div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700"><div class="text-slate-400">สื่อสาร</div><div class="font-bold text-slate-800 dark:text-slate-100">' + avg(st.comm, st.count) + '</div></div>' +
-                '<div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700"><div class="text-slate-400">ตรงเวลา</div><div class="font-bold text-slate-800 dark:text-slate-100">' + avg(st.punc, st.count) + '</div></div>' +
-                '<div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700"><div class="text-slate-400">คุณภาพงาน</div><div class="font-bold text-slate-800 dark:text-slate-100">' + avg(st.qual, st.count) + '</div></div>' +
-              '</div>' +
-              (topTags.length
-                ? '<div class="flex flex-wrap gap-1">' + topTags.map(function (t) {
-                    const isImprove = String(t || '').indexOf('ควร') === 0;
-                    const tagCls = isImprove
-                      ? 'bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300'
-                      : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300';
-                    return '<span class="px-2 py-0.5 rounded-full ' + tagCls + ' text-[10px] font-medium">' + window.CRA_UI.escapeHtml(t + ' (' + st.tags[t] + ')') + '</span>';
-                  }).join('') + '</div>'
-                : '') +
-            '</div>'
-          );
-        }).join('');
-      }
-    }
-
-    // 5. Anonymous Feedback List
-    const fbEl = document.getElementById('survey-report-feedback-list');
-    if (fbEl) {
-      const feedbackRows = rows.filter(function (r) {
-        return isMeaningfulText(r.strengthNote) || isMeaningfulText(r.comment) || isMeaningfulText(r.futureNeed);
-      });
-      if (!feedbackRows.length) {
-        fbEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อความข้อเสนอแนะเพิ่มเติมในช่วงที่เลือก</p>';
-      } else {
-        fbEl.innerHTML = feedbackRows.map(function (r) {
-          return (
-            '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-xs space-y-1.5">' +
-              '<div class="flex flex-wrap items-center justify-between gap-2">' +
-                '<span class="font-bold text-blue-700 dark:text-blue-400">' + window.CRA_UI.escapeHtml(r.services || 'บริการสื่อดิจิทัล') + '</span>' +
-                '<span class="font-bold text-amber-500">★ ' + r.scoreOverall + '/5' + (r.npsScore !== null ? ' • NPS ' + r.npsScore : '') + '</span>' +
-              '</div>' +
-              (isMeaningfulText(r.strengthNote) ? '<div><strong class="text-emerald-700 dark:text-emerald-400">ประทับใจ:</strong> ' + window.CRA_UI.escapeHtml(String(r.strengthNote).trim()) + '</div>' : '') +
-              (isMeaningfulText(r.comment) ? '<div><strong class="text-slate-700 dark:text-slate-300">ข้อเสนอแนะ:</strong> ' + window.CRA_UI.escapeHtml(String(r.comment).trim()) + '</div>' : '') +
-              (isMeaningfulText(r.futureNeed) ? '<div><strong class="text-blue-700 dark:text-blue-300">อยากให้เพิ่มบริการ:</strong> ' + window.CRA_UI.escapeHtml(String(r.futureNeed).trim()) + '</div>' : '') +
-              '<div class="text-[11px] text-slate-400">ไม่ระบุตัวตน (PDPA) • ' + window.CRA_UI.formatThaiDate(r.submittedAt) + '</div>' +
-            '</div>'
-          );
-        }).join('');
-      }
-    }
-  }
-
-  function exportSurveysCsv() {
-    const rows = getFilteredSurveyRecords();
-    if (!rows.length) {
-      window.CRA_UI.showToast('ไม่มีข้อมูลแบบประเมินสำหรับส่งออก', 'warning');
-      return;
-    }
-    const headers = ['รหัสประเมิน', 'ประเภทบริการ', 'เจ้าหน้าที่ที่เกี่ยวข้อง', 'ความรวดเร็ว', 'คุณภาพผลงาน', 'การให้บริการ', 'ภาพรวม', 'NPS', 'สิ่งที่ประทับใจ', 'ข้อเสนอแนะ', 'บริการที่อยากให้เพิ่ม', 'วันที่ส่ง'];
-    const csvCell = function (v) {
-      const s = String(v === null || v === undefined ? '' : v).replace(/"/g, '""');
-      return '"' + s + '"';
-    };
-    const lines = rows.map(function (r) {
-      return [
-        r.surveyId, r.services, r.assignedStaff, r.scoreSpeed, r.scoreQuality,
-        r.scoreService, r.scoreOverall, r.npsScore !== null ? r.npsScore : '',
-        r.strengthNote, r.comment, r.futureNeed, r.submittedAt
-      ].map(csvCell).join(',');
-    });
-    const csvContent = '\uFEFF' + headers.map(csvCell).join(',') + '\r\n' + lines.join('\r\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'CRA-EdTech-Surveys-PDPA-' + new Date().toISOString().slice(0, 10) + '.csv';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    window.CRA_UI.showToast('ส่งออกรายงานแบบประเมิน (PDPA Safe) เรียบร้อยแล้ว', 'success');
-  }
-
-  // ==========================================================================
-  // 2. USER MANAGEMENT & PENDING APPROVALS
-  // ==========================================================================
-  async function refreshPendingUsersBadge() {
-    const res = await window.CRA_API.getUsers();
-    if (!res.success) return;
-    adminState.users = res.users || [];
-    const pendingCount = adminState.users.filter(function (u) { return u.Account_Status === 'Pending'; }).length;
-    const badge = document.getElementById('badge-pending-users');
-    if (badge) {
-      badge.textContent = pendingCount;
-      badge.classList.toggle('hidden', pendingCount === 0);
-    }
-  }
-
-  async function loadUsersView() {
-    const res = await window.CRA_API.getUsers();
-    if (!res.success) {
-      window.CRA_UI.showToast(res.error || 'โหลดรายชื่อสมาชิกไม่สำเร็จ', 'error');
-      return;
-    }
-    adminState.users = res.users || [];
-    renderUsersTable();
-  }
-
-  function renderUsersTable() {
-    const tbody = document.getElementById('users-table-body');
-    if (!tbody) return;
-
-    const statusFilter = document.getElementById('filter-user-status')?.value || 'ALL';
-    const filtered = adminState.users.filter(function (u) {
-      return statusFilter === 'ALL' || u.Account_Status === statusFilter;
-    });
+    const cancelledShortcutHtml = (statusF === 'ALL' && cancelledCount > 0)
+      ? '<div class="pt-1 flex justify-end">' +
+          '<button type="button" id="btn-show-cancelled-list" class="px-3.5 py-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600 hover:border-rose-300 dark:hover:text-rose-400 transition">' +
+            'มีคำขอที่ยกเลิกแล้ว ' + cancelledCount + ' รายการ • คลิกเพื่อดู' +
+          '</button>' +
+        '</div>'
+      : '';
 
     if (!filtered.length) {
-      tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">ไม่พบผู้ใช้งานในกลุ่มนี้</td></tr>';
+      container.innerHTML =
+        '<div class="bento-card p-10 text-center space-y-2">' +
+          '<div class="text-base font-bold text-slate-700 dark:text-slate-200">ไม่พบรายการคำขอรับบริการ</div>' +
+          '<p class="text-xs text-slate-500">ลองเปลี่ยนตัวกรอง หรือกดปุ่ม "ยื่นคำขอใหม่" ด้านบน</p>' +
+        '</div>' + cancelledShortcutHtml;
+      document.getElementById('btn-show-cancelled-list')?.addEventListener('click', function () {
+        const sel = document.getElementById('filter-status');
+        if (sel) { sel.value = 'Cancelled'; renderRequestsList(); }
+      });
       return;
     }
 
-    const statusBadges = {
-      Approved: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">อนุมัติแล้ว</span>',
-      Pending: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">รออนุมัติ</span>',
-      Rejected: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">ไม่อนุมัติ</span>'
-    };
-
-    const roleBadges = {
-      admin: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">แอดมิน</span>',
-      supervisor: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">หัวหน้างาน</span>',
-      staff: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">เจ้าหน้าที่</span>',
-      user: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">ผู้รับบริการ</span>'
-    };
-
-    tbody.innerHTML = filtered.map(function (u) {
-      const approveBtns = u.Account_Status === 'Pending'
-        ? '<button type="button" data-quick-approve="' + window.CRA_UI.escapeHtml(u.User_ID) + '" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">อนุมัติ</button>' +
-          '<button type="button" data-quick-reject="' + window.CRA_UI.escapeHtml(u.User_ID) + '" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">ปฏิเสธ</button>'
-        : '';
+    container.innerHTML = filtered.map(function (r) {
+      const subs = Array.isArray(r.Subtasks) ? r.Subtasks : [];
+      const doneCount = subs.filter(function (s) { return s.status === 'Completed'; }).length;
+      const pct = subs.length ? Math.round((doneCount / subs.length) * 100) : (r.Status === 'Completed' ? 100 : 0);
+      const deadlineText = r.Deadline ? formatDateDMY(r.Deadline) : '-';
+      const isCancelled = r.Status === 'Cancelled';
+      const urgency = getDeadlineUrgencyMeta(r);
+      const cardTone = isCancelled
+        ? 'bg-slate-50/85 dark:bg-slate-900/40 border-dashed border-slate-300 dark:border-slate-700 opacity-80'
+        : 'bento-card-hover';
+      const titleTone = isCancelled
+        ? 'line-through text-slate-500 dark:text-slate-400'
+        : 'text-slate-900 dark:text-white';
 
       return (
-        '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">' +
-          '<td class="py-3.5 px-4">' +
-            '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(u.FirstName + ' ' + u.LastName) + '</div>' +
-            '<div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(u.Email) + '</div>' +
-          '</td>' +
-          '<td class="py-3.5 px-4">' +
-            '<div class="text-xs font-semibold text-slate-700 dark:text-slate-300">' + window.CRA_UI.escapeHtml(u.User_Type || '-') + '</div>' +
-            '<div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(u.Program_Department || '-') + '</div>' +
-          '</td>' +
-          '<td class="py-3.5 px-4">' + (roleBadges[u.System_Role] || u.System_Role) + '</td>' +
-          '<td class="py-3.5 px-4">' + (statusBadges[u.Account_Status] || u.Account_Status) + '</td>' +
-          '<td class="py-3.5 px-4 text-right">' +
-            '<div class="inline-flex items-center gap-1.5">' +
-              approveBtns +
-              '<button type="button" data-edit-user="' + window.CRA_UI.escapeHtml(u.User_ID) + '" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">แก้ไข</button>' +
+        '<div data-open-req="' + escapeAttr(r.Req_ID) + '" class="bento-card ' + cardTone + ' p-5 cursor-pointer space-y-3">' +
+          '<div class="flex flex-wrap items-start justify-between gap-2">' +
+            '<div class="space-y-1 min-w-0 flex-1">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<span class="px-2.5 py-0.5 rounded-lg ' + (isCancelled ? 'bg-slate-400 dark:bg-slate-700' : 'bg-slate-900 dark:bg-slate-800') + ' text-white text-xs font-bold">' + window.CRA_UI.escapeHtml(r.Req_ID) + '</span>' +
+                renderStatusBadge(r.Status) +
+                (isCancelled ? '' : renderPriorityBadge(r.Priority)) +
+                (isCancelled ? '' : urgency.badgeHtml) +
+              '</div>' +
+              '<h3 class="text-base sm:text-lg font-bold leading-snug ' + titleTone + '">' + window.CRA_UI.escapeHtml(r.Project_Name) + '</h3>' +
             '</div>' +
-          '</td>' +
-        '</tr>'
+            '<div class="text-right text-xs text-slate-500 shrink-0">' +
+              '<div>กำหนดรับผลงาน</div>' +
+              '<div class="font-bold text-slate-800 dark:text-slate-200">' + window.CRA_UI.escapeHtml(deadlineText) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<span class="font-semibold text-slate-700 dark:text-slate-300">' + window.CRA_UI.escapeHtml(r.Requester_Name || '-') + '</span>' +
+              '<span>•</span>' +
+              '<span>' + window.CRA_UI.escapeHtml(r.Services_List || '-') + '</span>' +
+            '</div>' +
+            '<div class="flex items-center gap-2 shrink-0">' +
+              '<div class="w-24 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full ' + (isCancelled ? 'bg-slate-400' : 'bg-blue-600') + ' rounded-full" style="width:' + pct + '%"></div></div>' +
+              '<span class="font-semibold text-slate-700 dark:text-slate-300">' + doneCount + '/' + subs.length + '</span>' +
+            '</div>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('') + cancelledShortcutHtml;
+
+    container.querySelectorAll('[data-open-req]').forEach(function (card) {
+      card.addEventListener('click', function () {
+        openRequestDetailPage(card.getAttribute('data-open-req'));
+      });
+    });
+
+    document.getElementById('btn-show-cancelled-list')?.addEventListener('click', function () {
+      const sel = document.getElementById('filter-status');
+      if (sel) { sel.value = 'Cancelled'; renderRequestsList(); }
+    });
+  }
+
+  // ==========================================================================
+  // 6. Request Detail Page
+  // ==========================================================================
+  function renderServiceDetailsHtml(details, opts) {
+    if (!details || typeof details !== 'object') return '';
+    const hideCopy = Boolean(opts && opts.hideCopyBtn);
+    const blocks = [];
+
+    if (details.photo) {
+      const photoStyles = Array.isArray(details.photo.styles) && details.photo.styles.length
+        ? details.photo.styles.join(', ')
+        : (details.photo.style || '');
+      blocks.push(
+        '<div class="p-4 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/60 text-sm leading-relaxed space-y-1.5">' +
+          '<div class="text-[15px] font-bold text-blue-800 dark:text-blue-300">รายละเอียดงานถ่ายภาพนิ่ง (Photography)</div>' +
+          (photoStyles ? '<div><strong>รูปแบบบรรยากาศ:</strong> ' + window.CRA_UI.escapeHtml(photoStyles) + '</div>' : '') +
+          (details.photo.timeNote ? '<div><strong>หมายเหตุแยกช่วงเวลา:</strong> ' + window.CRA_UI.escapeHtml(details.photo.timeNote) + '</div>' : '') +
+          (details.photo.focus ? '<div><strong>จุดเน้น/ภาพสำคัญ:</strong> ' + window.CRA_UI.escapeHtml(details.photo.focus) + '</div>' : '') +
+        '</div>'
+      );
+    }
+    if (details.video) {
+      const formatItemsHtml = (Array.isArray(details.video.formatItems) && details.video.formatItems.length)
+        ? '<ul class="list-disc pl-5 space-y-1 pt-0.5">' +
+            details.video.formatItems.map(function (fi) {
+              const unit = String(fi.format || '').indexOf('ถ่ายทอดสด') > -1 ? 'รอบ' : 'ชิ้น';
+              const qtyText = fi.quantity ? (fi.quantity + ' ' + unit) : '';
+              const durText = fi.duration ? ('ความยาว/เวลา ' + fi.duration) : '';
+              const meta = [qtyText, durText].filter(Boolean).join(' • ');
+              return '<li><strong>' + window.CRA_UI.escapeHtml(fi.format || '-') + '</strong>' + (meta ? ' — ' + window.CRA_UI.escapeHtml(meta) : '') + '</li>';
+            }).join('') +
+          '</ul>'
+        : ((details.video.format ? '<div><strong>รูปแบบ:</strong> ' + window.CRA_UI.escapeHtml(details.video.format) + '</div>' : '') +
+           ((details.video.quantity || details.video.duration)
+            ? '<div><strong>จำนวน / ความยาว:</strong> ' +
+                (details.video.quantity ? window.CRA_UI.escapeHtml(String(details.video.quantity)) + ' ชิ้น' : '-') +
+                (details.video.duration ? ' • ความยาว ' + window.CRA_UI.escapeHtml(details.video.duration) : '') +
+              '</div>'
+            : ''));
+
+      blocks.push(
+        '<div class="p-4 rounded-xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200/70 dark:border-orange-800/60 text-sm leading-relaxed space-y-1.5">' +
+          '<div class="text-[15px] font-bold text-orange-800 dark:text-orange-300">รายละเอียดงานวิดีโอและตัดต่อ (Video Production)</div>' +
+          formatItemsHtml +
+          (details.video.eduLocation ? '<div><strong>สถานที่ถ่ายทำสื่อการสอน:</strong> ' + window.CRA_UI.escapeHtml(details.video.eduLocation) + '</div>' : '') +
+          (details.video.aspectRatio ? '<div><strong>สัดส่วนภาพ:</strong> ' + window.CRA_UI.escapeHtml(details.video.aspectRatio) + '</div>' : '') +
+          (details.video.editOption ? '<div><strong>การตัดต่อ:</strong> ' + window.CRA_UI.escapeHtml(details.video.editOption) + '</div>' : '') +
+          (details.video.note ? '<div><strong>หมายเหตุเพิ่มเติม:</strong> ' + window.CRA_UI.escapeHtml(details.video.note) + '</div>' : '') +
+        '</div>'
+      );
+    }
+    if (details.graphic && Array.isArray(details.graphic.items) && details.graphic.items.length) {
+      const itemsHtml = details.graphic.items.map(function (it) {
+        const typeTag = it.mediaType ? '[' + it.mediaType + '] ' : '';
+        const durTag = it.duration ? ' • ยาว ' + it.duration : '';
+        return '<li>' + window.CRA_UI.escapeHtml(typeTag + it.channel + ' • ' + it.size + durTag + ' (' + (it.quantity || 1) + ' ชิ้น)') + '</li>';
+      }).join('');
+      blocks.push(
+        '<div class="p-4 rounded-xl bg-purple-50/70 dark:bg-purple-950/30 border border-purple-200/70 dark:border-purple-800/60 text-sm leading-relaxed space-y-1.5">' +
+          '<div class="text-[15px] font-bold text-purple-800 dark:text-purple-300">รายละเอียดงานผลิตสื่อกราฟิก (Graphic &amp; Motion)</div>' +
+          '<ul class="list-disc pl-5 space-y-1">' + itemsHtml + '</ul>' +
+        '</div>'
+      );
+    }
+    if (details.pr) {
+      const ch = Array.isArray(details.pr.channels) ? details.pr.channels.join(', ') : '';
+      blocks.push(
+        '<div class="p-4 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 text-sm leading-relaxed space-y-1.5">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<span class="text-[15px] font-bold text-emerald-800 dark:text-emerald-300">รายละเอียดงานประชาสัมพันธ์</span>' +
+            (!hideCopy && details.pr.copy ? '<button type="button" id="btn-copy-pr-caption" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-emerald-200 dark:border-emerald-700 text-xs font-semibold text-emerald-700 dark:text-emerald-300">คัดลอก Caption</button>' : '') +
+          '</div>' +
+          (ch ? '<div><strong>ช่องทาง:</strong> ' + window.CRA_UI.escapeHtml(ch) + '</div>' : '') +
+          (details.pr.copy ? '<div class="whitespace-pre-line text-slate-700 dark:text-slate-200 pt-1">' + window.CRA_UI.escapeHtml(details.pr.copy) + '</div>' : '') +
+        '</div>'
+      );
+    }
+    if (details.studio) {
+      blocks.push(
+        '<div class="p-4 rounded-xl bg-cyan-50/70 dark:bg-cyan-950/30 border border-cyan-200/70 dark:border-cyan-800/60 text-sm leading-relaxed space-y-1.5">' +
+          '<div class="text-[15px] font-bold text-cyan-800 dark:text-cyan-300">รายละเอียดบริการห้องสตูดิโอ (EdTech Studio)</div>' +
+          (details.studio.packageType ? '<div><strong>รูปแบบบริการ:</strong> ' + window.CRA_UI.escapeHtml(details.studio.packageType) + '</div>' : '') +
+          (details.studio.equipment ? '<div><strong>อุปกรณ์เพิ่มเติม:</strong> ' + window.CRA_UI.escapeHtml(details.studio.equipment) + '</div>' : '') +
+          (details.studio.note ? '<div><strong>หมายเหตุ / จำนวนผู้ใช้งาน:</strong> ' + window.CRA_UI.escapeHtml(details.studio.note) + '</div>' : '') +
+        '</div>'
+      );
+    }
+
+    return blocks.join('');
+  }
+
+  function openRequestDetailPage(reqId, keepPrevView) {
+    const req = appState.requests.find(function (r) { return String(r.Req_ID) === String(reqId); });
+    if (!req) {
+      window.CRA_UI.showToast('ไม่พบข้อมูลคำขอรหัส ' + reqId, 'error');
+      return;
+    }
+
+    appState.currentDetailReqId = req.Req_ID;
+    if (!keepPrevView) switchView('request-detail');
+
+    document.getElementById('detail-page-req-id').textContent = req.Req_ID;
+    document.getElementById('detail-page-status-wrap').innerHTML = renderStatusBadge(req.Status);
+    document.getElementById('detail-page-priority-wrap').innerHTML = renderPriorityBadge(req.Priority);
+    document.getElementById('detail-page-project-name').textContent = req.Project_Name || '-';
+
+    const timeline = Array.isArray(req.Timeline) ? req.Timeline : [];
+    const actionsEl = document.getElementById('detail-page-actions');
+    const btns = [];
+
+    btns.push('<button type="button" id="detail-btn-timeline" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-700">ประวัติ (' + timeline.length + ')</button>');
+
+    if (isManagerOrAdmin() && req.Status !== 'Completed' && req.Status !== 'Cancelled') {
+      btns.push('<button type="button" id="detail-btn-assign" class="btn-cra-primary px-4 py-2.5 text-sm">อนุมัติ / มอบหมายงาน</button>');
+      btns.push('<button type="button" id="detail-btn-more-info" class="px-4 py-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-sm font-semibold">ขอข้อมูลเพิ่ม</button>');
+    }
+    if (canManageRequest() && (req.Status === 'In_Progress' || (isManagerOrAdmin() && req.Status === 'Pending_Review'))) {
+      const deliverBtnLabel = isStudioOnlyRequest(req) ? 'ยืนยันการให้บริการเสร็จสิ้น (ปิดงาน)' : 'ส่งมอบผลงาน';
+      btns.push('<button type="button" id="detail-btn-deliver" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">' + deliverBtnLabel + '</button>');
+    }
+    if (getRole() === 'user' && req.Status === 'Need_More_Info') {
+      btns.push('<button type="button" id="detail-btn-resubmit" class="btn-cra-primary px-4 py-2.5 text-sm">ตอบกลับข้อมูลเพิ่มเติม</button>');
+    }
+    if ((isManagerOrAdmin() || (getRole() === 'user' && req.Status === 'Pending_Review')) && req.Status !== 'Completed' && req.Status !== 'Cancelled') {
+      btns.push('<button type="button" id="detail-btn-cancel" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold text-rose-600 hover:bg-rose-50">ยกเลิกคำขอ</button>');
+    }
+    actionsEl.innerHTML = btns.join('');
+
+    const evDate = formatSheetsDate(req.Event_Date);
+    const evStart = formatSheetsTime(req.Start_Time);
+    const evEnd = formatSheetsTime(req.End_Time);
+    const reqDeadlineIso = formatSheetsDate(req.Deadline);
+    const reqDeadlineDmy = reqDeadlineIso ? formatDateDMY(reqDeadlineIso) : '-';
+
+    const sameDeadlineReqs = (isManagerOrAdmin() && reqDeadlineIso && req.Status !== 'Completed' && req.Status !== 'Cancelled')
+      ? appState.requests.filter(function (other) {
+          return String(other.Req_ID) !== String(req.Req_ID) &&
+            other.Status !== 'Completed' &&
+            other.Status !== 'Cancelled' &&
+            formatSheetsDate(other.Deadline) === reqDeadlineIso;
+        })
+      : [];
+
+    const deadlineConflictHtml = sameDeadlineReqs.length
+      ? '<div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-sm text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+          '<div class="space-y-1">' +
+            '<div class="font-bold text-amber-800 dark:text-amber-300">⚠️ กำหนดรับผลงาน (Deadline) ชนกับงานอื่น ' + sameDeadlineReqs.length + ' รายการ</div>' +
+            '<div>วันที่ ' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + ' มีคำขออื่นครบกำหนดส่งด้วย: ' +
+              window.CRA_UI.escapeHtml(sameDeadlineReqs.map(function (o) { return o.Req_ID; }).join(', ')) +
+            '</div>' +
+          '</div>' +
+          '<button type="button" id="detail-btn-reschedule-deadline" class="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold shrink-0">แจ้งผู้ขอปรับวันรับผลงาน</button>' +
+        '</div>'
+      : '';
+
+    const evSchedules = (req.Service_Details && Array.isArray(req.Service_Details.eventSchedules) && req.Service_Details.eventSchedules.length)
+      ? req.Service_Details.eventSchedules
+      : (evDate ? [{ date: evDate, startTime: evStart, endTime: evEnd, location: req.Location }] : []);
+
+    const scheduleBlock = (evSchedules.length > 0 || req.Location)
+      ? '<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-sm space-y-1.5">' +
+          '<div class="text-xs text-slate-500 dark:text-slate-400 font-semibold">วันเวลา สถานที่ และกำหนดส่ง' + (evSchedules.length > 1 ? ' (' + evSchedules.length + ' วัน)' : '') + '</div>' +
+          evSchedules.map(function (sc, idx) {
+            const st = formatSheetsTime(sc.startTime);
+            const et = formatSheetsTime(sc.endTime);
+            const tm = (st && et) ? (' (' + st + ' - ' + et + ' น.)') : (st ? ' (' + st + ' น.)' : '');
+            const dayTag = evSchedules.length > 1 ? ('วันที่ ' + (idx + 1) + ': ') : '';
+            return '<div class="space-y-0.5' + (idx > 0 ? ' pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70' : '') + '">' +
+              '<div class="text-[15px] font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(dayTag + (sc.date ? formatDateDMY(sc.date) : '-') + tm) + '</div>' +
+              '<div class="text-slate-600 dark:text-slate-300">' + window.CRA_UI.escapeHtml(sc.location || req.Location || '-') + '</div>' +
+            '</div>';
+          }).join('') +
+          '<div class="text-sm text-blue-700 dark:text-blue-400 font-semibold pt-1">กำหนดรับผลงาน: ' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + '</div>' +
+        '</div>'
+      : '<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-sm space-y-1">' +
+          '<div class="text-xs text-slate-500 dark:text-slate-400 font-semibold">กำหนดรับผลงาน (Deadline)</div>' +
+          '<div class="text-[15px] font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(reqDeadlineDmy) + '</div>' +
+          '<div class="text-slate-500 dark:text-slate-400">งานออนไลน์ / ไม่ลงพื้นที่</div>' +
+        '</div>';
+
+    const leftHtml =
+      '<div class="lg:col-span-7 space-y-5">' +
+        deadlineConflictHtml +
+        (function () {
+          if (req.Status !== 'Cancelled') return '';
+          const cInfo = (req.Service_Details && req.Service_Details._cancelInfo) || null;
+          const fallbackTl = timeline.slice().reverse().find(function (t) { return String(t.action || '').indexOf('ยกเลิก') > -1; });
+          const cReason = (cInfo && cInfo.reason) || (fallbackTl && fallbackTl.note) || 'ไม่ระบุสาเหตุ';
+          const cBy = (cInfo && cInfo.by) || (fallbackTl && fallbackTl.by) || '-';
+          const cAt = (cInfo && cInfo.at) || (fallbackTl && fallbackTl.at) || '';
+          return (
+            '<div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-sm text-rose-900 dark:text-rose-200 space-y-1">' +
+              '<div class="text-[15px] font-bold text-rose-700 dark:text-rose-300">คำขอนี้ถูกยกเลิกแล้ว</div>' +
+              '<div><strong>สาเหตุการยกเลิก:</strong> ' + window.CRA_UI.escapeHtml(cReason) + '</div>' +
+              '<div class="text-xs opacity-85">ดำเนินการโดย ' + window.CRA_UI.escapeHtml(cBy) + (cAt ? ' • ' + window.CRA_UI.formatThaiDate(cAt) : '') + '</div>' +
+            '</div>'
+          );
+        })() +
+        '<div class="flex items-center justify-between"><h3 class="text-base font-bold text-slate-900 dark:text-white">1. ข้อมูลที่ผู้ขอรับบริการส่งมา</h3><span class="text-xs text-slate-400">ต้นฉบับจากฟอร์ม</span></div>' +
+        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">' +
+          '<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-sm space-y-1">' +
+            '<div class="text-xs text-slate-500 dark:text-slate-400 font-semibold">ผู้ขอรับบริการ</div>' +
+            '<div class="text-[15px] font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(req.Requester_Name || '-') + '</div>' +
+            '<div class="text-slate-600 dark:text-slate-300 break-words">' + window.CRA_UI.escapeHtml((req.Requester_Dept || '-') + (req.Requester_Email ? ' • ' + req.Requester_Email : '')) + '</div>' +
+          '</div>' +
+          scheduleBlock +
+        '</div>' +
+        renderServiceDetailsHtml(req.Service_Details) +
+        '<div class="space-y-1.5">' +
+          '<div class="text-sm font-semibold text-slate-500 dark:text-slate-400">วัตถุประสงค์ / รายละเอียด</div>' +
+          '<div class="text-[15px] text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">' + window.CRA_UI.escapeHtml(req.Objective || '-') + '</div>' +
+        '</div>' +
+        (req.Reference_Link
+          ? '<div class="text-sm space-y-1"><div class="font-semibold text-slate-500 dark:text-slate-400">ลิงก์ไฟล์ประกอบ</div><a href="' + escapeAttr(req.Reference_Link) + '" target="_blank" rel="noopener noreferrer" class="text-blue-700 dark:text-blue-400 underline break-all">' + window.CRA_UI.escapeHtml(req.Reference_Link) + '</a></div>'
+          : '') +
+        (req.Service_Details && req.Service_Details._moreInfoNote
+          ? '<div class="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-sm leading-relaxed text-rose-900 dark:text-rose-200"><strong>หมายเหตุขอข้อมูลเพิ่มเติม:</strong> ' + window.CRA_UI.escapeHtml(req.Service_Details._moreInfoNote) + '</div>'
+          : '') +
+        (req.Supervisor_Note
+          ? '<div class="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-sm leading-relaxed text-amber-900 dark:text-amber-200"><strong>คำสั่งการ / หมายเหตุหัวหน้างาน (ถึงทีมงาน):</strong> ' + window.CRA_UI.escapeHtml(req.Supervisor_Note) + '</div>'
+          : '') +
+      '</div>';
+
+    const subs = Array.isArray(req.Subtasks) ? req.Subtasks : [];
+    const doneCount = subs.filter(function (s) { return s.status === 'Completed'; }).length;
+    const pct = subs.length ? Math.round((doneCount / subs.length) * 100) : (req.Status === 'Completed' ? 100 : 0);
+
+    const subtasksHtml = subs.map(function (sub) {
+      const names = (sub.assignees || []).map(function (a) { return a.name || a.email; }).join(', ') || 'ยังไม่มอบหมาย';
+      const canEditSub = (isAdmin() || isSubtaskAssignedToMe(sub)) && req.Status !== 'Completed' && req.Status !== 'Cancelled';
+      const subBadgeTone = sub.status === 'Completed'
+        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+        : (sub.status === 'In_Progress'
+            ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300');
+      const control = canEditSub
+        ? '<select data-sub-status="' + escapeAttr(sub.id) + '" class="cra-input !py-2 !text-sm mt-2.5">' +
+            ['Pending', 'In_Progress', 'Completed'].map(function (st) {
+              return '<option value="' + st + '"' + (sub.status === st ? ' selected' : '') + '>' + getSubtaskStatusLabel(st) + '</option>';
+            }).join('') +
+          '</select>'
+        : '<div class="mt-2.5 inline-flex px-3.5 py-1.5 rounded-lg text-sm font-semibold ' + subBadgeTone + '">' + window.CRA_UI.escapeHtml(getSubtaskStatusLabel(sub.status)) + '</div>';
+
+      return (
+        '<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80">' +
+          '<div class="text-[15px] font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(sub.title || sub.service) + '</div>' +
+          '<div class="text-sm text-slate-600 dark:text-slate-300 mt-1">ผู้รับผิดชอบ: ' + window.CRA_UI.escapeHtml(names) + '</div>' +
+          control +
+        '</div>'
       );
     }).join('');
 
-    tbody.querySelectorAll('[data-quick-approve]').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        const uid = btn.getAttribute('data-quick-approve');
-        btn.disabled = true;
-        const res = await window.CRA_API.updateUserStatus({ userId: uid, accountStatus: 'Approved' });
-        if (!res.success) window.CRA_UI.showToast(res.error || 'อนุมัติไม่สำเร็จ', 'error');
-        else window.CRA_UI.showToast('อนุมัติบัญชีผู้ใช้งานเรียบร้อยแล้ว', 'success');
-        await refreshPendingUsersBadge();
-        await loadUsersView();
-      });
-    });
+    const deliverableHtml = req.Deliverable_Link
+      ? '<div class="p-4 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-2 text-sm">' +
+          '<div class="text-[15px] font-bold text-emerald-800 dark:text-emerald-300">ลิงก์ส่งมอบผลงาน</div>' +
+          '<a href="' + escapeAttr(req.Deliverable_Link) + '" target="_blank" rel="noopener noreferrer" class="block text-emerald-700 dark:text-emerald-300 underline break-all font-medium">' + window.CRA_UI.escapeHtml(req.Deliverable_Link) + '</a>' +
+          (req.Deliverable_Note ? '<div class="text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed pt-1">' + window.CRA_UI.escapeHtml(req.Deliverable_Note) + '</div>' : '') +
+        '</div>'
+      : '';
 
-    tbody.querySelectorAll('[data-quick-reject]').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        const uid = btn.getAttribute('data-quick-reject');
-        const ok = await window.CRA_UI.showConfirm({
-          title: 'ปฏิเสธบัญชีผู้ใช้งาน',
-          message: 'ยืนยันการปฏิเสธบัญชีผู้ใช้งานรหัส ' + uid + ' ใช่หรือไม่?',
-          confirmText: 'ปฏิเสธบัญชี',
-          variant: 'danger'
-        });
-        if (!ok) return;
-        const res = await window.CRA_API.updateUserStatus({ userId: uid, accountStatus: 'Rejected' });
-        if (!res.success) window.CRA_UI.showToast(res.error || 'ดำเนินการไม่สำเร็จ', 'error');
-        else window.CRA_UI.showToast('ปฏิเสธบัญชีเรียบร้อยแล้ว', 'info');
-        await refreshPendingUsersBadge();
-        await loadUsersView();
-      });
-    });
+    const myId = String((appState.user && appState.user.User_ID) || '').trim();
+    const myEmail = String((appState.user && appState.user.Email) || '').trim().toLowerCase();
+    const isRequesterOfThisReq =
+      (myId && String(req.Requester_ID || '').trim() === myId) ||
+      (myEmail && String(req.Requester_Email || '').trim().toLowerCase() === myEmail);
+    const canTakeSurvey = isRequesterOfThisReq && !isRequestAssignedToMe(req);
 
-    tbody.querySelectorAll('[data-edit-user]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const u = adminState.users.find(function (item) { return item.User_ID === btn.getAttribute('data-edit-user'); });
-        if (!u) return;
-        openEditUserModal(u);
-      });
-    });
-  }
+    const surveyCtaHtml = (req.Status === 'Completed' && req.Survey_Token)
+      ? (canTakeSurvey
+          ? (req.Survey_Done
+              ? '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2">' +
+                  '<span class="text-emerald-600 font-bold">✓</span> ท่านได้ทำแบบประเมินความพึงพอใจสำหรับคำขอนี้เรียบร้อยแล้ว' +
+                '</div>'
+              : '<div class="p-4 rounded-2xl bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/70 space-y-2.5">' +
+                  '<div class="text-sm font-bold text-blue-900 dark:text-blue-200">ร่วมประเมินความพึงพอใจการให้บริการ (PDPA)</div>' +
+                  '<p class="text-xs text-blue-800/85 dark:text-blue-300/85">แบบประเมินไม่ระบุตัวตน เพื่อนำไปพัฒนาคุณภาพบริการและทีมงาน</p>' +
+                  '<a href="survey.html?token=' + encodeURIComponent(req.Survey_Token) + '" class="btn-cra-primary w-full py-2.5 px-4 text-sm inline-flex items-center justify-center gap-1.5">★ ประเมินความพึงพอใจ</a>' +
+                '</div>')
+          : '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2">' +
+              (req.Survey_Done
+                ? '<span class="text-emerald-600 font-bold">✓</span> ผู้รับบริการทำแบบประเมินความพึงพอใจเรียบร้อยแล้ว'
+                : '<span class="text-amber-500 font-bold">•</span> รอผู้รับบริการทำแบบประเมินความพึงพอใจ') +
+            '</div>')
+      : '';
 
-  function openEditUserModal(u) {
-    document.getElementById('edit-user-id').value = u.User_ID;
-    document.getElementById('edit-user-name-display').textContent = u.FirstName + ' ' + u.LastName + ' (' + u.User_ID + ')';
-    const firstInput = document.getElementById('edit-user-firstname');
-    const lastInput = document.getElementById('edit-user-lastname');
-    if (firstInput) firstInput.value = u.FirstName || '';
-    if (lastInput) lastInput.value = u.LastName || '';
-    document.getElementById('edit-user-email').value = u.Email || '';
-    document.getElementById('edit-user-role').value = u.System_Role || 'user';
-    document.getElementById('edit-user-status').value = u.Account_Status || 'Approved';
+    const rightHtml =
+      '<div class="lg:col-span-5 lg:pl-6 space-y-4">' +
+        '<div class="flex items-center justify-between"><h3 class="text-base font-bold text-slate-900 dark:text-white">2. สิ่งที่ต้องทำ</h3><span class="text-sm text-slate-500">' + doneCount + '/' + subs.length + ' เสร็จแล้ว</span></div>' +
+        '<div class="space-y-1.5">' +
+          '<div class="flex justify-between text-sm"><span class="text-slate-500">ความคืบหน้างานย่อย</span><span class="font-bold text-blue-700 dark:text-blue-400">' + pct + '%</span></div>' +
+          '<div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-blue-600 to-emerald-500" style="width:' + pct + '%"></div></div>' +
+        '</div>' +
+        '<div class="space-y-3">' + (subtasksHtml || '<p class="text-sm text-slate-400">ยังไม่มีงานย่อย</p>') + '</div>' +
+        deliverableHtml +
+        surveyCtaHtml +
+      '</div>';
 
-    const deptSel = document.getElementById('edit-user-dept');
-    const depts = window.CRA_CONFIG.STAFF_DEPARTMENTS.slice();
-    if (u.Program_Department && depts.indexOf(u.Program_Department) === -1) {
-      depts.unshift(u.Program_Department);
+    document.getElementById('detail-page-body').innerHTML = leftHtml + rightHtml;
+
+    const tlBody = document.getElementById('detail-timeline-drawer-body');
+    if (tlBody) {
+      tlBody.innerHTML = timeline.slice().reverse().map(function (t) {
+        return (
+          '<div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700 text-sm space-y-1">' +
+            '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(t.action || '-') + '</div>' +
+            (t.note ? '<div class="text-slate-600 dark:text-slate-300">' + window.CRA_UI.escapeHtml(t.note) + '</div>' : '') +
+            '<div class="text-xs text-slate-400">' + window.CRA_UI.escapeHtml((t.by || '-') + ' • ' + window.CRA_UI.formatThaiDate(t.at)) + '</div>' +
+          '</div>'
+        );
+      }).join('') || '<p class="text-sm text-slate-400">ยังไม่มีประวัติ</p>';
     }
-    deptSel.innerHTML = depts.map(function (d) {
-      return '<option value="' + window.CRA_UI.escapeHtml(d) + '"' + (d === u.Program_Department ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(d) + '</option>';
-    }).join('');
 
-    document.getElementById('edit-user-modal').classList.remove('hidden');
+    document.getElementById('detail-btn-timeline')?.addEventListener('click', function () {
+      document.getElementById('detail-timeline-drawer')?.classList.remove('hidden');
+    });
+    document.getElementById('detail-btn-assign')?.addEventListener('click', function () { openAssignModal(req); });
+    document.getElementById('detail-btn-more-info')?.addEventListener('click', function () { openMoreInfoModal(req); });
+    document.getElementById('detail-btn-reschedule-deadline')?.addEventListener('click', function () {
+      const prefill =
+        'เรียนผู้ขอรับบริการ\n\nเนื่องจากวันที่ ' + reqDeadlineDmy + ' มีกำหนดส่งมอบงานอื่นในคิวของหน่วยงานแล้ว ' +
+        'จึงขอความอนุเคราะห์ปรับกำหนดรับผลงาน (Deadline) ออกไปเป็นวันอื่นที่สะดวก โดยสามารถกดปุ่ม "ตอบกลับข้อมูลเพิ่มเติม" เพื่อเลือกวันรับผลงานใหม่ในระบบได้ทันทีครับ';
+      openMoreInfoModal(req, prefill);
+    });
+    document.getElementById('detail-btn-deliver')?.addEventListener('click', function () { openDeliverModal(req); });
+    document.getElementById('detail-btn-resubmit')?.addEventListener('click', function () { openResubmitModal(req); });
+    document.getElementById('detail-btn-cancel')?.addEventListener('click', function () { openCancelModal(req); });
+    document.getElementById('btn-copy-pr-caption')?.addEventListener('click', function () {
+      window.CRA_UI.copyToClipboard(req.Service_Details?.pr?.copy || '', 'คัดลอกข้อความประชาสัมพันธ์แล้ว');
+    });
+
+    document.querySelectorAll('[data-sub-status]').forEach(function (sel) {
+      sel.addEventListener('change', async function () {
+        const subId = sel.getAttribute('data-sub-status');
+        const res = await window.CRA_API.updateSubtaskStatus(req.Req_ID, subId, sel.value, '');
+        if (!res.success) {
+          window.CRA_UI.showToast(res.error || 'อัปเดตสถานะไม่สำเร็จ', 'error');
+          return;
+        }
+        window.CRA_UI.showToast('อัปเดตสถานะงานย่อยแล้ว', 'success');
+        await reloadAll();
+      });
+    });
+
+    refreshIcons();
   }
 
   // ==========================================================================
-  // 3. EMAIL TEMPLATE EDITOR (6 รูปแบบ)
+  // 7. Action Modals
   // ==========================================================================
-  async function loadTemplatesView() {
-    const res = await window.CRA_API.getEmailTemplates();
-    if (!res.success) {
-      window.CRA_UI.showToast(res.error || 'โหลดแพทเทิร์นอีเมลไม่สำเร็จ', 'error');
-      return;
-    }
-    adminState.templates = res.templates || [];
-    renderTemplatesView();
+  function openAssignModal(req) {
+    document.getElementById('assign-req-id').value = req.Req_ID;
+    document.getElementById('assign-supervisor-note').value = (req.Status === 'In_Progress' && req.Supervisor_Note) ? req.Supervisor_Note : '';
+    appState.assignSubtasksDraft = JSON.parse(JSON.stringify(req.Subtasks || []));
+    renderAssignSubtasksRows();
+    document.getElementById('assign-modal')?.classList.remove('hidden');
   }
 
-  function renderTemplatesView() {
-    const chipsEl = document.getElementById('template-placeholder-chips');
-    const listEl = document.getElementById('email-templates-container');
+  function renderAssignSubtasksRows() {
+    const listEl = document.getElementById('assign-subtasks-list');
     if (!listEl) return;
 
-    if (chipsEl) {
-      chipsEl.innerHTML = window.CRA_CONFIG.TEMPLATE_PLACEHOLDERS.map(function (ph) {
-        return '<button type="button" data-insert-ph="' + ph + '" class="px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 text-blue-700 dark:text-blue-300 text-[11px] font-mono font-semibold border border-blue-200/80 dark:border-blue-800 transition">' + ph + '</button>';
+    listEl.innerHTML = appState.assignSubtasksDraft.map(function (sub, idx) {
+      const selectedIds = (sub.assignees || []).map(function (a) { return String(a.userId); });
+      const staffChecks = appState.staffList.map(function (st) {
+        const checked = selectedIds.indexOf(String(st.User_ID)) > -1;
+        return (
+          '<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs cursor-pointer">' +
+            '<input type="checkbox" data-sub-idx="' + idx + '" data-staff-id="' + escapeAttr(st.User_ID) + '" ' + (checked ? 'checked' : '') + ' class="rounded text-blue-700" />' +
+            '<span>' + window.CRA_UI.escapeHtml(st.FirstName + ' ' + st.LastName) + '</span>' +
+          '</label>'
+        );
       }).join('');
 
-      chipsEl.querySelectorAll('[data-insert-ph]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          const ph = btn.getAttribute('data-insert-ph');
-          const ta = adminState.activeTemplateTextarea;
-          if (!ta) {
-            window.CRA_UI.copyToClipboard(ph, 'คัดลอกตัวแปร ' + ph + ' แล้ว');
-            return;
+      return (
+        '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">' +
+          '<div class="flex items-center gap-2">' +
+            '<input type="text" data-sub-title="' + idx + '" value="' + escapeAttr(sub.title || sub.service || '') + '" class="cra-input !py-1.5 !text-xs flex-1" />' +
+            '<button type="button" data-sub-remove="' + idx + '" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 text-xs font-semibold">ลบ</button>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1.5">' + (staffChecks || '<span class="text-xs text-slate-400">ยังไม่มีรายชื่อเจ้าหน้าที่</span>') + '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    listEl.querySelectorAll('[data-sub-title]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        appState.assignSubtasksDraft[Number(inp.getAttribute('data-sub-title'))].title = inp.value;
+      });
+    });
+
+    listEl.querySelectorAll('[data-sub-remove]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        appState.assignSubtasksDraft.splice(Number(btn.getAttribute('data-sub-remove')), 1);
+        renderAssignSubtasksRows();
+      });
+    });
+
+    listEl.querySelectorAll('input[data-staff-id]').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        const i = Number(cb.getAttribute('data-sub-idx'));
+        const sid = cb.getAttribute('data-staff-id');
+        const staff = appState.staffList.find(function (s) { return String(s.User_ID) === String(sid); });
+        if (!staff) return;
+        const arr = appState.assignSubtasksDraft[i].assignees || [];
+        if (cb.checked) {
+          if (!arr.some(function (a) { return String(a.userId) === String(sid); })) {
+            arr.push({ userId: staff.User_ID, name: staff.FirstName + ' ' + staff.LastName, email: staff.Email });
           }
-          const start = ta.selectionStart || 0;
-          const end = ta.selectionEnd || 0;
-          ta.value = ta.value.slice(0, start) + ph + ta.value.slice(end);
-          ta.focus();
-          ta.setSelectionRange(start + ph.length, start + ph.length);
+        } else {
+          appState.assignSubtasksDraft[i].assignees = arr.filter(function (a) { return String(a.userId) !== String(sid); });
+        }
+      });
+    });
+  }
+
+  function openMoreInfoModal(req, prefillNote) {
+    document.getElementById('more-info-req-id').value = req.Req_ID;
+    document.getElementById('more-info-note').value = prefillNote || '';
+    setDateInputValue('more-info-suggest-deadline', '');
+    document.getElementById('more-info-modal')?.classList.remove('hidden');
+  }
+
+  function openDeliverModal(req) {
+    const isStudioOnly = isStudioOnlyRequest(req);
+    document.getElementById('deliver-req-id').value = req.Req_ID;
+    const linkInput = document.getElementById('deliver-link');
+    const titleEl = document.getElementById('deliver-modal-title');
+    const labelEl = document.getElementById('deliver-link-label');
+    const hintEl = document.getElementById('deliver-link-optional-hint');
+    const btnEl = document.getElementById('btn-confirm-deliver');
+
+    if (linkInput) {
+      linkInput.value = req.Deliverable_Link || '';
+      linkInput.required = !isStudioOnly;
+    }
+    if (titleEl) titleEl.textContent = isStudioOnly ? 'ยืนยันการให้บริการห้องสตูดิโอเสร็จสิ้น (ปิดงาน)' : 'ส่งมอบผลงานและลิงก์แบบประเมิน';
+    if (labelEl) labelEl.textContent = isStudioOnly ? 'ลิงก์ไฟล์เพิ่มเติม (ไม่บังคับ)' : 'ลิงก์ดาวน์โหลดผลงาน (OneDrive / Google Drive / URL) *';
+    if (hintEl) hintEl.classList.toggle('hidden', !isStudioOnly);
+    if (btnEl) btnEl.textContent = isStudioOnly ? 'ยืนยันปิดงานและส่งแบบประเมิน' : 'ยืนยันส่งมอบผลงาน';
+
+    document.getElementById('deliver-note').value = req.Deliverable_Note || '';
+    document.getElementById('deliver-modal')?.classList.remove('hidden');
+  }
+
+  function openResubmitModal(req) {
+    document.getElementById('resubmit-req-id').value = req.Req_ID;
+    const moreInfoNote = (req.Service_Details && req.Service_Details._moreInfoNote) || req.Supervisor_Note || '-';
+    document.getElementById('resubmit-sup-note-box').textContent = 'หมายเหตุหัวหน้างาน: ' + moreInfoNote;
+    setDateInputValue('resubmit-deadline', req.Deadline || '');
+    document.getElementById('resubmit-objective').value = req.Objective || '';
+    document.getElementById('resubmit-location').value = req.Location || '';
+    document.getElementById('resubmit-ref-link').value = req.Reference_Link || '';
+    document.getElementById('resubmit-reply-note').value = '';
+    document.getElementById('resubmit-modal')?.classList.remove('hidden');
+  }
+
+  function openCancelModal(req) {
+    document.getElementById('cancel-req-id').value = req.Req_ID;
+    const labelEl = document.getElementById('cancel-modal-req-label');
+    if (labelEl) labelEl.textContent = req.Req_ID + ' • ' + (req.Project_Name || '-');
+    const reasonEl = document.getElementById('cancel-req-reason');
+    if (reasonEl) reasonEl.value = '';
+    document.getElementById('cancel-request-modal')?.classList.remove('hidden');
+    if (reasonEl) reasonEl.focus();
+  }
+
+  // ==========================================================================
+  // 8. New Request Wizard
+  // ==========================================================================
+  const SERVICE_CARDS_META = [
+    { name: 'บริการถ่ายภาพนิ่ง', desc: 'พิธีการ กิจกรรม และภาพบุคคล', icon: 'camera', color: 'from-blue-600 to-blue-700' },
+    { name: 'บริการถ่ายวิดีโอและตัดต่อ', desc: 'คลิปสั้น บันทึกเต็ม สื่อการสอน Live', icon: 'video', color: 'from-orange-500 to-orange-600' },
+    { name: 'บริการผลิตสื่อกราฟิก', desc: 'ภาพนิ่ง โปสเตอร์ ภาพเคลื่อนไหว', icon: 'palette', color: 'from-purple-600 to-indigo-600' },
+    { name: 'บริการเผยแพร่ข่าวประชาสัมพันธ์', desc: 'Facebook, IG, LINE OA, Intranet', icon: 'megaphone', color: 'from-emerald-500 to-teal-600' },
+    { name: 'บริการห้องสตูดิโอ', desc: 'สถานที่ อุปกรณ์ หรือพร้อมเจ้าหน้าที่', icon: 'clapperboard', color: 'from-cyan-600 to-teal-600' }
+  ];
+
+  function initWizardServiceCards() {
+    const grid = document.getElementById('service-selector-grid');
+    if (!grid) return;
+
+    grid.innerHTML = SERVICE_CARDS_META.map(function (svc, idx) {
+      // จัดเลย์เอาต์ 3 ใบแรกเต็มแถวบน และ 2 ใบสุดท้ายอยู่กึ่งกลางแถวล่างบนจอใหญ่
+      const spanClass = idx < 3
+        ? 'lg:col-span-2'
+        : (idx === 3 ? 'lg:col-span-2 lg:col-start-2' : 'lg:col-span-2');
+
+      return (
+        '<button type="button" data-service-card="' + escapeAttr(svc.name) + '" class="' + spanClass + ' service-select-card relative p-5 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-left space-y-3">' +
+          '<span class="svc-check-badge absolute top-3 right-3 w-6 h-6 rounded-full bg-blue-700 text-white flex items-center justify-center text-xs font-bold">✓</span>' +
+          '<div class="w-12 h-12 rounded-xl bg-gradient-to-br ' + svc.color + ' text-white flex items-center justify-center"><i data-lucide="' + svc.icon + '" class="w-6 h-6"></i></div>' +
+          '<div>' +
+            '<div class="font-bold text-base text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(svc.name) + '</div>' +
+            '<div class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">' + window.CRA_UI.escapeHtml(svc.desc) + '</div>' +
+          '</div>' +
+        '</button>'
+      );
+    }).join('');
+
+    grid.querySelectorAll('[data-service-card]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const name = btn.getAttribute('data-service-card');
+        const idx = appState.selectedServices.indexOf(name);
+        if (idx > -1) appState.selectedServices.splice(idx, 1);
+        else appState.selectedServices.push(name);
+        syncServiceCardsUi();
+      });
+    });
+
+    syncServiceCardsUi();
+  }
+
+  function syncServiceCardsUi() {
+    document.querySelectorAll('[data-service-card]').forEach(function (btn) {
+      const name = btn.getAttribute('data-service-card');
+      btn.classList.toggle('selected', appState.selectedServices.indexOf(name) > -1);
+    });
+
+    const countText = document.getElementById('wizard-selected-count-text');
+    const badgesWrap = document.getElementById('wizard-selected-badges');
+    if (countText) {
+      countText.textContent = appState.selectedServices.length
+        ? 'เลือกแล้ว ' + appState.selectedServices.length + ' บริการ'
+        : 'ยังไม่ได้เลือกบริการ กรุณาคลิกเลือกอย่างน้อย 1 ด้าน';
+    }
+    if (badgesWrap) {
+      badgesWrap.innerHTML = appState.selectedServices.map(function (s) {
+        return '<span class="px-2.5 py-1 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs font-semibold">' + window.CRA_UI.escapeHtml(s) + '</span>';
+      }).join('');
+    }
+  }
+
+  function updateScheduleVisibility() {
+    const hasOnsite = appState.selectedServices.some(function (s) {
+      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
+    });
+    const hasStudioOnly = appState.selectedServices.length > 0 && appState.selectedServices.every(function (s) {
+      return s.indexOf('สตูดิโอ') > -1;
+    });
+    document.getElementById('onsite-schedule-section')?.classList.toggle('hidden', !hasOnsite);
+    document.getElementById('online-only-notice')?.classList.toggle('hidden', hasOnsite || appState.selectedServices.length === 0);
+    updateDeadlinePickerConstraints();
+    if (hasOnsite) {
+      if (!appState.eventSchedules.length) initEventSchedulesDefault();
+      if (hasStudioOnly) {
+        let changed = false;
+        appState.eventSchedules.forEach(function (sc) {
+          if (!String(sc.location || '').trim()) {
+            sc.location = 'ห้องสตูดิโอ งานเทคโนโลยีการศึกษา';
+            changed = true;
+          }
+        });
+        if (changed) renderEventSchedules();
+      }
+      redrawScheduleCalendars();
+      evaluateScheduleConflicts();
+      loadBusySlots();
+    }
+  }
+
+  async function loadBusySlots() {
+    try {
+      if (window.CRA_API && typeof window.CRA_API.request === 'function' && !window.CRA_API.isDemoMode()) {
+        const res = await window.CRA_API.request('getBusySlots', {}, true);
+        if (res && res.success) {
+          appState.busySlots = (res.slots || []).map(function (sl) {
+            return {
+              date: formatSheetsDate(sl.date),
+              startTime: formatSheetsTime(sl.startTime, '09:00'),
+              endTime: formatSheetsTime(sl.endTime, '12:00'),
+              isStudio: Boolean(sl.isStudio),
+              assignedStaffIds: Array.isArray(sl.assignedStaffIds) ? sl.assignedStaffIds : []
+            };
+          }).filter(function (sl) { return Boolean(sl.date); });
+          appState.totalStaffCount = Number(res.totalStaff || 0);
+          redrawScheduleCalendars();
+          evaluateScheduleConflicts();
+          return;
+        }
+      }
+    } catch (e) {
+      console.error('loadBusySlots error:', e);
+    }
+    const fallbackSlots = [];
+    (appState.requests || []).forEach(function (r) {
+      if (r.Status === 'Cancelled' || r.Status === 'Completed') return;
+      const svcStr = String(r.Services_List || '');
+      const isStudio = svcStr.indexOf('สตูดิโอ') > -1 || (r.Service_Details && r.Service_Details.video && String(r.Service_Details.video.eduLocation || '').indexOf('สตูดิโอ') > -1);
+      const staffSet = {};
+      (r.Subtasks || []).forEach(function (sub) {
+        (sub.assignees || []).forEach(function (a) {
+          const k = String(a.userId || a.email || '').trim().toLowerCase();
+          if (k) staffSet[k] = true;
         });
       });
+      const scs = (r.Service_Details && Array.isArray(r.Service_Details.eventSchedules) && r.Service_Details.eventSchedules.length)
+        ? r.Service_Details.eventSchedules
+        : (r.Event_Date ? [{ date: r.Event_Date, startTime: r.Start_Time || '09:00', endTime: r.End_Time || '12:00' }] : []);
+      scs.forEach(function (sc) {
+        const d = formatSheetsDate(sc.date);
+        if (!d) return;
+        fallbackSlots.push({
+          date: d,
+          startTime: formatSheetsTime(sc.startTime, '09:00'),
+          endTime: formatSheetsTime(sc.endTime, '12:00'),
+          isStudio: isStudio,
+          assignedStaffIds: Object.keys(staffSet)
+        });
+      });
+    });
+    appState.busySlots = fallbackSlots;
+    appState.totalStaffCount = (appState.staffList && appState.staffList.length) ? appState.staffList.length : 3;
+    redrawScheduleCalendars();
+    evaluateScheduleConflicts();
+  }
+
+  function timeToMinutesLocal(tStr) {
+    const parts = String(tStr || '00:00').split(':');
+    return (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0);
+  }
+
+  function minutesToTimeLocal(mins) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+  }
+
+  function formatDateObjToIso(d) {
+    if (!d || isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function getGraphicMinDeadlineIso() {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + 7);
+    return formatDateObjToIso(d);
+  }
+
+  function hasGraphicServiceSelected() {
+    return appState.selectedServices.some(function (s) {
+      return s.indexOf('กราฟิก') > -1;
+    });
+  }
+
+  function updateDeadlinePickerConstraints() {
+    const el = document.getElementById('req-deadline');
+    const hintEl = document.getElementById('req-deadline-leadtime-hint');
+    const needGraphicLead = hasGraphicServiceSelected();
+    const minIso = needGraphicLead ? getGraphicMinDeadlineIso() : null;
+
+    if (el && el._flatpickr) {
+      el._flatpickr.set('minDate', minIso);
+      const curVal = formatSheetsDate(el.value);
+      if (minIso && curVal && curVal < minIso) {
+        el._flatpickr.clear();
+      }
+    }
+    if (hintEl) {
+      if (needGraphicLead) {
+        hintEl.textContent = 'บริการผลิตสื่อกราฟิกต้องกำหนดวันรับผลงานล่วงหน้าอย่างน้อย 7 วัน (เลือกได้เร็วสุดวันที่ ' + formatDateDMY(minIso) + ')';
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.textContent = '';
+        hintEl.classList.add('hidden');
+      }
+    }
+  }
+
+  function isTimeOverlapLocal(s1, e1, s2, e2) {
+    const a1 = timeToMinutesLocal(s1 || '09:00');
+    const b1 = Math.max(a1 + 30, timeToMinutesLocal(e1 || '12:00'));
+    const a2 = timeToMinutesLocal(s2 || '09:00');
+    const b2 = Math.max(a2 + 30, timeToMinutesLocal(e2 || '12:00'));
+    return a1 < b2 && a2 < b1;
+  }
+
+  function getDayAvailability(isoDate) {
+    const empty = { status: 'available', blockedRanges: [], morningFree: true, afternoonFree: true };
+    if (!isoDate) return empty;
+
+    const daySlots = (appState.busySlots || []).filter(function (sl) { return sl.date === isoDate; });
+    if (!daySlots.length) return empty;
+
+    const blockedIntervals = [];
+    for (let m = 510; m < 990; m += 30) {
+      const segStart = m;
+      const segEnd = m + 30;
+      const isBlocked = daySlots.some(function (sl) {
+        const a = timeToMinutesLocal(sl.startTime || '09:00');
+        const b = Math.max(a + 30, timeToMinutesLocal(sl.endTime || '12:00'));
+        return segStart < b && a < segEnd;
+      });
+
+      if (isBlocked) {
+        if (blockedIntervals.length && blockedIntervals[blockedIntervals.length - 1].end === segStart) {
+          blockedIntervals[blockedIntervals.length - 1].end = segEnd;
+        } else {
+          blockedIntervals.push({ start: segStart, end: segEnd });
+        }
+      }
     }
 
-    listEl.innerHTML = adminState.templates.map(function (tpl) {
+    if (!blockedIntervals.length) return empty;
+
+    const hasFreeWindow = function (winStart, winEnd) {
+      let freeStreak = 0;
+      for (let m = winStart; m < winEnd; m += 30) {
+        const hit = blockedIntervals.some(function (iv) { return m < iv.end && iv.start < (m + 30); });
+        if (!hit) {
+          freeStreak += 30;
+          if (freeStreak >= 60) return true;
+        } else {
+          freeStreak = 0;
+        }
+      }
+      return false;
+    };
+
+    const morningFree = hasFreeWindow(510, 720);
+    const afternoonFree = hasFreeWindow(780, 990);
+    const blockedRanges = blockedIntervals.map(function (iv) {
+      return {
+        start: minutesToTimeLocal(iv.start),
+        end: minutesToTimeLocal(iv.end),
+        label: minutesToTimeLocal(iv.start) + '-' + minutesToTimeLocal(iv.end) + ' น.'
+      };
+    });
+
+    const status = (!morningFree && !afternoonFree) ? 'full' : 'partial';
+    return {
+      status: status,
+      blockedRanges: blockedRanges,
+      morningFree: morningFree,
+      afternoonFree: afternoonFree
+    };
+  }
+
+  function redrawScheduleCalendars() {
+    document.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
+      if (inp._flatpickr) {
+        inp._flatpickr.set('disable', [
+          function (dateObj) {
+            const iso = formatDateObjToIso(dateObj);
+            return getDayAvailability(iso).status === 'full';
+          }
+        ]);
+        inp._flatpickr.redraw();
+      }
+    });
+  }
+
+  function initEventSchedulesDefault() {
+    appState.eventSchedules = [{ date: '', startTime: '09:00', endTime: '12:00', location: '' }];
+    renderEventSchedules();
+  }
+
+  function renderEventSchedules() {
+    const listEl = document.getElementById('event-schedules-list');
+    if (!listEl) return;
+
+    const hasStudioOnly = appState.selectedServices.length > 0 && appState.selectedServices.every(function (s) {
+      return s.indexOf('สตูดิโอ') > -1;
+    });
+
+    listEl.innerHTML = appState.eventSchedules.map(function (sc, idx) {
+      const locPlaceholder = hasStudioOnly
+        ? 'ห้องสตูดิโอ งานเทคโนโลยีการศึกษา'
+        : 'เช่น หอประชุมใหญ่ อาคารสำนักงานราชวิทยาลัยจุฬาภรณ์';
       return (
-        '<div class="bento-card p-5 space-y-3" data-tpl-card="' + window.CRA_UI.escapeHtml(tpl.Template_Key) + '">' +
+        '<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-3">' +
           '<div class="flex items-center justify-between gap-2">' +
+            '<span class="text-sm font-bold text-blue-700 dark:text-blue-400">วันจัดกิจกรรม / ถ่ายทำที่ ' + (idx + 1) + '</span>' +
+            (appState.eventSchedules.length > 1
+              ? '<button type="button" data-sc-remove="' + idx + '" class="px-3 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-sm font-semibold">ลบวันนี้ออก</button>'
+              : '') +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
             '<div>' +
-              '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(tpl.Template_Name) + '</div>' +
-              '<div class="text-[11px] font-mono text-slate-400">' + window.CRA_UI.escapeHtml(tpl.Template_Key) + '</div>' +
+              '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">วันที่ (วว/ดด/ปปปป) *</label>' +
+              '<input type="text" autocomplete="off" data-sc-idx="' + idx + '" data-sc-field="date" value="' + escapeAttr(sc.date || '') + '" placeholder="วว/ดด/ปปปป" class="cra-input cra-schedule-date" />' +
             '</div>' +
-            '<span class="text-[11px] text-slate-400">อัปเดต: ' + window.CRA_UI.formatThaiDate(tpl.Updated_At) + '</span>' +
+            '<div>' +
+              '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาเริ่ม</label>' +
+              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="startTime" value="' + escapeAttr(sc.startTime || '09:00') + '" class="cra-input" />' +
+            '</div>' +
+            '<div>' +
+              '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาสิ้นสุด</label>' +
+              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="endTime" value="' + escapeAttr(sc.endTime || '12:00') + '" class="cra-input" />' +
+            '</div>' +
           '</div>' +
+          '<div data-sc-hint-idx="' + idx + '" class="hidden"></div>' +
           '<div>' +
-            '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">หัวข้ออีเมล (Subject)</label>' +
-            '<input type="text" class="tpl-subject cra-input !text-sm" value="' + window.CRA_UI.escapeHtml(tpl.Subject) + '" />' +
-          '</div>' +
-          '<div>' +
-            '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">เนื้อหาอีเมล (Body)</label>' +
-            '<textarea rows="6" class="tpl-body cra-input !text-xs font-mono leading-relaxed">' + window.CRA_UI.escapeHtml(tpl.Body) + '</textarea>' +
-          '</div>' +
-          '<div class="flex justify-end">' +
-            '<button type="button" data-save-tpl="' + window.CRA_UI.escapeHtml(tpl.Template_Key) + '" class="btn-cra-primary px-4 py-2 text-xs font-semibold">บันทึกแพทเทิร์นนี้</button>' +
+            '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">สถานที่จัดกิจกรรม / ถ่ายทำ *</label>' +
+            '<input type="text" data-sc-idx="' + idx + '" data-sc-field="location" value="' + escapeAttr(sc.location || '') + '" placeholder="' + escapeAttr(locPlaceholder) + '" class="cra-input" />' +
           '</div>' +
         '</div>'
       );
     }).join('');
 
-    listEl.querySelectorAll('.tpl-body').forEach(function (ta) {
-      ta.addEventListener('focus', function () {
-        adminState.activeTemplateTextarea = ta;
+    if (typeof window.flatpickr === 'function') {
+      listEl.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
+        const i = Number(inp.getAttribute('data-sc-idx'));
+        window.flatpickr(inp, {
+          locale: (window.flatpickr.l10ns && window.flatpickr.l10ns.th) ? 'th' : 'default',
+          dateFormat: 'Y-m-d',
+          altInput: true,
+          altFormat: 'd/m/Y',
+          altInputClass: inp.className.replace('cra-schedule-date', '').trim(),
+          defaultDate: appState.eventSchedules[i]?.date || null,
+          allowInput: false,
+          disableMobile: true,
+          disable: [
+            function (dateObj) {
+              const iso = formatDateObjToIso(dateObj);
+              return getDayAvailability(iso).status === 'full';
+            }
+          ],
+          onDayCreate: function (_dObj, _dStr, _fp, dayElem) {
+            const iso = formatDateObjToIso(dayElem.dateObj);
+            const info = getDayAvailability(iso);
+            if (info.status === 'full') {
+              dayElem.classList.add('cra-day-full');
+              dayElem.title = 'คิวเต็มทั้งวัน (ล็อกไม่ให้เลือก)';
+            } else if (info.status === 'partial') {
+              dayElem.classList.add('cra-day-partial');
+              const busyText = info.blockedRanges.map(function (b) { return b.label; }).join(', ');
+              const freePart = info.afternoonFree && !info.morningFree
+                ? 'ว่างช่วงบ่าย'
+                : (info.morningFree && !info.afternoonFree ? 'ว่างช่วงเช้า' : 'มีช่วงเวลาว่างบางส่วน');
+              dayElem.title = 'ไม่ว่างช่วง ' + busyText + ' (' + freePart + ')';
+            }
+          },
+          onOpen: function (_selectedDates, _dateStr, fp) {
+            fp.redraw();
+          },
+          onChange: function (_selectedDates, dateStr) {
+            if (appState.eventSchedules[i]) {
+              appState.eventSchedules[i].date = dateStr || '';
+              inp.value = dateStr || '';
+              evaluateScheduleConflicts();
+            }
+          }
+        });
+      });
+    }
+
+    listEl.querySelectorAll('[data-sc-idx]').forEach(function (el) {
+      const f = el.getAttribute('data-sc-field');
+      if (f === 'date' && typeof window.flatpickr === 'function') return;
+      const syncField = function () {
+        const i = Number(el.getAttribute('data-sc-idx'));
+        if (appState.eventSchedules[i]) {
+          appState.eventSchedules[i][f] = el.value;
+          if (f === 'startTime' || f === 'endTime' || f === 'date') evaluateScheduleConflicts();
+        }
+      };
+      el.addEventListener('input', syncField);
+      if (el.type === 'time') el.addEventListener('change', syncField);
+    });
+
+    listEl.querySelectorAll('[data-sc-remove]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        appState.eventSchedules.splice(Number(btn.getAttribute('data-sc-remove')), 1);
+        renderEventSchedules();
+        evaluateScheduleConflicts();
       });
     });
 
-    listEl.querySelectorAll('[data-save-tpl]').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        const key = btn.getAttribute('data-save-tpl');
-        const card = listEl.querySelector('[data-tpl-card="' + key + '"]');
-        const subject = card.querySelector('.tpl-subject').value.trim();
-        const body = card.querySelector('.tpl-body').value.trim();
+    evaluateScheduleConflicts();
+  }
 
-        btn.disabled = true;
-        btn.textContent = 'กำลังบันทึก...';
-        const res = await window.CRA_API.updateEmailTemplate(key, subject, body);
-        btn.disabled = false;
-        btn.textContent = 'บันทึกแพทเทิร์นนี้';
+  function evaluateScheduleConflicts() {
+    const alertEl = document.getElementById('schedule-conflict-alert');
+    const nextBtn = document.getElementById('btn-wizard-next-2');
+    const hasOnsite = appState.selectedServices.some(function (s) {
+      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
+    });
 
-        if (!res.success) {
-          window.CRA_UI.showToast(res.error || 'บันทึกไม่สำเร็จ', 'error');
-          return;
+    if (!hasOnsite) {
+      if (alertEl) { alertEl.classList.add('hidden'); alertEl.innerHTML = ''; }
+      if (nextBtn) nextBtn.disabled = false;
+      return { hasBlockingConflict: false, messages: [] };
+    }
+
+    const messages = [];
+
+    appState.eventSchedules.forEach(function (sc, idx) {
+      const hintEl = document.querySelector('[data-sc-hint-idx="' + idx + '"]');
+      if (!sc.date) {
+        if (hintEl) { hintEl.classList.add('hidden'); hintEl.innerHTML = ''; }
+        return;
+      }
+
+      const dayInfo = getDayAvailability(sc.date);
+      const overlapping = (appState.busySlots || []).filter(function (sl) {
+        return sl.date === sc.date && isTimeOverlapLocal(sc.startTime, sc.endTime, sl.startTime, sl.endTime);
+      });
+
+      let rowHasConflict = false;
+      const selfOverlap = appState.eventSchedules.some(function (other, oIdx) {
+        return oIdx !== idx && other.date && other.date === sc.date && isTimeOverlapLocal(sc.startTime, sc.endTime, other.startTime, other.endTime);
+      });
+      if (selfOverlap) {
+        rowHasConflict = true;
+        messages.push('วันจัดกิจกรรมที่ ' + (idx + 1) + ' (' + formatDateDMY(sc.date) + ' เวลา ' + sc.startTime + '-' + sc.endTime + ' น.) มีช่วงเวลาซ้ำซ้อนกับรายการอื่นในคำขอเดียวกัน');
+      }
+
+      if (overlapping.length > 0) {
+        rowHasConflict = true;
+        const firstHit = overlapping[0];
+        messages.push('คิวงานไม่ว่างในวันที่ ' + formatDateDMY(sc.date) + ' เวลา ' + firstHit.startTime + '-' + firstHit.endTime + ' น. (กรุณาเปลี่ยนช่วงเวลาหรือเลือกวันอื่น)');
+      }
+
+      if (hintEl) {
+        if (dayInfo.status === 'available') {
+          hintEl.classList.add('hidden');
+          hintEl.innerHTML = '';
+        } else {
+          const busyLabels = dayInfo.blockedRanges.map(function (b) { return b.label; }).join(', ');
+          let quickBtnHtml = '';
+          if (rowHasConflict && dayInfo.afternoonFree) {
+            quickBtnHtml = '<button type="button" data-quick-slot-idx="' + idx + '" data-quick-start="13:00" data-quick-end="16:00" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shrink-0">เลือกช่วงบ่ายแทน (13:00–16:00 น.)</button>';
+          } else if (rowHasConflict && dayInfo.morningFree) {
+            quickBtnHtml = '<button type="button" data-quick-slot-idx="' + idx + '" data-quick-start="09:00" data-quick-end="12:00" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shrink-0">เลือกช่วงเช้าแทน (09:00–12:00 น.)</button>';
+          }
+
+          if (rowHasConflict) {
+            const availText = dayInfo.afternoonFree
+              ? 'แต่ช่วงบ่ายยังว่าง สามารถเลือกช่วงบ่ายได้'
+              : (dayInfo.morningFree ? 'แต่ช่วงเช้ายังว่าง สามารถเลือกช่วงเช้าได้' : 'วันนี้คิวเต็มแล้ว กรุณาเลือกวันอื่น');
+            hintEl.className = 'p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-xs sm:text-sm text-rose-800 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2';
+            hintEl.innerHTML =
+              '<div><strong>⚠️ ช่วงเวลา ' + window.CRA_UI.escapeHtml(busyLabels) + ' ไม่ว่าง</strong> — ' + window.CRA_UI.escapeHtml(availText) + '</div>' +
+              quickBtnHtml;
+          } else {
+            hintEl.className = 'p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-800 dark:text-emerald-200';
+            hintEl.innerHTML =
+              '<strong>✓ ช่วงเวลา ' + window.CRA_UI.escapeHtml((sc.startTime || '09:00') + '-' + (sc.endTime || '12:00') + ' น.') + ' ว่างสามารถจองได้</strong> ' +
+              '<span class="opacity-85">(หมายเหตุ: วันนี้ช่วง ' + window.CRA_UI.escapeHtml(busyLabels) + ' ไม่ว่าง)</span>';
+          }
+
+          hintEl.querySelectorAll('[data-quick-slot-idx]').forEach(function (qBtn) {
+            qBtn.addEventListener('click', function () {
+              const targetIdx = Number(qBtn.getAttribute('data-quick-slot-idx'));
+              const qs = qBtn.getAttribute('data-quick-start');
+              const qe = qBtn.getAttribute('data-quick-end');
+              if (appState.eventSchedules[targetIdx]) {
+                appState.eventSchedules[targetIdx].startTime = qs;
+                appState.eventSchedules[targetIdx].endTime = qe;
+                const sInp = document.querySelector('input[data-sc-idx="' + targetIdx + '"][data-sc-field="startTime"]');
+                const eInp = document.querySelector('input[data-sc-idx="' + targetIdx + '"][data-sc-field="endTime"]');
+                if (sInp) sInp.value = qs;
+                if (eInp) eInp.value = qe;
+                evaluateScheduleConflicts();
+              }
+            });
+          });
         }
-        window.CRA_UI.showToast(res.message, 'success');
+      }
+    });
+
+    const hasConflict = messages.length > 0;
+    if (alertEl) {
+      alertEl.classList.toggle('hidden', !hasConflict);
+      alertEl.innerHTML = hasConflict
+        ? '<div class="font-bold text-rose-700 dark:text-rose-300">⛔ ไม่สามารถเลือกช่วงเวลานี้ได้ (คิวงานเต็ม / ล็อกปฏิทิน)</div>' +
+          '<ul class="list-disc pl-4 space-y-0.5">' + messages.map(function (m) { return '<li>' + window.CRA_UI.escapeHtml(m) + '</li>'; }).join('') + '</ul>'
+        : '';
+    }
+    if (nextBtn) nextBtn.disabled = hasConflict;
+    return { hasBlockingConflict: hasConflict, messages: messages };
+  }
+
+  function goToWizardStep(step) {
+    appState.activeWizardStep = step;
+    [1, 2, 3, 4].forEach(function (n) {
+      document.getElementById('wizard-panel-' + n)?.classList.toggle('hidden', n !== step);
+      const btn = document.querySelector('[data-wizard-step-btn="' + n + '"]');
+      if (btn) {
+        btn.classList.toggle('active', n === step);
+        btn.classList.toggle('completed', n < step);
+      }
+    });
+    const fill = document.getElementById('wizard-progress-fill');
+    if (fill) fill.style.width = ((step - 1) / 3 * 75) + '%';
+    const counter = document.getElementById('wizard-step-counter');
+    if (counter) counter.textContent = 'ขั้นตอนที่ ' + step + ' จาก 4';
+
+    if (step === 2) updateScheduleVisibility();
+    if (step === 3) renderServiceTabs();
+    if (step === 4) renderWizardReview();
+    refreshIcons();
+  }
+
+  function renderServiceTabs() {
+    const keys = appState.selectedServices.map(getServiceKeyByName).filter(Boolean);
+    const tabsWrap = document.getElementById('wizard-service-tabs');
+    if (tabsWrap) {
+      tabsWrap.innerHTML = appState.selectedServices.map(function (name) {
+        return '<span class="px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-semibold">' + window.CRA_UI.escapeHtml(name) + '</span>';
+      }).join('');
+    }
+    ['photo', 'video', 'graphic', 'pr', 'studio'].forEach(function (k) {
+      document.getElementById('fields-' + k)?.classList.toggle('hidden', keys.indexOf(k) === -1);
+    });
+  }
+
+  const GRAPHIC_CATALOG = {
+    'ภาพนิ่ง (Static Graphic)': {
+      'โปสเตอร์ / ประชาสัมพันธ์ (Poster)': ['A3 แนวตั้ง (พิมพ์)', 'A4 แนวตั้ง', '1080x1350 (4:5 ออนไลน์)', 'ระบุขนาดเอง'],
+      'ภาพโซเชียล (Facebook / IG)': ['1080x1350 (4:5 แนวตั้ง)', '1200x630 (แนวนอน)', '1080x1080 (1:1 จัตุรัส)', '1080x1920 (Story)'],
+      'LINE OA (Rich Message / Banner)': ['1040x1040 (จัตุรัส)', '1040x1350 (แนวตั้ง)', '1200x800 (Rich Message)'],
+      'สไลด์นำเสนอ (Slide / Presentation)': ['1920x1080 (16:9)', 'A4 แนวนอน'],
+      'อินโฟกราฟิก (Infographic)': ['1080x1920 (แนวตั้งยาว)', '1080x1350 (4:5)', 'A3 แนวตั้ง'],
+      'สื่อสิ่งพิมพ์ / ป้าย (Print / Backdrop)': ['Roll-up 80x200 ซม.', 'Backdrop เวที', 'ป้ายไวนิล / ระบุขนาดเอง']
+    },
+    'ภาพเคลื่อนไหว (Motion Graphic)': {
+      'วิดีโอกราฟิกสั้น (Short Motion Graphic)': ['1920x1080 (16:9 แนวนอน)', '1080x1920 (9:16 แนวตั้ง Reels)', '1080x1080 (1:1 จัตุรัส)'],
+      'แบนเนอร์เคลื่อนไหว (Animated Banner / GIF)': ['1080x1350 (4:5 แนวตั้ง)', '1080x1080 (1:1 จัตุรัส)', '1920x1080 (16:9 แนวนอน)'],
+      'Intro / Outro วิดีโอ': ['1920x1080 (16:9 Full HD)', '3840x2160 (4K)'],
+      'จอ LED เคลื่อนไหว (LED Motion)': ['1920x1080 (16:9)', 'ขนาดจอ LED หอประชุม / ระบุเอง']
+    }
+  };
+
+  function initGraphicItemsDefault() {
+    if (!appState.graphicItems.length) {
+      appState.graphicItems = [{
+        mediaType: 'ภาพนิ่ง (Static Graphic)',
+        channel: 'ภาพโซเชียล (Facebook / IG)',
+        size: '1080x1350 (4:5 แนวตั้ง)',
+        duration: '',
+        quantity: 1
+      }];
+    }
+    renderGraphicItems();
+  }
+
+  function renderGraphicItems() {
+    const listEl = document.getElementById('graphic-items-list');
+    if (!listEl) return;
+
+    const mediaTypes = Object.keys(GRAPHIC_CATALOG);
+
+    listEl.innerHTML = appState.graphicItems.map(function (it, idx) {
+      const mType = GRAPHIC_CATALOG[it.mediaType] ? it.mediaType : mediaTypes[0];
+      const channelsMap = GRAPHIC_CATALOG[mType];
+      const channels = Object.keys(channelsMap);
+      const chVal = channelsMap[it.channel] ? it.channel : channels[0];
+      const sizes = channelsMap[chVal] || ['ระบุขนาดเอง'];
+      const isMotion = mType.indexOf('เคลื่อนไหว') > -1;
+
+      return (
+        '<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-purple-200/80 dark:border-purple-800/60 space-y-3">' +
+          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">' +
+            '<div class="sm:col-span-3">' +
+              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">ประเภทสื่อ</label>' +
+              '<select data-g-idx="' + idx + '" data-g-field="mediaType" class="cra-input !py-2 !text-xs">' +
+                mediaTypes.map(function (mt) { return '<option value="' + escapeAttr(mt) + '"' + (mt === mType ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(mt) + '</option>'; }).join('') +
+              '</select>' +
+            '</div>' +
+            '<div class="sm:col-span-4">' +
+              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">รูปแบบ / ช่องทาง</label>' +
+              '<select data-g-idx="' + idx + '" data-g-field="channel" class="cra-input !py-2 !text-xs">' +
+                channels.map(function (c) { return '<option value="' + escapeAttr(c) + '"' + (c === chVal ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(c) + '</option>'; }).join('') +
+              '</select>' +
+            '</div>' +
+            '<div class="sm:col-span-3">' +
+              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">ขนาด (Size)</label>' +
+              '<select data-g-idx="' + idx + '" data-g-field="size" class="cra-input !py-2 !text-xs">' +
+                sizes.map(function (sz) { return '<option value="' + escapeAttr(sz) + '"' + (sz === it.size ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(sz) + '</option>'; }).join('') +
+              '</select>' +
+            '</div>' +
+            '<div class="sm:col-span-1">' +
+              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">จำนวน</label>' +
+              '<input type="number" min="1" data-g-idx="' + idx + '" data-g-field="quantity" value="' + (it.quantity || 1) + '" class="cra-input !py-2 !text-xs text-center" />' +
+            '</div>' +
+            '<div class="sm:col-span-1 flex sm:justify-end sm:pt-4">' +
+              (appState.graphicItems.length > 1
+                ? '<button type="button" data-g-remove="' + idx + '" class="px-2.5 py-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบ</button>'
+                : '') +
+            '</div>' +
+          '</div>' +
+          (isMotion
+            ? '<div class="pt-1">' +
+                '<input type="text" data-g-idx="' + idx + '" data-g-field="duration" value="' + escapeAttr(it.duration || '') + '" placeholder="ระบุความยาวภาพเคลื่อนไหวโดยประมาณ เช่น 15 วินาที, 30 วินาที, Loop 10 วินาที" class="cra-input !py-1.5 !text-xs" />' +
+              '</div>'
+            : '') +
+        '</div>'
+      );
+    }).join('');
+
+    listEl.querySelectorAll('[data-g-idx]').forEach(function (el) {
+      const handler = function () {
+        const i = Number(el.getAttribute('data-g-idx'));
+        const f = el.getAttribute('data-g-field');
+        const target = appState.graphicItems[i];
+        if (!target) return;
+
+        if (f === 'mediaType') {
+          target.mediaType = el.value;
+          const nextChs = Object.keys(GRAPHIC_CATALOG[target.mediaType] || {});
+          target.channel = nextChs[0] || '';
+          const nextSizes = (GRAPHIC_CATALOG[target.mediaType] && GRAPHIC_CATALOG[target.mediaType][target.channel]) || [];
+          target.size = nextSizes[0] || '';
+          if (target.mediaType.indexOf('เคลื่อนไหว') === -1) target.duration = '';
+          renderGraphicItems();
+        } else if (f === 'channel') {
+          target.channel = el.value;
+          const nextSizes = (GRAPHIC_CATALOG[target.mediaType] && GRAPHIC_CATALOG[target.mediaType][target.channel]) || [];
+          target.size = nextSizes[0] || '';
+          renderGraphicItems();
+        } else if (f === 'quantity') {
+          target.quantity = Math.max(1, Number(el.value || 1));
+        } else {
+          target[f] = el.value;
+        }
+      };
+      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', handler);
+    });
+
+    listEl.querySelectorAll('[data-g-remove]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        appState.graphicItems.splice(Number(btn.getAttribute('data-g-remove')), 1);
+        renderGraphicItems();
       });
     });
   }
 
-  // ==========================================================================
-  // 4. ผูก Event Listeners ของโมดูล Admin
-  // ==========================================================================
-  document.addEventListener('DOMContentLoaded', function () {
-    document.getElementById('btn-export-csv')?.addEventListener('click', exportRequestsCsv);
-    document.getElementById('btn-print-report')?.addEventListener('click', function () { window.print(); });
-    document.getElementById('filter-user-status')?.addEventListener('change', renderUsersTable);
+  function renderVideoFormatSpecs() {
+    const wrap = document.getElementById('video-format-specs-wrap');
+    const listEl = document.getElementById('video-format-specs-list');
+    if (!wrap || !listEl) return;
 
-    document.getElementById('btn-open-survey-report')?.addEventListener('click', openSurveyReportModal);
-    document.getElementById('btn-open-survey-report-top')?.addEventListener('click', openSurveyReportModal);
-    document.getElementById('btn-export-survey-csv')?.addEventListener('click', exportSurveysCsv);
-    ['filter-survey-fy', 'filter-survey-period', 'filter-survey-service', 'filter-survey-staff'].forEach(function (id) {
-      document.getElementById(id)?.addEventListener('change', renderDetailedSurveyReport);
-    });
-    ['analytics-filter-fy', 'analytics-filter-period', 'analytics-filter-service'].forEach(function (id) {
-      document.getElementById(id)?.addEventListener('change', renderDashboardAll);
-    });
-    document.getElementById('btn-reset-analytics-filter')?.addEventListener('click', function () {
-      const fy = document.getElementById('analytics-filter-fy');
-      const p = document.getElementById('analytics-filter-period');
-      const s = document.getElementById('analytics-filter-service');
-      if (fy) fy.value = 'ALL';
-      if (p) p.value = 'ALL';
-      if (s) s.value = 'ALL';
-      renderDashboardAll();
+    const checkedFormats = Array.from(document.querySelectorAll('.video-format-cb:checked')).map(function (cb) {
+      return cb.value;
     });
 
-    document.getElementById('edit-user-form')?.addEventListener('submit', async function (e) {
-      e.preventDefault();
-      const btn = document.getElementById('btn-confirm-edit-user');
-      if (btn) btn.disabled = true;
-      const res = await window.CRA_API.updateUserStatus({
-        userId: document.getElementById('edit-user-id').value,
-        firstName: document.getElementById('edit-user-firstname')?.value.trim(),
-        lastName: document.getElementById('edit-user-lastname')?.value.trim(),
-        email: document.getElementById('edit-user-email').value.trim(),
-        department: document.getElementById('edit-user-dept').value,
-        systemRole: document.getElementById('edit-user-role').value,
-        accountStatus: document.getElementById('edit-user-status').value
+    wrap.classList.toggle('hidden', checkedFormats.length === 0);
+    if (!checkedFormats.length) {
+      listEl.innerHTML = '';
+      return;
+    }
+
+    const getPlaceholder = function (fmt) {
+      if (fmt.indexOf('คลิปสั้น') > -1) return 'เช่น 1-3 นาที / คลิป';
+      if (fmt.indexOf('ฉบับเต็ม') > -1) return 'เช่น ตลอดงาน ประมาณ 2 ชม.';
+      if (fmt.indexOf('สื่อการสอน') > -1) return 'เช่น ตอนละ 15-20 นาที';
+      if (fmt.indexOf('ถ่ายทอดสด') > -1) return 'เช่น 09:00-12:00 น. (3 ชม.)';
+      return 'เช่น 3-5 นาที';
+    };
+
+    listEl.innerHTML = checkedFormats.map(function (fmt, idx) {
+      const saved = appState.videoFormatSpecs[fmt] || { quantity: 1, duration: '' };
+      appState.videoFormatSpecs[fmt] = saved;
+      const isLive = fmt.indexOf('ถ่ายทอดสด') > -1;
+      const unitLabel = isLive ? 'รอบ/ครั้ง' : 'ชิ้น';
+
+      return (
+        '<div class="p-3.5 rounded-xl bg-white/95 dark:bg-slate-900/75 border border-orange-200 dark:border-orange-800/60 grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">' +
+          '<div class="sm:col-span-5 text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">' + window.CRA_UI.escapeHtml(fmt) + '</div>' +
+          '<div class="sm:col-span-3 flex items-center gap-2">' +
+            '<span class="text-xs font-semibold text-slate-500 shrink-0">จำนวน:</span>' +
+            '<input type="number" min="1" data-vf-idx="' + idx + '" data-vf-field="quantity" value="' + (saved.quantity || 1) + '" class="cra-input !py-1.5 !text-sm" />' +
+            '<span class="text-xs text-slate-500 shrink-0">' + unitLabel + '</span>' +
+          '</div>' +
+          '<div class="sm:col-span-4">' +
+            '<input type="text" data-vf-idx="' + idx + '" data-vf-field="duration" value="' + escapeAttr(saved.duration || '') + '" placeholder="' + escapeAttr(getPlaceholder(fmt)) + '" class="cra-input !py-1.5 !text-xs" />' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    listEl.querySelectorAll('[data-vf-idx]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        const fmt = checkedFormats[Number(inp.getAttribute('data-vf-idx'))];
+        const field = inp.getAttribute('data-vf-field');
+        if (!fmt) return;
+        appState.videoFormatSpecs[fmt] = appState.videoFormatSpecs[fmt] || { quantity: 1, duration: '' };
+        appState.videoFormatSpecs[fmt][field] = field === 'quantity'
+          ? Math.max(1, Number(inp.value || 1))
+          : inp.value.trim();
       });
-      if (btn) btn.disabled = false;
+    });
+  }
 
+  function collectServiceDetails() {
+    const details = {};
+    if (appState.selectedServices.some(function (s) { return s.indexOf('ถ่ายภาพนิ่ง') > -1; })) {
+      const photoStyles = Array.from(document.querySelectorAll('.photo-style-cb:checked')).map(function (cb) { return cb.value; });
+      details.photo = {
+        styles: photoStyles,
+        style: photoStyles.join(', '),
+        timeNote: document.getElementById('photo-time-note')?.value.trim() || '',
+        focus: document.getElementById('photo-focus')?.value.trim() || ''
+      };
+    }
+    if (appState.selectedServices.some(function (s) { return s.indexOf('วิดีโอ') > -1; })) {
+      const formats = Array.from(document.querySelectorAll('.video-format-cb:checked')).map(function (cb) { return cb.value; });
+      const formatItems = formats.map(function (fmt) {
+        const spec = appState.videoFormatSpecs[fmt] || { quantity: 1, duration: '' };
+        return {
+          format: fmt,
+          quantity: Math.max(1, Number(spec.quantity || 1)),
+          duration: String(spec.duration || '').trim()
+        };
+      });
+      const hasEdu = formats.some(function (f) { return f.indexOf('สื่อการสอน') > -1; });
+      let eduLoc = '';
+      if (hasEdu) {
+        const chosenLoc = document.querySelector('input[name="video-edu-location"]:checked')?.value || '';
+        const otherLoc = document.getElementById('video-edu-location-other')?.value.trim() || '';
+        eduLoc = (chosenLoc.indexOf('ระบุสถานที่ใหม่') > -1 && otherLoc) ? ('ระบุสถานที่ใหม่: ' + otherLoc) : chosenLoc;
+      }
+      const editVal = document.getElementById('video-edit')?.value || '';
+      const editOther = document.getElementById('video-edit-other')?.value.trim() || '';
+      details.video = {
+        formats: formats,
+        format: formats.join(', '),
+        formatItems: formatItems,
+        eduLocation: eduLoc,
+        aspectRatio: document.getElementById('video-aspect')?.value || '',
+        editOption: (editVal.indexOf('อื่นๆ') > -1 && editOther) ? ('อื่นๆ: ' + editOther) : editVal,
+        note: document.getElementById('video-note')?.value.trim() || ''
+      };
+    }
+    if (appState.selectedServices.some(function (s) { return s.indexOf('กราฟิก') > -1; })) {
+      details.graphic = { items: appState.graphicItems.slice() };
+    }
+    if (appState.selectedServices.some(function (s) { return s.indexOf('ประชาสัมพันธ์') > -1; })) {
+      const channels = Array.from(document.querySelectorAll('.pr-channel-cb:checked')).map(function (cb) { return cb.value; });
+      details.pr = {
+        channels: channels,
+        copy: document.getElementById('pr-copy')?.value.trim() || ''
+      };
+    }
+    if (appState.selectedServices.some(function (s) { return s.indexOf('สตูดิโอ') > -1; })) {
+      details.studio = {
+        packageType: document.querySelector('input[name="studio-package"]:checked')?.value || 'ใช้สถานที่อย่างเดียว (Space Only)',
+        equipment: document.getElementById('studio-equipment')?.value.trim() || '',
+        note: document.getElementById('studio-note')?.value.trim() || ''
+      };
+    }
+    const cleanSchedules = appState.eventSchedules.filter(function (sc) { return Boolean(sc.date); });
+    if (cleanSchedules.length > 0) {
+      details.eventSchedules = cleanSchedules;
+    }
+    return details;
+  }
+
+  function renderWizardReview() {
+    const el = document.getElementById('wizard-review-container');
+    if (!el) return;
+    const name = document.getElementById('req-project-name')?.value.trim() || '-';
+    const obj = document.getElementById('req-objective')?.value.trim() || '-';
+    const deadline = document.getElementById('req-deadline')?.value || '-';
+    const priority = document.getElementById('req-priority')?.value || 'ปกติ';
+    const refLink = document.getElementById('req-reference-link')?.value.trim() || '';
+
+    const hasOnsite = appState.selectedServices.some(function (s) {
+      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
+    });
+    const cleanSchedules = appState.eventSchedules.filter(function (sc) { return Boolean(sc.date); });
+    const schedulesSummaryHtml = (hasOnsite && cleanSchedules.length)
+      ? '<div class="text-xs text-slate-500 space-y-1 pt-1">' +
+          '<div class="font-semibold text-slate-600 dark:text-slate-300">วันเวลาและสถานที่ (' + cleanSchedules.length + ' วัน):</div>' +
+          cleanSchedules.map(function (sc, idx) {
+            const tm = (sc.startTime && sc.endTime) ? (' (' + sc.startTime + ' - ' + sc.endTime + ' น.)') : '';
+            return '<div class="pl-2">• ' + (cleanSchedules.length > 1 ? ('วันที่ ' + (idx + 1) + ': ') : '') +
+              '<strong class="text-slate-700 dark:text-slate-200">' + formatDateDMY(sc.date) + tm + '</strong>' +
+              (sc.location ? ' — ' + window.CRA_UI.escapeHtml(sc.location) : '') + '</div>';
+          }).join('') +
+        '</div>'
+      : '';
+
+    const details = collectServiceDetails();
+    const specsHtml = renderServiceDetailsHtml(details, { hideCopyBtn: true });
+
+    el.innerHTML =
+      '<div class="bento-card p-5 space-y-4 text-sm">' +
+        '<div class="space-y-1.5">' +
+          '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">1. บริการที่เลือก</span><button type="button" data-jump-step="1" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
+          '<div class="flex flex-wrap gap-1.5">' +
+            appState.selectedServices.map(function (s) {
+              return '<span class="px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-semibold">' + window.CRA_UI.escapeHtml(s) + '</span>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="space-y-1.5 pt-3 border-t border-slate-200 dark:border-slate-800">' +
+          '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">2. ข้อมูลโครงการ / กำหนดส่ง</span><button type="button" data-jump-step="2" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
+          '<div class="font-semibold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(name) + ' <span class="text-xs font-normal text-slate-500">(' + window.CRA_UI.escapeHtml(priority) + ')</span></div>' +
+          '<div class="text-xs text-slate-500">กำหนดรับผลงาน: <strong class="text-slate-700 dark:text-slate-200">' + formatDateDMY(deadline) + '</strong></div>' +
+          schedulesSummaryHtml +
+          '<div class="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line leading-relaxed pt-1">' + window.CRA_UI.escapeHtml(obj) + '</div>' +
+          (refLink
+            ? '<div class="text-xs text-slate-500 pt-1">ลิงก์ไฟล์ประกอบ: <a href="' + escapeAttr(refLink) + '" target="_blank" rel="noopener noreferrer" class="text-blue-700 dark:text-blue-400 underline break-all">' + window.CRA_UI.escapeHtml(refLink) + '</a></div>'
+            : '') +
+        '</div>' +
+        '<div class="space-y-2.5 pt-3 border-t border-slate-200 dark:border-slate-800">' +
+          '<div class="flex items-center justify-between"><span class="font-bold text-slate-900 dark:text-white">3. ขอบเขตงานบริการ</span><button type="button" data-jump-step="3" class="text-blue-700 dark:text-blue-400 text-xs font-semibold underline">แก้ไข</button></div>' +
+          '<div class="space-y-2.5">' + (specsHtml || '<div class="text-xs text-slate-400">ไม่ได้ระบุขอบเขตงานบริการเพิ่มเติม</div>') + '</div>' +
+        '</div>' +
+      '</div>';
+
+    el.querySelectorAll('[data-jump-step]').forEach(function (btn) {
+      btn.addEventListener('click', function () { goToWizardStep(Number(btn.getAttribute('data-jump-step'))); });
+    });
+  }
+
+  function resetWizardForm() {
+    document.getElementById('new-request-form')?.reset();
+    setDateInputValue('req-deadline', '');
+    document.getElementById('video-edu-location-box')?.classList.add('hidden');
+    document.getElementById('video-edu-location-other')?.classList.add('hidden');
+    document.getElementById('video-edit-other')?.classList.add('hidden');
+    appState.selectedServices = [];
+    appState.activeServiceTab = '';
+    appState.activeWizardStep = 1;
+    appState.videoFormatSpecs = {};
+    renderVideoFormatSpecs();
+    initEventSchedulesDefault();
+    appState.graphicItems = [{
+      mediaType: 'ภาพนิ่ง (Static Graphic)',
+      channel: 'ภาพโซเชียล (Facebook / IG)',
+      size: '1080x1350 (4:5 แนวตั้ง)',
+      duration: '',
+      quantity: 1
+    }];
+    syncServiceCardsUi();
+    renderGraphicItems();
+    goToWizardStep(1);
+  }
+
+  // ==========================================================================
+  // 9. Calendar View
+  // ==========================================================================
+  function renderCalendar() {
+    const grid = document.getElementById('calendar-grid');
+    const title = document.getElementById('cal-month-title');
+    if (!grid || !title) return;
+
+    const year = appState.calendarYear;
+    const month = appState.calendarMonth;
+    const thaiMonths = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+    title.textContent = thaiMonths[month] + ' ' + (year + 543);
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const visibleReqs = getVisibleRequestsForRole().filter(function (r) { return r.Status !== 'Cancelled'; });
+
+    const cells = [];
+    for (let i = 0; i < firstDay; i++) {
+      cells.push('<div class="cal-day-cell rounded-xl bg-slate-50/50 dark:bg-slate-900/30"></div>');
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const dateStr = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      const dayReqs = visibleReqs.filter(function (r) {
+        const scs = (r.Service_Details && Array.isArray(r.Service_Details.eventSchedules) && r.Service_Details.eventSchedules.length)
+          ? r.Service_Details.eventSchedules
+          : null;
+        if (scs) {
+          return scs.some(function (sc) { return formatSheetsDate(sc.date) === dateStr; });
+        }
+        return formatSheetsDate(r.Event_Date) === dateStr || (!r.Event_Date && formatSheetsDate(r.Deadline) === dateStr);
+      });
+
+      const itemsHtml = dayReqs.slice(0, 3).map(function (r) {
+        const dot = r.Status === 'Completed' ? 'bg-emerald-500' : (r.Status === 'In_Progress' ? 'bg-blue-600' : 'bg-amber-500');
+        return '<button type="button" data-cal-req="' + escapeAttr(r.Req_ID) + '" class="w-full text-left px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] truncate flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full shrink-0 ' + dot + '"></span><span class="truncate">' + window.CRA_UI.escapeHtml(r.Project_Name) + '</span></button>';
+      }).join('');
+
+      cells.push(
+        '<div class="cal-day-cell p-1.5 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/60 space-y-1">' +
+          '<div class="text-xs font-bold text-slate-700 dark:text-slate-300">' + day + '</div>' +
+          itemsHtml +
+        '</div>'
+      );
+    }
+
+    grid.innerHTML = cells.join('');
+    grid.querySelectorAll('[data-cal-req]').forEach(function (btn) {
+      btn.addEventListener('click', function () { openRequestDetailPage(btn.getAttribute('data-cal-req')); });
+    });
+  }
+
+  // ==========================================================================
+  // 10. Global Events & Forms
+  // ==========================================================================
+  function bindGlobalEvents() {
+    document.querySelectorAll('.nav-item[data-nav]').forEach(function (btn) {
+      btn.addEventListener('click', function () { switchView(btn.getAttribute('data-nav')); });
+    });
+
+    document.getElementById('btn-open-drawer')?.addEventListener('click', openMobileDrawer);
+    document.getElementById('btn-close-drawer')?.addEventListener('click', closeMobileDrawer);
+    document.getElementById('mobile-drawer-backdrop')?.addEventListener('click', closeMobileDrawer);
+
+    document.getElementById('btn-refresh-data')?.addEventListener('click', reloadAll);
+    document.getElementById('btn-app-theme-toggle')?.addEventListener('click', toggleAppTheme);
+
+    document.getElementById('btn-quick-new-req')?.addEventListener('click', function () { switchView('new-request'); });
+    document.getElementById('btn-logout')?.addEventListener('click', function () {
+      window.CRA_API.clearSession();
+      window.location.href = 'index.html';
+    });
+    document.getElementById('btn-back-from-detail')?.addEventListener('click', function () {
+      switchView(appState.previousView || 'requests');
+    });
+    document.getElementById('btn-close-timeline-drawer')?.addEventListener('click', function () {
+      document.getElementById('detail-timeline-drawer')?.classList.add('hidden');
+    });
+    document.getElementById('detail-timeline-drawer')?.addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'detail-timeline-drawer') e.target.classList.add('hidden');
+    });
+
+    document.getElementById('btn-inapp-notif')?.addEventListener('click', function (e) {
+      e.stopPropagation();
+      document.getElementById('inapp-notif-dropdown')?.classList.toggle('hidden');
+    });
+    document.addEventListener('click', function (e) {
+      const wrap = document.getElementById('inapp-notif-wrap');
+      const dd = document.getElementById('inapp-notif-dropdown');
+      if (wrap && dd && !wrap.contains(e.target)) dd.classList.add('hidden');
+    });
+
+    document.querySelectorAll('[data-switch-demo]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        const role = btn.getAttribute('data-switch-demo');
+        const res = window.CRA_API.demoLoginAs(role);
+        if (res) {
+          appState.user = res.user;
+          renderSidebarUser();
+          applyRolePermissionsToUi();
+          await reloadAll();
+          switchView('requests');
+          window.CRA_UI.showToast('สลับบทบาทเป็น ' + role.toUpperCase() + ' แล้ว', 'info');
+        }
+      });
+    });
+
+    document.getElementById('btn-reset-demo-db')?.addEventListener('click', async function () {
+      window.CRA_API.resetDemoData();
+      await reloadAll();
+      window.CRA_UI.showToast('รีเซ็ตข้อมูล Demo เรียบร้อยแล้ว', 'success');
+    });
+
+    ['filter-search', 'filter-status', 'filter-service', 'filter-my-tasks'].forEach(function (id) {
+      document.getElementById(id)?.addEventListener('input', renderRequestsList);
+      document.getElementById(id)?.addEventListener('change', renderRequestsList);
+    });
+
+    document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+      btn.addEventListener('click', function () { closeModal(btn.getAttribute('data-close-modal')); });
+    });
+
+    document.getElementById('btn-cancel-new-req')?.addEventListener('click', function () { switchView('requests'); });
+    document.getElementById('btn-wizard-next-1')?.addEventListener('click', function () {
+      if (!appState.selectedServices.length) {
+        window.CRA_UI.showToast('กรุณาเลือกบริการอย่างน้อย 1 ด้าน', 'warning');
+        return;
+      }
+      goToWizardStep(2);
+    });
+    document.getElementById('btn-wizard-prev-2')?.addEventListener('click', function () { goToWizardStep(1); });
+    document.getElementById('btn-wizard-next-2')?.addEventListener('click', function () {
+      const name = document.getElementById('req-project-name')?.value.trim();
+      const obj = document.getElementById('req-objective')?.value.trim();
+      if (!name || !obj) {
+        window.CRA_UI.showToast('กรุณากรอกชื่องานและวัตถุประสงค์', 'warning');
+        return;
+      }
+      const hasOnsite = appState.selectedServices.some(function (s) {
+        return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
+      });
+      if (hasOnsite) {
+        const listEl = document.getElementById('event-schedules-list');
+        if (listEl && listEl.querySelectorAll('[data-sc-idx]').length > 0) {
+          listEl.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
+            const i = Number(inp.getAttribute('data-sc-idx'));
+            const fpDate = inp._flatpickr ? formatSheetsDate(inp._flatpickr.selectedDates[0] || inp.value) : formatSheetsDate(inp.value);
+            if (appState.eventSchedules[i] && fpDate) {
+              appState.eventSchedules[i].date = fpDate;
+            }
+          });
+          listEl.querySelectorAll('input[data-sc-field="location"]').forEach(function (inp) {
+            const i = Number(inp.getAttribute('data-sc-idx'));
+            if (appState.eventSchedules[i]) {
+              appState.eventSchedules[i].location = inp.value.trim();
+            }
+          });
+        } else {
+          const fallbackDate = formatSheetsDate(document.getElementById('req-event-date')?.value || '');
+          const fallbackLoc = (document.getElementById('req-location')?.value || '').trim();
+          const fallbackStart = document.getElementById('req-start-time')?.value || '09:00';
+          const fallbackEnd = document.getElementById('req-end-time')?.value || '12:00';
+          if (fallbackDate || fallbackLoc) {
+            appState.eventSchedules = [{ date: fallbackDate, startTime: fallbackStart, endTime: fallbackEnd, location: fallbackLoc }];
+          }
+        }
+
+        const missingDay = !appState.eventSchedules.length || appState.eventSchedules.some(function (sc) {
+          return !formatSheetsDate(sc.date) || !String(sc.location || '').trim();
+        });
+        if (missingDay) {
+          window.CRA_UI.showToast('กรุณาระบุวันที่และสถานที่จัดกิจกรรมให้ครบทุกวัน', 'warning');
+          return;
+        }
+        const check = evaluateScheduleConflicts();
+        if (check.hasBlockingConflict) {
+          window.CRA_UI.showToast('ไม่สามารถดำเนินการต่อได้ เนื่องจากคิวงานในช่วงเวลาดังกล่าวเต็มหรือถูกจองแล้ว', 'error');
+          return;
+        }
+      }
+      if (hasGraphicServiceSelected()) {
+        const dlEl = document.getElementById('req-deadline');
+        const dlVal = dlEl && dlEl._flatpickr
+          ? formatSheetsDate(dlEl._flatpickr.selectedDates[0] || dlEl.value)
+          : formatSheetsDate(dlEl ? dlEl.value : '');
+        const minIso = getGraphicMinDeadlineIso();
+        if (!dlVal || dlVal < minIso) {
+          window.CRA_UI.showToast('บริการผลิตสื่อกราฟิกต้องกำหนดวันรับผลงานล่วงหน้าอย่างน้อย 7 วัน (เร็วสุดวันที่ ' + formatDateDMY(minIso) + ')', 'warning');
+          return;
+        }
+      }
+      goToWizardStep(3);
+    });
+    document.getElementById('btn-add-schedule-row')?.addEventListener('click', function () {
+      const firstLoc = (appState.eventSchedules[0] && appState.eventSchedules[0].location) || '';
+      appState.eventSchedules.push({ date: '', startTime: '09:00', endTime: '12:00', location: firstLoc });
+      renderEventSchedules();
+    });
+    document.querySelectorAll('input[name="studio-package"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        redrawScheduleCalendars();
+        evaluateScheduleConflicts();
+      });
+    });
+    document.getElementById('btn-wizard-prev-3')?.addEventListener('click', function () { goToWizardStep(2); });
+    document.getElementById('btn-wizard-next-3')?.addEventListener('click', function () { goToWizardStep(4); });
+    document.getElementById('btn-wizard-prev-4')?.addEventListener('click', function () { goToWizardStep(3); });
+    document.getElementById('btn-add-graphic-item')?.addEventListener('click', function () {
+      appState.graphicItems.push({
+        mediaType: 'ภาพนิ่ง (Static Graphic)',
+        channel: 'ภาพโซเชียล (Facebook / IG)',
+        size: '1080x1350 (4:5 แนวตั้ง)',
+        duration: '',
+        quantity: 1
+      });
+      renderGraphicItems();
+    });
+
+    document.querySelectorAll('.video-format-cb').forEach(function (cb) {
+      cb.addEventListener('change', function () {
+        renderVideoFormatSpecs();
+      });
+    });
+    document.getElementById('video-format-edu-cb')?.addEventListener('change', function (e) {
+      document.getElementById('video-edu-location-box')?.classList.toggle('hidden', !e.target.checked);
+    });
+    document.querySelectorAll('input[name="video-edu-location"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        const otherEl = document.getElementById('video-edu-location-other');
+        if (otherEl) otherEl.classList.toggle('hidden', radio.value.indexOf('ระบุสถานที่ใหม่') === -1);
+      });
+    });
+    document.getElementById('video-edit')?.addEventListener('change', function (e) {
+      const otherEl = document.getElementById('video-edit-other');
+      if (otherEl) otherEl.classList.toggle('hidden', e.target.value.indexOf('อื่นๆ') === -1);
+    });
+
+    document.getElementById('btn-insert-reschedule-msg')?.addEventListener('click', function () {
+      const sugDate = document.getElementById('more-info-suggest-deadline')?.value || '';
+      const datePhrase = sugDate ? ('เป็นวันที่ ' + formatDateDMY(sugDate) + ' หรือวันอื่นที่สะดวก') : 'ออกไปเป็นวันอื่นที่สะดวก';
+      const noteEl = document.getElementById('more-info-note');
+      if (noteEl) {
+        noteEl.value =
+          'เรียนผู้ขอรับบริการ\n\nเนื่องจากวันที่กำหนดรับผลงานเดิมมีคิวส่งมอบงานอื่นของหน่วยงานอยู่แล้ว ' +
+          'จึงขอความอนุเคราะห์ปรับกำหนดรับผลงาน (Deadline) ' + datePhrase +
+          ' โดยสามารถกดปุ่ม "ตอบกลับข้อมูลเพิ่มเติม" เพื่อเลือกวันรับผลงานใหม่ในระบบได้ทันทีครับ';
+        noteEl.focus();
+      }
+    });
+
+    document.getElementById('new-request-form')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const check = evaluateScheduleConflicts();
+      if (check.hasBlockingConflict) {
+        window.CRA_UI.showToast('ไม่สามารถส่งคำขอได้ เนื่องจากคิวห้องสตูดิโอหรือเจ้าหน้าที่เต็มในช่วงเวลาที่เลือก', 'error');
+        goToWizardStep(2);
+        return;
+      }
+      if (hasGraphicServiceSelected()) {
+        const dlEl = document.getElementById('req-deadline');
+        const dlVal = dlEl && dlEl._flatpickr
+          ? formatSheetsDate(dlEl._flatpickr.selectedDates[0] || dlEl.value)
+          : formatSheetsDate(dlEl ? dlEl.value : '');
+        const minIso = getGraphicMinDeadlineIso();
+        if (!dlVal || dlVal < minIso) {
+          window.CRA_UI.showToast('บริการผลิตสื่อกราฟิกต้องกำหนดวันรับผลงานล่วงหน้าอย่างน้อย 7 วัน (เร็วสุดวันที่ ' + formatDateDMY(minIso) + ')', 'warning');
+          goToWizardStep(2);
+          return;
+        }
+      }
+      const btn = document.getElementById('btn-submit-new-req');
+      if (btn) btn.disabled = true;
+      try {
+        const cleanSchedules = appState.eventSchedules.filter(function (sc) { return Boolean(sc.date); });
+        const firstSc = cleanSchedules[0] || { date: '', startTime: '', endTime: '', location: '' };
+        const res = await window.CRA_API.createRequest({
+          services: appState.selectedServices.slice(),
+          projectName: document.getElementById('req-project-name')?.value.trim(),
+          priority: document.getElementById('req-priority')?.value || 'ปกติ',
+          objective: document.getElementById('req-objective')?.value.trim(),
+          eventDate: firstSc.date,
+          startTime: firstSc.date ? (firstSc.startTime || '09:00') : '',
+          endTime: firstSc.date ? (firstSc.endTime || '12:00') : '',
+          location: firstSc.location || '',
+          eventSchedules: cleanSchedules,
+          deadline: document.getElementById('req-deadline')?.value || firstSc.date || '',
+          referenceLink: document.getElementById('req-reference-link')?.value.trim() || '',
+          serviceDetails: collectServiceDetails()
+        });
+        if (!res.success) {
+          window.CRA_UI.showToast(res.error || 'ส่งคำขอไม่สำเร็จ', 'error');
+          return;
+        }
+        window.CRA_UI.showToast(res.message || 'ส่งคำขอเรียบร้อยแล้ว', 'success');
+        resetWizardForm();
+        await reloadAll();
+        switchView('requests');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    document.getElementById('cal-prev-month')?.addEventListener('click', function () {
+      appState.calendarMonth--;
+      if (appState.calendarMonth < 0) { appState.calendarMonth = 11; appState.calendarYear--; }
+      renderCalendar();
+    });
+    document.getElementById('cal-next-month')?.addEventListener('click', function () {
+      appState.calendarMonth++;
+      if (appState.calendarMonth > 11) { appState.calendarMonth = 0; appState.calendarYear++; }
+      renderCalendar();
+    });
+    document.getElementById('cal-today-btn')?.addEventListener('click', function () {
+      const now = new Date();
+      appState.calendarYear = now.getFullYear();
+      appState.calendarMonth = now.getMonth();
+      renderCalendar();
+    });
+    document.getElementById('btn-copy-ics-feed')?.addEventListener('click', function () {
+      window.CRA_UI.copyToClipboard(window.CRA_UI.getTeamIcsFeedUrl(), 'คัดลอกลิงก์ซิงก์ Outlook (.ics) แล้ว');
+    });
+
+    document.getElementById('btn-add-subtask-row')?.addEventListener('click', function () {
+      appState.assignSubtasksDraft.push({
+        id: 'SUB-' + (appState.assignSubtasksDraft.length + 1),
+        service: 'งานย่อยเพิ่มเติม',
+        title: 'งานย่อยเพิ่มเติม',
+        assignees: [],
+        status: 'Pending'
+      });
+      renderAssignSubtasksRows();
+    });
+    document.getElementById('assign-subtasks-form')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const reqId = document.getElementById('assign-req-id').value;
+      const note = document.getElementById('assign-supervisor-note').value.trim();
+      const res = await window.CRA_API.assignSubtasks(reqId, appState.assignSubtasksDraft, note);
       if (!res.success) {
-        window.CRA_UI.showToast(res.error || 'บันทึกไม่สำเร็จ', 'error');
+        window.CRA_UI.showToast(res.error || 'มอบหมายงานไม่สำเร็จ', 'error');
         return;
       }
       window.CRA_UI.showToast(res.message, 'success');
-      if (window.CRA_APP) window.CRA_APP.closeModal('edit-user-modal');
-      await refreshPendingUsersBadge();
-      await loadUsersView();
-      if (window.CRA_APP) await window.CRA_APP.reloadAll();
+      closeModal('assign-modal');
+      await reloadAll();
     });
 
-    // อัปเดตสีกราฟ Chart.js ทันทีเมื่อผู้ใช้สลับ Light/Dark Mode
-    window.addEventListener('cra-theme-changed', function () {
-      if (adminState.analytics) {
-        renderDashboardAll();
+    document.getElementById('more-info-form')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const reqId = document.getElementById('more-info-req-id').value;
+      const note = document.getElementById('more-info-note').value.trim();
+      const res = await window.CRA_API.requestMoreInfo(reqId, note);
+      if (!res.success) {
+        window.CRA_UI.showToast(res.error || 'ส่งคำขอไม่สำเร็จ', 'error');
+        return;
       }
+      window.CRA_UI.showToast(res.message, 'success');
+      closeModal('more-info-modal');
+      await reloadAll();
     });
+
+    document.getElementById('deliver-form')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const reqId = document.getElementById('deliver-req-id').value;
+      const link = document.getElementById('deliver-link').value.trim();
+      const note = document.getElementById('deliver-note').value.trim();
+      const res = await window.CRA_API.deliverRequest(reqId, link, note);
+      if (!res.success) {
+        window.CRA_UI.showToast(res.error || 'ส่งมอบงานไม่สำเร็จ', 'error');
+        return;
+      }
+      window.CRA_UI.showToast(res.message, 'success');
+      closeModal('deliver-modal');
+      await reloadAll();
+    });
+
+    document.getElementById('resubmit-form')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const res = await window.CRA_API.updateRequestUser({
+        reqId: document.getElementById('resubmit-req-id').value,
+        deadline: document.getElementById('resubmit-deadline')?.value || '',
+        objective: document.getElementById('resubmit-objective').value.trim(),
+        location: document.getElementById('resubmit-location').value.trim(),
+        referenceLink: document.getElementById('resubmit-ref-link').value.trim(),
+        userReplyNote: document.getElementById('resubmit-reply-note').value.trim()
+      });
+      if (!res.success) {
+        window.CRA_UI.showToast(res.error || 'ส่งข้อมูลไม่สำเร็จ', 'error');
+        return;
+      }
+      window.CRA_UI.showToast(res.message, 'success');
+      closeModal('resubmit-modal');
+      await reloadAll();
+    });
+
+    document.getElementById('cancel-request-form')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const reqId = document.getElementById('cancel-req-id').value;
+      const reason = document.getElementById('cancel-req-reason').value.trim();
+      if (!reason) {
+        window.CRA_UI.showToast('กรุณาระบุสาเหตุการยกเลิกคำขอ', 'warning');
+        return;
+      }
+      const btn = document.getElementById('btn-confirm-cancel-req');
+      if (btn) btn.disabled = true;
+      const res = await window.CRA_API.cancelRequest(reqId, reason);
+      if (btn) btn.disabled = false;
+      if (!res.success) {
+        window.CRA_UI.showToast(res.error || 'ยกเลิกไม่สำเร็จ', 'error');
+        return;
+      }
+      window.CRA_UI.showToast(res.message || 'ยกเลิกคำขอเรียบร้อยแล้ว', 'info');
+      closeModal('cancel-request-modal');
+      await reloadAll();
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', function () {
+    if (document.body.getAttribute('data-page') === 'app') {
+      initApp();
+    }
   });
 
-  window.CRA_ADMIN = {
-    loadAnalyticsView: loadAnalyticsView,
-    loadUsersView: loadUsersView,
-    loadTemplatesView: loadTemplatesView,
-    refreshPendingUsersBadge: refreshPendingUsersBadge
+  window.CRA_APP = {
+    switchView: switchView,
+    closeModal: closeModal,
+    reloadAll: reloadAll,
+    renderRequestsList: renderRequestsList,
+    getState: function () { return appState; }
   };
 })(window);
