@@ -140,6 +140,31 @@
     }
     return getRequestWorkDate(r);
   }
+
+  function populateDashboardFilters() {
+    const fySel = document.getElementById('analytics-filter-fy');
+    if (!fySel) return;
+    const prevVal = fySel.value || 'ALL';
+    const now = new Date();
+    const currentYearBE = now.getFullYear() + 543;
+    const years = new Set([currentYearBE, currentYearBE - 1, currentYearBE - 2]);
+
+    const allReqs = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
+    allReqs.forEach(function (r) {
+      const y1 = getFiscalYearFromDate(getRequestWorkDate(r));
+      const y2 = getFiscalYearFromDate(r.Deadline);
+      if (y1) years.add(y1);
+      if (y2) years.add(y2);
+    });
+
+    const sorted = Array.from(years).sort(function (a, b) { return b - a; });
+    fySel.innerHTML = '<option value="ALL">ทุกปี (พ.ศ.)</option>' + sorted.map(function (y) {
+      return '<option value="' + y + '">' + formatFiscalYearLabel(y) + '</option>';
+    }).join('');
+
+    if (prevVal === 'ALL' || sorted.indexOf(Number(prevVal)) > -1) {
+      fySel.value = prevVal;
+    }
   }
 
   function computeDashboardViewModel() {
@@ -205,6 +230,14 @@
           if (due <= threeDays) urgentOrOverdue++;
         }
       }
+      if (r.Status === 'Completed') {
+        completedCount++;
+        const diff = Math.max(0.5, (new Date(r.Updated_At) - new Date(r.Created_At)) / 86400000);
+        if (!isNaN(diff)) totalDays += diff;
+        if (!r.Deadline || new Date(r.Updated_At) <= new Date(String(r.Deadline).slice(0, 10) + 'T23:59:59')) {
+          onTimeCount++;
+        }
+      }
 
       String(r.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) {
         if (svcF !== 'ALL' && !matchesServiceFilter(s, svcF)) return;
@@ -218,7 +251,6 @@
         if (!monthlyStacked[ym]) monthlyStacked[ym] = { onsite: 0, online: 0 };
         if (isOnsiteRequest(r)) monthlyStacked[ym].onsite++;
         else monthlyStacked[ym].online++;
-      }
       }
 
       (r.Subtasks || []).forEach(function (sub) {
