@@ -106,6 +106,23 @@
     return text.indexOf(f) > -1;
   }
 
+  /**
+   * หาวันที่อ้างอิงสำหรับการปฏิบัติงานจริงของคำขอ:
+   * 1) วันจัดกิจกรรม (Event_Date / eventSchedules[0].date)
+   * 2) วันกำหนดรับผลงาน (Deadline) สำหรับงานออนไลน์
+   * 3) วันที่สร้างคำขอ (Created_At) เป็นค่าสำรอง
+   */
+  function getRequestWorkDate(r) {
+    if (!r) return '';
+    if (r.Event_Date && String(r.Event_Date).trim()) return r.Event_Date;
+    const scs = r.Service_Details && Array.isArray(r.Service_Details.eventSchedules)
+      ? r.Service_Details.eventSchedules
+      : [];
+    if (scs.length && scs[0] && scs[0].date) return scs[0].date;
+    if (r.Deadline && String(r.Deadline).trim()) return r.Deadline;
+    return r.Created_At || '';
+  }
+
   function populateDashboardFilters() {
     const fySel = document.getElementById('analytics-filter-fy');
     if (!fySel) return;
@@ -116,7 +133,7 @@
 
     const requests = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
     requests.forEach(function (r) {
-      const y = getFiscalYearFromDate(r.Created_At);
+      const y = getFiscalYearFromDate(getRequestWorkDate(r));
       if (y) fySet.add(y);
     });
 
@@ -144,7 +161,7 @@
     });
 
     const filteredReqs = allReqs.filter(function (r) {
-      if (!matchesFiscalPeriod(r.Created_At, fyF, periodF)) return false;
+      if (!matchesFiscalPeriod(getRequestWorkDate(r), fyF, periodF)) return false;
       if (!matchesServiceFilter(r.Services_List, svcF)) return false;
       return true;
     });
@@ -196,7 +213,7 @@
         if (svcF !== 'ALL' && !matchesServiceFilter(s, svcF)) return;
         serviceBreakdown[s] = (serviceBreakdown[s] || 0) + 1;
       });
-      const ymObj = getBangkokYearMonth(r.Created_At);
+      const ymObj = getBangkokYearMonth(getRequestWorkDate(r));
       const ym = ymObj ? (ymObj.year + '-' + String(ymObj.month).padStart(2, '0')) : '';
       if (ym) monthlyTrends[ym] = (monthlyTrends[ym] || 0) + 1;
 
@@ -312,7 +329,7 @@
       recentAnonymousComments: recentComments,
       futureNeeds: futureNeeds,
       serviceBreakdown: isFiltered ? serviceBreakdown : (base.serviceBreakdown || serviceBreakdown),
-      monthlyTrends: isFiltered ? monthlyTrends : (base.monthlyTrends || monthlyTrends)
+      monthlyTrends: monthlyTrends
     };
   }
 
