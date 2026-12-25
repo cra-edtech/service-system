@@ -14,6 +14,7 @@
     analytics: null,
     users: [],
     templates: [],
+    lastFilteredRequests: [],
     serviceChart: null,
     monthlyChart: null,
     activeTemplateTextarea: null
@@ -44,33 +45,46 @@
     return months[m - 1] + ' ' + String(y + 543).slice(-2);
   }
 
-  /**
-   * คำนวณปีงบประมาณราชการไทย (พ.ศ.) จากวันที่ ISO: ต.ค.-ธ.ค. นับเป็นปีงบประมาณถัดไป
-   */
+  function getBangkokYearMonth(dateStr) {
+    if (!dateStr) return null;
+    const s = String(dateStr).trim();
+    const pureDate = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (pureDate) {
+      return { year: Number(pureDate[1]), month: Number(pureDate[2]) };
+    }
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit'
+      }).formatToParts(d);
+      const y = Number((parts.find(function (p) { return p.type === 'year'; }) || {}).value || 0);
+      const m = Number((parts.find(function (p) { return p.type === 'month'; }) || {}).value || 0);
+      if (y && m) return { year: y, month: m };
+    }
+    const fallback = s.match(/^(\d{4})-(\d{2})/);
+    return fallback ? { year: Number(fallback[1]), month: Number(fallback[2]) } : null;
+  }
+
   function getFiscalYearFromDate(dateStr) {
-    const s = String(dateStr || '').trim();
-    const m = s.match(/^(\d{4})-(\d{2})/);
-    if (!m) return null;
-    const yearAD = Number(m[1]);
-    const month = Number(m[2]);
-    return month >= 10 ? (yearAD + 544) : (yearAD + 543);
+    const ym = getBangkokYearMonth(dateStr);
+    if (!ym) return null;
+    return ym.month >= 10 ? (ym.year + 544) : (ym.year + 543);
   }
 
   function matchesFiscalPeriod(dateStr, fyFilter, periodFilter) {
-    const s = String(dateStr || '').trim();
-    const m = s.match(/^(\d{4})-(\d{2})/);
-    if (!m) return fyFilter === 'ALL' && periodFilter === 'ALL';
-    const month = Number(m[2]);
-    const fy = getFiscalYearFromDate(s);
+    if (fyFilter === 'ALL' && periodFilter === 'ALL') return true;
+    const ym = getBangkokYearMonth(dateStr);
+    if (!ym) return false;
+    const fy = ym.month >= 10 ? (ym.year + 544) : (ym.year + 543);
 
     if (fyFilter !== 'ALL' && String(fy) !== String(fyFilter)) return false;
     if (periodFilter === 'ALL') return true;
-    if (periodFilter === 'Q1') return month >= 10 && month <= 12;
-    if (periodFilter === 'Q2') return month >= 1 && month <= 3;
-    if (periodFilter === 'Q3') return month >= 4 && month <= 6;
-    if (periodFilter === 'Q4') return month >= 7 && month <= 9;
+    if (periodFilter === 'Q1') return ym.month >= 10 && ym.month <= 12;
+    if (periodFilter === 'Q2') return ym.month >= 1 && ym.month <= 3;
+    if (periodFilter === 'Q3') return ym.month >= 4 && ym.month <= 6;
+    if (periodFilter === 'Q4') return ym.month >= 7 && ym.month <= 9;
     if (periodFilter.indexOf('M') === 0) {
-      return month === Number(periodFilter.slice(1));
+      return ym.month === Number(periodFilter.slice(1));
     }
     return true;
   }
@@ -117,6 +131,7 @@
       if (svcF !== 'ALL' && String(r.Services_List || '').indexOf(svcF) === -1) return false;
       return true;
     });
+    adminState.lastFilteredRequests = filteredReqs.slice();
 
     const summaryEl = document.getElementById('analytics-filter-summary');
     if (summaryEl) {
@@ -125,19 +140,25 @@
         : 'ข้อมูลทั้งหมด ' + allReqs.length + ' คำขอ';
     }
 
-    // คำนวณ Pipeline, Top Departments, Workload และ KPI จาก filteredReqs
     const pipeline = { Pending_Review: 0, Need_More_Info: 0, In_Progress: 0, Completed: 0 };
     const deptCounts = {};
     const serviceBreakdown = {};
     const monthlyTrends = {};
-    let completedCount = 0, onTimeCount = 0, totalDays = 0;
+    let completedCount = 0, onTimeCount = 0, totalDays = 0, urgentOrOverdue = 0;
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const threeDays = new Date(today.getTime() + 3 * 86400000);
 
     const workloadMap = {};
+    const workloadByEmail = {};
     (base.teamWorkload || []).forEach(function (st) {
-      workloadMap[st.userId] = {
+      const entry = {
         userId: st.userId, name: st.name, email: st.email,
         activeSubtasks: 0, completedSubtasks: 0, totalAssigned: 0
       };
+      workloadMap[String(st.userId)] = entry;
+      if (st.email) workloadByEmail[String(st.email).trim().toLowerCase()] = entry;
     });
 
     filteredReqs.forEach(function (r) {
@@ -145,10 +166,20 @@
       const dept = String(r.Requester_Dept || 'ไม่ระบุสังกัด').trim();
       deptCounts[dept] = (deptCounts[dept] || 0) + 1;
 
+      if (r.Status !== 'Completed' && r.Deadline) {
+        const dlStr = String(r.Deadline).slice(0, 10);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dlStr)) {
+          const dp = dlStr.split('-');
+          const due = new Date(Number(dp[0]), Number(dp[1]) - 1, Number(dp[2]));
+          if (due <= threeDays) urgentOrOverdue++;
+        }
+      }
+
       String(r.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) {
         serviceBreakdown[s] = (serviceBreakdown[s] || 0) + 1;
       });
-      const ym = String(r.Created_At || '').slice(0, 7);
+      const ymObj = getBangkokYearMonth(r.Created_At);
+      const ym = ymObj ? (ymObj.year + '-' + String(ymObj.month).padStart(2, '0')) : '';
       if (ym) monthlyTrends[ym] = (monthlyTrends[ym] || 0) + 1;
 
       if (r.Status === 'Completed') {
@@ -162,21 +193,28 @@
 
       (r.Subtasks || []).forEach(function (sub) {
         (sub.assignees || []).forEach(function (a) {
-          if (workloadMap[a.userId]) {
-            workloadMap[a.userId].totalAssigned++;
-            if (sub.status === 'Completed' || r.Status === 'Completed') workloadMap[a.userId].completedSubtasks++;
-            else workloadMap[a.userId].activeSubtasks++;
+          const target = workloadMap[String(a.userId || '')] ||
+            (a.email ? workloadByEmail[String(a.email).trim().toLowerCase()] : null);
+          if (target) {
+            target.totalAssigned++;
+            if (sub.status === 'Completed' || r.Status === 'Completed') target.completedSubtasks++;
+            else target.activeSubtasks++;
           }
         });
       });
     });
+
+    const filteredAlerts = {
+      pendingReview: pipeline.Pending_Review,
+      needMoreInfo: pipeline.Need_More_Info,
+      urgentOrOverdue: urgentOrOverdue
+    };
 
     const topDepts = Object.keys(deptCounts)
       .map(function (d) { return { dept: d, count: deptCounts[d] }; })
       .sort(function (a, b) { return b.count - a.count; })
       .slice(0, 5);
 
-    // กรองผลแบบประเมินตามปีงบประมาณ + ช่วงเวลา + บริการด้วย
     const allSurveys = Array.isArray(base.surveyRecords) ? base.surveyRecords : [];
     const filteredSurveys = isFiltered
       ? allSurveys.filter(function (sv) {
@@ -245,7 +283,7 @@
     }
 
     return {
-      alerts: base.alerts,
+      alerts: isFiltered ? filteredAlerts : base.alerts,
       kpi: kpi,
       pipeline: pipeline,
       totalActive: filteredReqs.length,
@@ -629,7 +667,6 @@
     const gridColor = isDark ? 'rgba(148,163,184,0.14)' : 'rgba(148,163,184,0.25)';
     const palette = ['#1D4ED8', '#EA580C', '#7C3AED', '#059669', '#0EA5E9'];
 
-    // 1. กราฟสัดส่วนประเภทบริการ (Doughnut + Custom Legend พร้อมตัวเลขและ %)
     const svcCanvas = document.getElementById('chart-service-breakdown');
     const svcLegEl = document.getElementById('analytics-service-legend');
     const labels = Object.keys(analytics.serviceBreakdown || {});
@@ -682,7 +719,6 @@
       }
     }
 
-    // 2. กราฟปริมาณงานรายเดือน (Bar + ชื่อเดือนภาษาไทย)
     const monthCanvas = document.getElementById('chart-monthly-trends');
     if (monthCanvas) {
       if (adminState.monthlyChart) adminState.monthlyChart.destroy();
@@ -718,11 +754,10 @@
     }
   }
 
-  /**
-   * ส่งออกข้อมูลคำขอทั้งหมดเป็นไฟล์ CSV (UTF-8 BOM เปิดใน Excel ภาษาไทยไม่เพี้ยน)
-   */
   function exportRequestsCsv() {
-    const requests = window.CRA_APP ? window.CRA_APP.getState().requests : [];
+    const requests = (adminState.lastFilteredRequests && adminState.lastFilteredRequests.length)
+      ? adminState.lastFilteredRequests
+      : (window.CRA_APP ? window.CRA_APP.getState().requests : []);
     if (!requests.length) {
       window.CRA_UI.showToast('ไม่มีข้อมูลคำขอสำหรับส่งออก', 'warning');
       return;
@@ -762,12 +797,13 @@
     const records = (adminState.analytics && Array.isArray(adminState.analytics.surveyRecords))
       ? adminState.analytics.surveyRecords
       : [];
-    const mFilter = document.getElementById('filter-survey-month')?.value || 'ALL';
+    const fyFilter = document.getElementById('filter-survey-fy')?.value || 'ALL';
+    const periodFilter = document.getElementById('filter-survey-period')?.value || 'ALL';
     const sFilter = document.getElementById('filter-survey-service')?.value || 'ALL';
     const stFilter = document.getElementById('filter-survey-staff')?.value || 'ALL';
 
     return records.filter(function (r) {
-      if (mFilter !== 'ALL' && String(r.submittedAt || '').slice(0, 7) !== mFilter) return false;
+      if (!matchesFiscalPeriod(r.submittedAt, fyFilter, periodFilter)) return false;
       if (sFilter !== 'ALL' && String(r.services || '').indexOf(sFilter) === -1) return false;
       if (stFilter !== 'ALL') {
         const inList = String(r.assignedStaff || '').indexOf(stFilter) > -1;
@@ -782,14 +818,35 @@
     const records = (adminState.analytics && Array.isArray(adminState.analytics.surveyRecords))
       ? adminState.analytics.surveyRecords
       : [];
-    const monthSel = document.getElementById('filter-survey-month');
+    const fySel = document.getElementById('filter-survey-fy');
+    const periodSel = document.getElementById('filter-survey-period');
+    const svcSel = document.getElementById('filter-survey-service');
     const staffSel = document.getElementById('filter-survey-staff');
 
-    if (monthSel) {
-      const months = Array.from(new Set(records.map(function (r) { return String(r.submittedAt || '').slice(0, 7); }).filter(Boolean))).sort().reverse();
-      monthSel.innerHTML = '<option value="ALL">ทุกเดือน</option>' + months.map(function (m) {
-        return '<option value="' + window.CRA_UI.escapeHtml(m) + '">' + window.CRA_UI.escapeHtml(m) + '</option>';
+    if (fySel) {
+      const now = new Date();
+      const currentFy = (now.getMonth() + 1) >= 10 ? (now.getFullYear() + 544) : (now.getFullYear() + 543);
+      const fySet = new Set([currentFy, currentFy - 1, currentFy - 2]);
+      records.forEach(function (r) {
+        const fy = getFiscalYearFromDate(r.submittedAt);
+        if (fy) fySet.add(fy);
+      });
+      const sortedFy = Array.from(fySet).sort(function (a, b) { return b - a; });
+      fySel.innerHTML = '<option value="ALL">ทุกปีงบประมาณ</option>' + sortedFy.map(function (fy) {
+        return '<option value="' + fy + '">ปีงบประมาณ ' + fy + '</option>';
       }).join('');
+
+      const dashFy = document.getElementById('analytics-filter-fy')?.value || 'ALL';
+      if (dashFy === 'ALL' || sortedFy.indexOf(Number(dashFy)) > -1) {
+        fySel.value = dashFy;
+      }
+    }
+
+    if (periodSel) {
+      periodSel.value = document.getElementById('analytics-filter-period')?.value || 'ALL';
+    }
+    if (svcSel) {
+      svcSel.value = document.getElementById('analytics-filter-service')?.value || 'ALL';
     }
 
     if (staffSel) {
@@ -865,7 +922,6 @@
     const avg = function (sum, cnt) { return cnt > 0 ? Number((sum / cnt).toFixed(2)) : 0; };
     const netNps = npsCount > 0 ? Math.round(((promoters - detractors) / npsCount) * 100) : null;
 
-    // 1. KPI Row
     const kpiEl = document.getElementById('survey-report-kpi-row');
     if (kpiEl) {
       kpiEl.innerHTML = [
@@ -883,7 +939,6 @@
       }).join('');
     }
 
-    // 2. 4 Dimensions
     const dimsEl = document.getElementById('survey-report-4dims');
     if (dimsEl) {
       const dims = [
@@ -903,7 +958,6 @@
       }).join('');
     }
 
-    // 3. NPS Breakdown
     const npsEl = document.getElementById('survey-report-nps-box');
     if (npsEl) {
       if (!npsCount) {
@@ -926,7 +980,6 @@
       }
     }
 
-    // 4. Per-Staff 3 Dimensions
     const staffEl = document.getElementById('survey-report-staff-table');
     if (staffEl) {
       const staffArr = Object.keys(staffMap).map(function (k) { return staffMap[k]; }).sort(function (a, b) {
@@ -963,7 +1016,6 @@
       }
     }
 
-    // 5. Anonymous Feedback List
     const fbEl = document.getElementById('survey-report-feedback-list');
     if (fbEl) {
       const feedbackRows = rows.filter(function (r) {
@@ -1267,7 +1319,7 @@
     document.getElementById('btn-open-survey-report')?.addEventListener('click', openSurveyReportModal);
     document.getElementById('btn-open-survey-report-top')?.addEventListener('click', openSurveyReportModal);
     document.getElementById('btn-export-survey-csv')?.addEventListener('click', exportSurveysCsv);
-    ['filter-survey-month', 'filter-survey-service', 'filter-survey-staff'].forEach(function (id) {
+    ['filter-survey-fy', 'filter-survey-period', 'filter-survey-service', 'filter-survey-staff'].forEach(function (id) {
       document.getElementById(id)?.addEventListener('change', renderDetailedSurveyReport);
     });
     ['analytics-filter-fy', 'analytics-filter-period', 'analytics-filter-service'].forEach(function (id) {
@@ -1309,7 +1361,6 @@
       if (window.CRA_APP) await window.CRA_APP.reloadAll();
     });
 
-    // อัปเดตสีกราฟ Chart.js ทันทีเมื่อผู้ใช้สลับ Light/Dark Mode
     window.addEventListener('cra-theme-changed', function () {
       if (adminState.analytics) {
         renderDashboardAll();
