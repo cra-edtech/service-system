@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CRA EdTech — โมดูลสำหรับหัวหน้างาน / ผู้ดูแลระบบ (admin.js)
+ * CRA EdTech — โมดูลสำหรับหัวหน้างาน / ผู้ดูแลระบบ (admin.js v2605)
  * 1. Executive Dashboard (KPI, Alerts, Team Workload, Chart.js, Anonymous Survey, CSV Export)
  * 2. User Management & Approval Queue (รองรับ 4 บทบาท: admin, supervisor, staff, user)
  * 3. Email Template Editor (6 รูปแบบ + ตัวแปรแทรกอัตโนมัติ)
@@ -1437,7 +1437,7 @@
         document.querySelectorAll('[data-monthly-mode]').forEach(function (b) {
           const isAct = b.getAttribute('data-monthly-mode') === mode;
           b.className = isAct
-            ? 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs transition'
+            ? 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm transition'
             : 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition';
         });
         const descEl = document.getElementById('monthly-chart-mode-desc');
