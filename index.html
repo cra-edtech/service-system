@@ -318,11 +318,13 @@
               <p id="otp-email-hint" class="hidden text-sm mt-2"></p>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 text-sm">
-              <span class="text-slate-500 dark:text-slate-400 text-xs font-medium">เติมด่วน:</span>
-              <button type="button" data-domain-chip="@cra.ac.th" class="domain-chip px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-xs border border-blue-200/80 dark:border-blue-800">@cra.ac.th</button>
-              <button type="button" data-domain-chip="@edu.cra.ac.th" class="domain-chip px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-xs border border-blue-200/80 dark:border-blue-800">@edu.cra.ac.th</button>
-              <button type="button" data-domain-chip="@pccms.ac.th" class="domain-chip px-3 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-xs border border-blue-200/80 dark:border-blue-800">@pccms.ac.th</button>
+            <div class="space-y-1.5 sm:space-y-0 sm:flex sm:flex-wrap sm:items-center sm:gap-2 text-sm">
+              <span class="block sm:inline text-slate-500 dark:text-slate-400 text-xs font-medium">เติมด่วน:</span>
+              <div class="flex items-center gap-1.5 sm:contents">
+                <button type="button" data-domain-chip="@cra.ac.th" class="domain-chip flex-auto sm:flex-none text-center whitespace-nowrap px-2 sm:px-3 py-1.5 sm:py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-[11px] sm:text-xs border border-blue-200/80 dark:border-blue-800">@cra.ac.th</button>
+                <button type="button" data-domain-chip="@edu.cra.ac.th" class="domain-chip flex-auto sm:flex-none text-center whitespace-nowrap px-2 sm:px-3 py-1.5 sm:py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-[11px] sm:text-xs border border-blue-200/80 dark:border-blue-800">@edu.cra.ac.th</button>
+                <button type="button" data-domain-chip="@pccms.ac.th" class="domain-chip flex-auto sm:flex-none text-center whitespace-nowrap px-2 sm:px-3 py-1.5 sm:py-1 rounded-xl bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-semibold text-[11px] sm:text-xs border border-blue-200/80 dark:border-blue-800">@pccms.ac.th</button>
+              </div>
             </div>
 
             <button type="submit" id="btn-send-otp" class="action-primary-btn w-full py-3.5 px-5 flex items-center justify-center gap-2.5 text-base font-semibold">
