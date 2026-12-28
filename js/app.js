@@ -336,21 +336,34 @@
     });
 
     document.body.appendChild(pop);
-    positionPopoverNear(pop, inputEl, 196, 210);
+    positionPopoverNear(pop, inputEl, 220, 260);
     activeCustomPopover = pop;
     activePopoverAnchor = inputEl;
 
-    const actH = pop.querySelector('[data-tp-h].active');
-    const actM = pop.querySelector('[data-tp-m].active');
-    if (actH && typeof actH.scrollIntoView === 'function') actH.scrollIntoView({ block: 'center' });
-    if (actM && typeof actM.scrollIntoView === 'function') actM.scrollIntoView({ block: 'center' });
+    const activeHour = pop.querySelector('.cra-time-cell.active[data-tp-h]');
+    if (activeHour && typeof activeHour.scrollIntoView === 'function') {
+      activeHour.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  function isTouchOrCompactScreen() {
+    try {
+      return (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || window.innerWidth < 768;
+    } catch (e) {
+      return window.innerWidth < 768;
+    }
   }
 
   function initCustomPopovers() {
-    // ครอบทุก select.cra-input ให้เปิด Custom Dropdown โทนสีเข้ากับเว็บและใช้ฟอนต์ Chulabhorn Likit
+    // ครอบทุก select.cra-input ให้เปิด Custom Dropdown โทนสีเข้ากับเว็บบนโน้ตบุ๊ก/คอมพิวเตอร์
+    // ส่วนหน้าจอสัมผัส/มือถือ (< 768px) ปล่อยให้ใช้ Native Select ของเครื่องเพื่อความลื่นไหล
     document.addEventListener('mousedown', function (e) {
       const sel = e.target && e.target.closest ? e.target.closest('select.cra-input') : null;
       if (sel && !sel.disabled) {
+        if (isTouchOrCompactScreen()) {
+          closeCustomPopover();
+          return;
+        }
         e.preventDefault();
         sel.focus();
         openCustomSelectPopover(sel);
@@ -372,7 +385,7 @@
         closeCustomPopover();
       }
       const active = document.activeElement;
-      if (active && active.matches && active.matches('select.cra-input') && (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown')) {
+      if (active && active.matches && active.matches('select.cra-input') && !isTouchOrCompactScreen() && (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown')) {
         e.preventDefault();
         openCustomSelectPopover(active);
       }
@@ -2069,33 +2082,34 @@
 
       return (
         '<div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-purple-200/80 dark:border-purple-800/60 space-y-3">' +
-          '<div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">' +
-            '<div class="sm:col-span-3">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<span class="text-xs sm:text-sm font-bold text-purple-700 dark:text-purple-300">ชิ้นงานกราฟิกที่ ' + (idx + 1) + '</span>' +
+            (appState.graphicItems.length > 1
+              ? '<button type="button" data-g-remove="' + idx + '" class="px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบชิ้นงานนี้</button>'
+              : '') +
+          '</div>' +
+          '<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-3 items-end">' +
+            '<div class="md:col-span-3">' +
               '<label class="block text-[11px] font-semibold text-slate-500 mb-1">ประเภทสื่อ</label>' +
               '<select data-g-idx="' + idx + '" data-g-field="mediaType" class="cra-input !py-2 !text-xs">' +
                 mediaTypes.map(function (mt) { return '<option value="' + escapeAttr(mt) + '"' + (mt === mType ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(mt) + '</option>'; }).join('') +
               '</select>' +
             '</div>' +
-            '<div class="sm:col-span-4">' +
+            '<div class="md:col-span-4">' +
               '<label class="block text-[11px] font-semibold text-slate-500 mb-1">รูปแบบ / ช่องทาง</label>' +
               '<select data-g-idx="' + idx + '" data-g-field="channel" class="cra-input !py-2 !text-xs">' +
                 channels.map(function (c) { return '<option value="' + escapeAttr(c) + '"' + (c === chVal ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(c) + '</option>'; }).join('') +
               '</select>' +
             '</div>' +
-            '<div class="sm:col-span-3">' +
+            '<div class="md:col-span-3">' +
               '<label class="block text-[11px] font-semibold text-slate-500 mb-1">ขนาด (Size)</label>' +
               '<select data-g-idx="' + idx + '" data-g-field="size" class="cra-input !py-2 !text-xs">' +
                 sizes.map(function (sz) { return '<option value="' + escapeAttr(sz) + '"' + (sz === it.size ? ' selected' : '') + '>' + window.CRA_UI.escapeHtml(sz) + '</option>'; }).join('') +
               '</select>' +
             '</div>' +
-            '<div class="sm:col-span-1">' +
-              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">จำนวน</label>' +
+            '<div class="md:col-span-2">' +
+              '<label class="block text-[11px] font-semibold text-slate-500 mb-1">จำนวน (ชิ้น)</label>' +
               '<input type="number" min="1" data-g-idx="' + idx + '" data-g-field="quantity" value="' + (it.quantity || 1) + '" class="cra-input !py-2 !text-xs text-center" />' +
-            '</div>' +
-            '<div class="sm:col-span-1 flex sm:justify-end sm:pt-4">' +
-              (appState.graphicItems.length > 1
-                ? '<button type="button" data-g-remove="' + idx + '" class="px-2.5 py-2 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบ</button>'
-                : '') +
             '</div>' +
           '</div>' +
           (isMotion
