@@ -381,7 +381,7 @@
   <div id="mobile-drawer-backdrop" class="hidden fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-xs lg:hidden"></div>
 
   <!-- Sidebar -->
-  <aside id="app-sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[272px] max-w-[85vw] lg:w-64 2xl:w-72 shrink-0 bg-white/95 dark:bg-[#0B1224]/95 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800/80 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
+  <aside id="app-sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-[272px] max-w-[85vw] lg:w-[268px] 2xl:w-72 shrink-0 bg-white/95 dark:bg-[#0B1224]/95 backdrop-blur-xl border-r border-slate-200/80 dark:border-slate-800/80 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0">
     <div class="p-4 xl:p-5 space-y-5 xl:space-y-6 overflow-y-auto">
       <!-- Brand Header -->
       <div class="flex items-center justify-between gap-2">
@@ -405,22 +405,50 @@
       <nav class="space-y-1.5">
         <div class="px-3 text-xs font-bold uppercase tracking-wider text-slate-400">งานบริการสื่อดิจิทัล</div>
 
-        <button type="button" data-nav="requests" class="nav-item w-full flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
-          <span class="flex items-center gap-2.5 min-w-0">
+        <button type="button" data-nav="requests" class="nav-item w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
+          <span class="flex items-center gap-2 min-w-0">
             <i data-lucide="inbox" class="w-4 h-4 shrink-0"></i>
             <span id="nav-label-requests" class="truncate">รายการคำขอรับบริการ</span>
           </span>
-          <span id="badge-pending-review" class="hidden px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500 text-white">0</span>
+          <span id="badge-pending-review" class="hidden px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500 text-white shrink-0">0</span>
         </button>
 
-        <button type="button" data-nav="new-request" class="nav-item w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
+        <button type="button" data-nav="new-request" class="nav-item w-full text-left flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
           <i data-lucide="file-plus-2" class="w-4 h-4 shrink-0"></i>
-          <span>ยื่นคำขอรับบริการใหม่</span>
+          <span class="truncate">ยื่นคำขอรับบริการใหม่</span>
         </button>
 
-        <button type="button" data-nav="calendar" class="nav-item w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
+        <button type="button" data-nav="calendar" class="nav-item w-full text-left flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
           <i data-lucide="calendar-days" class="w-4 h-4 shrink-0"></i>
-          <span>ปฏิทินตารางงานทีม</span>
+          <span class="truncate">ปฏิทินตารางงานทีม</span>
+        </button>
+      </nav>
+
+      <!-- Supervisor / Admin Navigation -->
+      <nav id="supervisor-nav-group" class="hidden space-y-1.5 pt-3 border-t border-slate-200/80 dark:border-slate-800">
+        <div class="px-3 text-xs font-bold uppercase tracking-wider text-slate-400">บริหารจัดการ</div>
+
+        <button type="button" data-nav="analytics" class="nav-item w-full text-left flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
+          <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">Executive Dashboard</span>
+        </button>
+
+        <button type="button" data-nav="users" class="nav-item w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
+          <span class="flex items-center gap-2 min-w-0">
+            <i data-lucide="users" class="w-4 h-4 shrink-0"></i>
+            <span class="truncate">จัดการสมาชิก &amp; อนุมัติ</span>
+          </span>
+          <span id="badge-pending-users" class="hidden px-2 py-0.5 rounded-full text-xs font-bold bg-rose-600 text-white shrink-0">0</span>
+        </button>
+
+        <button type="button" data-nav="templates" class="nav-item w-full text-left flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
+          <i data-lucide="mail-check" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">แพทเทิร์นอีเมล (6 แบบ)</span>
+        </button>
+
+        <button type="button" data-nav="holidays" class="nav-item w-full text-left flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
+          <i data-lucide="calendar-off" class="w-4 h-4 shrink-0"></i>
+          <span class="truncate">จัดการวันหยุด &amp; ปิดรับงาน</span>
         </button>
       </nav>
 
