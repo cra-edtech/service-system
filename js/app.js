@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CRA EdTech — ลอจิกหลักหน้า Workspace (app.js v2607)
+ * CRA EdTech — ลอจิกหลักหน้า Workspace (app.js v2608)
  * งานเทคโนโลยีการศึกษา ราชวิทยาลัยจุฬาภรณ์ (ปีงบประมาณ พ.ศ. 2570)
  * ============================================================================
  */
@@ -29,142 +29,242 @@
   };
 
   // ==========================================================================
-  // 1. Role & Permission Helpers
+  // 2. Theme Toggle & Custom Popovers (Select Dropdown + Time Picker)
   // ==========================================================================
-  function getRole() {
-    return (appState.user && appState.user.System_Role) || 'user';
-  }
-  function isAdmin() { return getRole() === 'admin'; }
-  function isSupervisor() { return getRole() === 'supervisor'; }
-  function isStaff() { return getRole() === 'staff'; }
-  function isManagerOrAdmin() { return isAdmin() || isSupervisor(); }
-  function canManageRequest() { return isAdmin() || isSupervisor() || isStaff(); }
+  let activeCustomPopover = null;
+  let activePopoverAnchor = null;
 
-  function isSubtaskAssignedToMe(subtask) {
-    if (!appState.user || !subtask) return false;
-    const myId = String(appState.user.User_ID || '').trim();
-    const myEmail = String(appState.user.Email || '').trim().toLowerCase();
-    const assignees = Array.isArray(subtask.assignees) ? subtask.assignees : [];
-    return assignees.some(function (a) {
-      const sameId = a.userId && myId && String(a.userId) === myId;
-      const sameEmail = a.email && myEmail && String(a.email).toLowerCase() === myEmail;
-      return sameId || sameEmail;
+  function closeCustomPopover() {
+    if (activeCustomPopover) {
+      activeCustomPopover.remove();
+      activeCustomPopover = null;
+    }
+    activePopoverAnchor = null;
+  }
+
+  function positionPopoverNear(popover, anchor, minWidth) {
+    const rect = anchor.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const width = Math.max(rect.width, minWidth || 180);
+    const clampedWidth = Math.min(width, vw - 16);
+
+    popover.style.width = clampedWidth + 'px';
+    popover.style.left = Math.max(8, Math.min(rect.left, vw - clampedWidth - 8)) + 'px';
+
+    const popHeight = popover.offsetHeight || 260;
+    const spaceBelow = vh - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+
+    if (spaceBelow >= popHeight || spaceBelow >= spaceAbove) {
+      popover.style.top = Math.min(vh - popHeight - 8, rect.bottom + 6) + 'px';
+    } else {
+      popover.style.top = Math.max(8, rect.top - popHeight - 6) + 'px';
+    }
+  }
+
+  function openCustomSelectPopover(selectEl) {
+    if (!selectEl || selectEl.disabled) return;
+    if (activePopoverAnchor === selectEl && activeCustomPopover) {
+      closeCustomPopover();
+      return;
+    }
+    closeCustomPopover();
+
+    const pop = document.createElement('div');
+    pop.className = 'cra-custom-popover p-1.5 max-h-72 overflow-y-auto';
+    pop.setAttribute('role', 'listbox');
+
+    const buildOptionBtn = function (opt) {
+      const isSelected = opt.value === selectEl.value;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cra-select-option' + (isSelected ? ' selected' : '');
+      btn.disabled = Boolean(opt.disabled);
+      btn.innerHTML =
+        '<span class="truncate">' + window.CRA_UI.escapeHtml(opt.textContent || opt.label || '') + '</span>' +
+        (isSelected ? '<span class="text-blue-600 dark:text-blue-300 font-bold shrink-0">✓</span>' : '');
+      btn.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const prev = selectEl.value;
+        selectEl.value = opt.value;
+        closeCustomPopover();
+        if (prev !== opt.value) {
+          selectEl.dispatchEvent(new Event('input', { bubbles: true }));
+          selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+      return btn;
+    };
+
+    Array.from(selectEl.children).forEach(function (child) {
+      if (child.tagName === 'OPTGROUP') {
+        const grp = document.createElement('div');
+        grp.className = 'pt-2 pb-1 px-2.5 text-xs font-bold text-slate-400 dark:text-slate-500';
+        grp.textContent = child.label || '';
+        pop.appendChild(grp);
+        Array.from(child.children).forEach(function (opt) {
+          if (opt.tagName === 'OPTION') pop.appendChild(buildOptionBtn(opt));
+        });
+      } else if (child.tagName === 'OPTION') {
+        pop.appendChild(buildOptionBtn(child));
+      }
     });
-  }
 
-  function isRequestAssignedToMe(req) {
-    if (!req) return false;
-    return (req.Subtasks || []).some(isSubtaskAssignedToMe);
-  }
+    document.body.appendChild(pop);
+    positionPopoverNear(pop, selectEl, 200);
+    activeCustomPopover = pop;
+    activePopoverAnchor = selectEl;
 
-  function getVisibleRequestsForRole() {
-    const list = Array.isArray(appState.requests) ? appState.requests : [];
-    if (isManagerOrAdmin()) return list;
-    if (isStaff()) return list.filter(isRequestAssignedToMe);
-    return list;
-  }
-
-  function refreshIcons() {
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
-      window.lucide.createIcons();
+    const selectedBtn = pop.querySelector('.cra-select-option.selected');
+    if (selectedBtn && typeof selectedBtn.scrollIntoView === 'function') {
+      selectedBtn.scrollIntoView({ block: 'nearest' });
     }
   }
 
-  function escapeAttr(str) {
-    return window.CRA_UI.escapeHtml(str).replace(/`/g, '&#96;');
-  }
-
-  function formatSheetsTime(val, fallback) {
-    if (!val && val !== 0) return fallback || '';
-    const str = String(val).trim().replace(/^'/, '');
-    const hmMatch = str.match(/^(\d{1,2}):(\d{2})/);
-    if (hmMatch) return String(hmMatch[1]).padStart(2, '0') + ':' + hmMatch[2];
-    const isoTimeMatch = str.match(/T(\d{2}):(\d{2})/);
-    if (isoTimeMatch) return isoTimeMatch[1] + ':' + isoTimeMatch[2];
-    const d = new Date(str);
-    if (!isNaN(d.getTime())) {
-      const parts = new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false
-      }).formatToParts(d);
-      const hh = (parts.find(function (p) { return p.type === 'hour'; }) || {}).value || '00';
-      const mm = (parts.find(function (p) { return p.type === 'minute'; }) || {}).value || '00';
-      return hh + ':' + mm;
+  function openCustomTimePopover(inputEl) {
+    if (!inputEl || inputEl.disabled) return;
+    if (activePopoverAnchor === inputEl && activeCustomPopover) {
+      closeCustomPopover();
+      return;
     }
-    return str;
-  }
+    closeCustomPopover();
 
-  function formatSheetsDate(val) {
-    if (!val) return '';
-    const str = String(val).trim();
-    const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
-    if (isoMatch) return isoMatch[1];
-    const d = new Date(str);
-    if (!isNaN(d.getTime())) {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit'
-      }).formatToParts(d);
-      const y = (parts.find(function (p) { return p.type === 'year'; }) || {}).value || '';
-      const m = (parts.find(function (p) { return p.type === 'month'; }) || {}).value || '';
-      const day = (parts.find(function (p) { return p.type === 'day'; }) || {}).value || '';
-      if (y && m && day) return y + '-' + m + '-' + day;
-    }
-    return str;
-  }
+    const curParts = formatSheetsTime(inputEl.value, '09:00').split(':');
+    let selHour = curParts[0] || '09';
+    let selMin = curParts[1] || '00';
 
-  function formatDateDMY(val) {
-    const iso = formatSheetsDate(val);
-    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return val ? String(val) : '-';
-    const parts = iso.split('-');
-    return parts[2] + '/' + parts[1] + '/' + (Number(parts[0]) + 543);
-  }
+    const pop = document.createElement('div');
+    pop.className = 'cra-custom-popover p-3 space-y-2.5';
 
-  function initDatePickers() {
-    if (typeof window.flatpickr !== 'function') return;
-    document.querySelectorAll('.cra-date-picker').forEach(function (el) {
-      if (el._flatpickr) return;
-      window.flatpickr(el, {
-        locale: (window.flatpickr.l10ns && window.flatpickr.l10ns.th) ? 'th' : 'default',
-        dateFormat: 'Y-m-d',
-        altInput: true,
-        altFormat: 'd/m/Y',
-        altInputClass: el.className.replace('cra-date-picker', '').trim(),
-        allowInput: false,
-        disableMobile: true
+    const presets = ['08:30', '09:00', '12:00', '13:00', '16:00', '16:30'];
+    const hours = Array.from({ length: 24 }, function (_, i) { return String(i).padStart(2, '0'); });
+    const mins = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
+
+    const applyTime = function (h, m, shouldClose) {
+      selHour = h;
+      selMin = m;
+      const nextVal = h + ':' + m;
+      inputEl.value = nextVal;
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+      inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      if (shouldClose) {
+        closeCustomPopover();
+      } else {
+        pop.querySelectorAll('[data-tp-h]').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-tp-h') === selHour);
+        });
+        pop.querySelectorAll('[data-tp-m]').forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-tp-m') === selMin);
+        });
+      }
+    };
+
+    pop.innerHTML =
+      '<div class="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 px-1">' +
+        '<span>เลือกเวลา (24 ชม.)</span>' +
+        '<button type="button" data-tp-done class="text-blue-700 dark:text-blue-400 hover:underline">ตกลง</button>' +
+      '</div>' +
+      '<div class="grid grid-cols-2 gap-2 border-y border-slate-100 dark:border-slate-800 py-2">' +
+        '<div>' +
+          '<div class="text-center text-xs font-semibold text-slate-400 mb-1">ชั่วโมง</div>' +
+          '<div class="cra-time-col space-y-1 pr-1">' +
+            hours.map(function (h) {
+              return '<button type="button" data-tp-h="' + h + '" class="cra-time-cell' + (h === selHour ? ' active' : '') + '">' + h + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div>' +
+          '<div class="text-center text-xs font-semibold text-slate-400 mb-1">นาที</div>' +
+          '<div class="cra-time-col space-y-1 pr-1">' +
+            mins.map(function (m) {
+              return '<button type="button" data-tp-m="' + m + '" class="cra-time-cell' + (m === selMin ? ' active' : '') + '">' + m + '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="flex flex-wrap gap-1.5">' +
+        presets.map(function (p) {
+          return '<button type="button" data-tp-preset="' + p + '" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/60 hover:text-blue-700 dark:hover:text-blue-300 text-xs font-semibold transition">' + p + '</button>';
+        }).join('') +
+      '</div>';
+
+    pop.querySelectorAll('[data-tp-h]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        applyTime(btn.getAttribute('data-tp-h'), selMin, false);
       });
     });
+    pop.querySelectorAll('[data-tp-m]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        applyTime(selHour, btn.getAttribute('data-tp-m'), true);
+      });
+    });
+    pop.querySelectorAll('[data-tp-preset]').forEach(function (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const parts = btn.getAttribute('data-tp-preset').split(':');
+        applyTime(parts[0], parts[1], true);
+      });
+    });
+    pop.querySelector('[data-tp-done]')?.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      closeCustomPopover();
+    });
+
+    document.body.appendChild(pop);
+    positionPopoverNear(pop, inputEl, 250);
+    activeCustomPopover = pop;
+    activePopoverAnchor = inputEl;
+
+    const actH = pop.querySelector('[data-tp-h].active');
+    const actM = pop.querySelector('[data-tp-m].active');
+    if (actH && typeof actH.scrollIntoView === 'function') actH.scrollIntoView({ block: 'center' });
+    if (actM && typeof actM.scrollIntoView === 'function') actM.scrollIntoView({ block: 'center' });
   }
 
-  function setDateInputValue(id, isoDate) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const clean = formatSheetsDate(isoDate);
-    if (el._flatpickr) {
-      if (clean) el._flatpickr.setDate(clean, true, 'Y-m-d');
-      else el._flatpickr.clear();
-    } else {
-      el.value = clean || '';
-    }
+  function initCustomPopovers() {
+    // ครอบทุก select.cra-input ให้เปิด Custom Dropdown โทนสีเข้ากับเว็บและใช้ฟอนต์ Chulabhorn Likit
+    document.addEventListener('mousedown', function (e) {
+      const sel = e.target && e.target.closest ? e.target.closest('select.cra-input') : null;
+      if (sel && !sel.disabled) {
+        e.preventDefault();
+        sel.focus();
+        openCustomSelectPopover(sel);
+        return;
+      }
+      const timeInp = e.target && e.target.closest ? e.target.closest('.cra-time-picker') : null;
+      if (timeInp && !timeInp.disabled) {
+        e.preventDefault();
+        openCustomTimePopover(timeInp);
+        return;
+      }
+      if (activeCustomPopover && !activeCustomPopover.contains(e.target)) {
+        closeCustomPopover();
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && activeCustomPopover) {
+        closeCustomPopover();
+      }
+      const active = document.activeElement;
+      if (active && active.matches && active.matches('select.cra-input') && (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+        openCustomSelectPopover(active);
+      }
+    });
+
+    window.addEventListener('resize', closeCustomPopover);
+    window.addEventListener('scroll', function (e) {
+      if (activeCustomPopover && e.target !== activeCustomPopover && !activeCustomPopover.contains(e.target)) {
+        closeCustomPopover();
+      }
+    }, true);
   }
 
-  function getServiceKeyByName(name) {
-    const s = String(name || '');
-    if (s.indexOf('ถ่ายภาพนิ่ง') > -1) return 'photo';
-    if (s.indexOf('วิดีโอ') > -1) return 'video';
-    if (s.indexOf('กราฟิก') > -1) return 'graphic';
-    if (s.indexOf('ประชาสัมพันธ์') > -1) return 'pr';
-    if (s.indexOf('สตูดิโอ') > -1) return 'studio';
-    return '';
-  }
-
-  function isStudioOnlyRequest(req) {
-    if (!req) return false;
-    const arr = String(req.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-    return arr.length > 0 && arr.every(function (s) { return s.indexOf('สตูดิโอ') > -1; });
-  }
-
-  // ==========================================================================
-  // 2. Theme Toggle
-  // ==========================================================================
   function syncAppThemeButton() {
     const isDark = document.documentElement.classList.contains('dark');
     const sun = document.getElementById('app-theme-icon-sun');
@@ -196,6 +296,7 @@
     applyRolePermissionsToUi();
 
     try { initDatePickers(); } catch (e) { console.error('initDatePickers error:', e); }
+    try { initCustomPopovers(); } catch (e) { console.error('initCustomPopovers error:', e); }
     try { bindGlobalEvents(); } catch (e) { console.error('bindGlobalEvents error:', e); }
     try { initWizardServiceCards(); } catch (e) { console.error('initWizardServiceCards error:', e); }
     try { initGraphicItemsDefault(); } catch (e) { console.error('initGraphicItemsDefault error:', e); }
@@ -760,6 +861,12 @@
       const formatItemsHtml = (Array.isArray(details.video.formatItems) && details.video.formatItems.length)
         ? '<ul class="list-disc pl-5 space-y-1 pt-0.5">' +
             details.video.formatItems.map(function (fi) {
+              const isEduItem = String(fi.format || '').indexOf('สื่อการสอน') > -1;
+              if (isEduItem && details.video.eduLessons && details.video.eduMinutesPerLesson) {
+                const totalTxt = details.video.eduTotalText || formatMinutesToThaiDuration(Number(details.video.eduLessons) * Number(details.video.eduMinutesPerLesson));
+                return '<li><strong>' + window.CRA_UI.escapeHtml(fi.format || '-') + '</strong> — ' +
+                  window.CRA_UI.escapeHtml(details.video.eduLessons + ' บทเรียน × ' + details.video.eduMinutesPerLesson + ' นาที/บท (รวม ' + totalTxt + ')') + '</li>';
+              }
               const unit = String(fi.format || '').indexOf('ถ่ายทอดสด') > -1 ? 'รอบ' : 'ชิ้น';
               const qtyText = fi.quantity ? (fi.quantity + ' ' + unit) : '';
               const durText = fi.duration ? ('ความยาว/เวลา ' + fi.duration) : '';
@@ -779,6 +886,11 @@
         '<div class="p-4 rounded-xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200/70 dark:border-orange-800/60 text-sm leading-relaxed space-y-1.5">' +
           '<div class="text-[15px] font-bold text-orange-800 dark:text-orange-300">รายละเอียดงานวิดีโอและตัดต่อ (Video Production)</div>' +
           formatItemsHtml +
+          (details.video.eduLessons && details.video.eduMinutesPerLesson
+            ? '<div><strong>สรุประยะเวลาสื่อการสอน:</strong> ' +
+                window.CRA_UI.escapeHtml(details.video.eduLessons + ' บทเรียน × ' + details.video.eduMinutesPerLesson + ' นาที/บท = ' + (details.video.eduTotalText || formatMinutesToThaiDuration(Number(details.video.eduLessons) * Number(details.video.eduMinutesPerLesson)))) +
+              '</div>'
+            : '') +
           (details.video.eduLocation ? '<div><strong>สถานที่ถ่ายทำสื่อการสอน:</strong> ' + window.CRA_UI.escapeHtml(details.video.eduLocation) + '</div>' : '') +
           (details.video.aspectRatio ? '<div><strong>สัดส่วนภาพ:</strong> ' + window.CRA_UI.escapeHtml(details.video.aspectRatio) + '</div>' : '') +
           (details.video.editOption ? '<div><strong>การตัดต่อ:</strong> ' + window.CRA_UI.escapeHtml(details.video.editOption) + '</div>' : '') +
@@ -1518,11 +1630,17 @@
             '</div>' +
             '<div>' +
               '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาเริ่ม</label>' +
-              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="startTime" value="' + escapeAttr(sc.startTime || '09:00') + '" class="cra-input" />' +
+              '<div class="relative">' +
+                '<input type="text" readonly data-sc-idx="' + idx + '" data-sc-field="startTime" value="' + escapeAttr(sc.startTime || '09:00') + '" class="cra-input cra-time-picker pr-10 cursor-pointer" />' +
+                '<i data-lucide="clock" class="w-4 h-4 text-slate-500 dark:text-slate-300 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>' +
+              '</div>' +
             '</div>' +
             '<div>' +
               '<label class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาสิ้นสุด</label>' +
-              '<input type="time" data-sc-idx="' + idx + '" data-sc-field="endTime" value="' + escapeAttr(sc.endTime || '12:00') + '" class="cra-input" />' +
+              '<div class="relative">' +
+                '<input type="text" readonly data-sc-idx="' + idx + '" data-sc-field="endTime" value="' + escapeAttr(sc.endTime || '12:00') + '" class="cra-input cra-time-picker pr-10 cursor-pointer" />' +
+                '<i data-lucide="clock" class="w-4 h-4 text-slate-500 dark:text-slate-300 absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>' +
+              '</div>' +
             '</div>' +
           '</div>' +
           '<div data-sc-hint-idx="' + idx + '" class="hidden"></div>' +
@@ -1592,7 +1710,7 @@
         }
       };
       el.addEventListener('input', syncField);
-      if (el.type === 'time') el.addEventListener('change', syncField);
+      if (el.type === 'time' || el.classList.contains('cra-time-picker')) el.addEventListener('change', syncField);
     });
 
     listEl.querySelectorAll('[data-sc-remove]').forEach(function (btn) {
@@ -1604,128 +1722,6 @@
     });
 
     evaluateScheduleConflicts();
-  }
-
-  function evaluateScheduleConflicts() {
-    const alertEl = document.getElementById('schedule-conflict-alert');
-    const nextBtn = document.getElementById('btn-wizard-next-2');
-    const hasOnsite = appState.selectedServices.some(function (s) {
-      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
-    });
-
-    if (!hasOnsite) {
-      if (alertEl) { alertEl.classList.add('hidden'); alertEl.innerHTML = ''; }
-      if (nextBtn) nextBtn.disabled = false;
-      return { hasBlockingConflict: false, messages: [] };
-    }
-
-    const messages = [];
-
-    appState.eventSchedules.forEach(function (sc, idx) {
-      const hintEl = document.querySelector('[data-sc-hint-idx="' + idx + '"]');
-      if (!sc.date) {
-        if (hintEl) { hintEl.classList.add('hidden'); hintEl.innerHTML = ''; }
-        return;
-      }
-
-      const dayInfo = getDayAvailability(sc.date);
-      const overlapping = (appState.busySlots || []).filter(function (sl) {
-        return sl.date === sc.date && isTimeOverlapLocal(sc.startTime, sc.endTime, sl.startTime, sl.endTime);
-      });
-
-      let rowHasConflict = false;
-      const selfOverlap = appState.eventSchedules.some(function (other, oIdx) {
-        return oIdx !== idx && other.date && other.date === sc.date && isTimeOverlapLocal(sc.startTime, sc.endTime, other.startTime, other.endTime);
-      });
-      if (selfOverlap) {
-        rowHasConflict = true;
-        messages.push('วันจัดกิจกรรมที่ ' + (idx + 1) + ' (' + formatDateDMY(sc.date) + ' เวลา ' + sc.startTime + '-' + sc.endTime + ' น.) มีช่วงเวลาซ้ำซ้อนกับรายการอื่นในคำขอเดียวกัน');
-      }
-
-      if (overlapping.length > 0) {
-        rowHasConflict = true;
-        const firstHit = overlapping[0];
-        messages.push('คิวงานไม่ว่างในวันที่ ' + formatDateDMY(sc.date) + ' เวลา ' + firstHit.startTime + '-' + firstHit.endTime + ' น. (กรุณาเปลี่ยนช่วงเวลาหรือเลือกวันอื่น)');
-      }
-
-      if (hintEl) {
-        if (dayInfo.status === 'available') {
-          hintEl.classList.add('hidden');
-          hintEl.innerHTML = '';
-        } else {
-          const busyLabels = dayInfo.blockedRanges.map(function (b) { return b.label; }).join(', ');
-          let quickBtnHtml = '';
-          if (rowHasConflict && dayInfo.afternoonFree) {
-            quickBtnHtml = '<button type="button" data-quick-slot-idx="' + idx + '" data-quick-start="13:00" data-quick-end="16:00" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shrink-0">เลือกช่วงบ่ายแทน (13:00–16:00 น.)</button>';
-          } else if (rowHasConflict && dayInfo.morningFree) {
-            quickBtnHtml = '<button type="button" data-quick-slot-idx="' + idx + '" data-quick-start="09:00" data-quick-end="12:00" class="px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shrink-0">เลือกช่วงเช้าแทน (09:00–12:00 น.)</button>';
-          }
-
-          if (rowHasConflict) {
-            const availText = dayInfo.afternoonFree
-              ? 'แต่ช่วงบ่ายยังว่าง สามารถเลือกช่วงบ่ายได้'
-              : (dayInfo.morningFree ? 'แต่ช่วงเช้ายังว่าง สามารถเลือกช่วงเช้าได้' : 'วันนี้คิวเต็มแล้ว กรุณาเลือกวันอื่น');
-            hintEl.className = 'p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-xs sm:text-sm text-rose-800 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2';
-            hintEl.innerHTML =
-              '<div><strong>⚠️ ช่วงเวลา ' + window.CRA_UI.escapeHtml(busyLabels) + ' ไม่ว่าง</strong> — ' + window.CRA_UI.escapeHtml(availText) + '</div>' +
-              quickBtnHtml;
-          } else {
-            hintEl.className = 'p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm text-emerald-800 dark:text-emerald-200';
-            hintEl.innerHTML =
-              '<strong>✓ ช่วงเวลา ' + window.CRA_UI.escapeHtml((sc.startTime || '09:00') + '-' + (sc.endTime || '12:00') + ' น.') + ' ว่างสามารถจองได้</strong> ' +
-              '<span class="opacity-85">(หมายเหตุ: วันนี้ช่วง ' + window.CRA_UI.escapeHtml(busyLabels) + ' ไม่ว่าง)</span>';
-          }
-
-          hintEl.querySelectorAll('[data-quick-slot-idx]').forEach(function (qBtn) {
-            qBtn.addEventListener('click', function () {
-              const targetIdx = Number(qBtn.getAttribute('data-quick-slot-idx'));
-              const qs = qBtn.getAttribute('data-quick-start');
-              const qe = qBtn.getAttribute('data-quick-end');
-              if (appState.eventSchedules[targetIdx]) {
-                appState.eventSchedules[targetIdx].startTime = qs;
-                appState.eventSchedules[targetIdx].endTime = qe;
-                const sInp = document.querySelector('input[data-sc-idx="' + targetIdx + '"][data-sc-field="startTime"]');
-                const eInp = document.querySelector('input[data-sc-idx="' + targetIdx + '"][data-sc-field="endTime"]');
-                if (sInp) sInp.value = qs;
-                if (eInp) eInp.value = qe;
-                evaluateScheduleConflicts();
-              }
-            });
-          });
-        }
-      }
-    });
-
-    const hasConflict = messages.length > 0;
-    if (alertEl) {
-      alertEl.classList.toggle('hidden', !hasConflict);
-      alertEl.innerHTML = hasConflict
-        ? '<div class="font-bold text-rose-700 dark:text-rose-300">⛔ ไม่สามารถเลือกช่วงเวลานี้ได้ (คิวงานเต็ม / ล็อกปฏิทิน)</div>' +
-          '<ul class="list-disc pl-4 space-y-0.5">' + messages.map(function (m) { return '<li>' + window.CRA_UI.escapeHtml(m) + '</li>'; }).join('') + '</ul>'
-        : '';
-    }
-    if (nextBtn) nextBtn.disabled = hasConflict;
-    return { hasBlockingConflict: hasConflict, messages: messages };
-  }
-
-  function goToWizardStep(step) {
-    appState.activeWizardStep = step;
-    [1, 2, 3, 4].forEach(function (n) {
-      document.getElementById('wizard-panel-' + n)?.classList.toggle('hidden', n !== step);
-      const btn = document.querySelector('[data-wizard-step-btn="' + n + '"]');
-      if (btn) {
-        btn.classList.toggle('active', n === step);
-        btn.classList.toggle('completed', n < step);
-      }
-    });
-    const fill = document.getElementById('wizard-progress-fill');
-    if (fill) fill.style.width = ((step - 1) / 3 * 75) + '%';
-    const counter = document.getElementById('wizard-step-counter');
-    if (counter) counter.textContent = 'ขั้นตอนที่ ' + step + ' จาก 4';
-
-    if (step === 2) updateScheduleVisibility();
-    if (step === 3) renderServiceTabs();
-    if (step === 4) renderWizardReview();
     refreshIcons();
   }
 
@@ -1838,21 +1834,22 @@
           const nextChs = Object.keys(GRAPHIC_CATALOG[target.mediaType] || {});
           target.channel = nextChs[0] || '';
           const nextSizes = (GRAPHIC_CATALOG[target.mediaType] && GRAPHIC_CATALOG[target.mediaType][target.channel]) || [];
-          target.size = nextSizes[0] || '';
+          target.size = nextSizes[0] || 'ระบุขนาดเอง';
           if (target.mediaType.indexOf('เคลื่อนไหว') === -1) target.duration = '';
           renderGraphicItems();
-        } else if (f === 'channel') {
+          return;
+        }
+        if (f === 'channel') {
           target.channel = el.value;
           const nextSizes = (GRAPHIC_CATALOG[target.mediaType] && GRAPHIC_CATALOG[target.mediaType][target.channel]) || [];
-          target.size = nextSizes[0] || '';
+          target.size = nextSizes[0] || 'ระบุขนาดเอง';
           renderGraphicItems();
-        } else if (f === 'quantity') {
-          target.quantity = Math.max(1, Number(el.value || 1));
-        } else {
-          target[f] = el.value;
+          return;
         }
+        target[f] = f === 'quantity' ? Math.max(1, Number(el.value || 1)) : el.value;
       };
-      el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', handler);
+      el.addEventListener('change', handler);
+      el.addEventListener('input', handler);
     });
 
     listEl.querySelectorAll('[data-g-remove]').forEach(function (btn) {
@@ -1863,14 +1860,39 @@
     });
   }
 
+  function formatMinutesToThaiDuration(totalMins) {
+    const mins = Math.max(0, Math.round(Number(totalMins || 0)));
+    if (!mins) return '0 นาที';
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    if (hrs > 0 && rem > 0) return mins + ' นาที (' + hrs + ' ชม. ' + rem + ' นาที)';
+    if (hrs > 0) return mins + ' นาที (' + hrs + ' ชั่วโมง)';
+    return mins + ' นาที';
+  }
+
+  function updateVideoEduTotalDuration() {
+    const lessons = Number(document.getElementById('video-edu-lessons')?.value || 0);
+    const minsPerLesson = Number(document.getElementById('video-edu-mins-per-lesson')?.value || 0);
+    const displayEl = document.getElementById('video-edu-total-duration-display');
+    if (!displayEl) return;
+
+    if (lessons > 0 && minsPerLesson > 0) {
+      const total = lessons * minsPerLesson;
+      displayEl.textContent = formatMinutesToThaiDuration(total);
+    } else {
+      displayEl.textContent = 'กรอกจำนวนบทและเวลาต่อบท';
+    }
+  }
+
   function renderVideoFormatSpecs() {
     const wrap = document.getElementById('video-format-specs-wrap');
     const listEl = document.getElementById('video-format-specs-list');
     if (!wrap || !listEl) return;
 
-    const checkedFormats = Array.from(document.querySelectorAll('.video-format-cb:checked')).map(function (cb) {
-      return cb.value;
-    });
+    // รายการ "สื่อการสอน" มีกล่องกรอกจำนวนบทเรียน + คำนวณเวลารวมแยกเฉพาะแล้ว จึงไม่แสดงซ้ำในตารางนี้
+    const checkedFormats = Array.from(document.querySelectorAll('.video-format-cb:checked'))
+      .map(function (cb) { return cb.value; })
+      .filter(function (fmt) { return fmt.indexOf('สื่อการสอน') === -1; });
 
     wrap.classList.toggle('hidden', checkedFormats.length === 0);
     if (!checkedFormats.length) {
@@ -1933,7 +1955,22 @@
     }
     if (appState.selectedServices.some(function (s) { return s.indexOf('วิดีโอ') > -1; })) {
       const formats = Array.from(document.querySelectorAll('.video-format-cb:checked')).map(function (cb) { return cb.value; });
+      const hasEdu = formats.some(function (f) { return f.indexOf('สื่อการสอน') > -1; });
+      const eduLessons = hasEdu ? Math.max(0, Number(document.getElementById('video-edu-lessons')?.value || 0)) : 0;
+      const eduMinutesPerLesson = hasEdu ? Math.max(0, Number(document.getElementById('video-edu-mins-per-lesson')?.value || 0)) : 0;
+      const eduTotalMinutes = (eduLessons > 0 && eduMinutesPerLesson > 0) ? (eduLessons * eduMinutesPerLesson) : 0;
+      const eduTotalText = eduTotalMinutes > 0 ? formatMinutesToThaiDuration(eduTotalMinutes) : '';
+
       const formatItems = formats.map(function (fmt) {
+        if (fmt.indexOf('สื่อการสอน') > -1) {
+          return {
+            format: fmt,
+            quantity: eduLessons || 1,
+            duration: eduTotalMinutes > 0
+              ? ('บทละ ' + eduMinutesPerLesson + ' นาที (รวม ' + eduTotalText + ')')
+              : ''
+          };
+        }
         const spec = appState.videoFormatSpecs[fmt] || { quantity: 1, duration: '' };
         return {
           format: fmt,
@@ -1941,7 +1978,6 @@
           duration: String(spec.duration || '').trim()
         };
       });
-      const hasEdu = formats.some(function (f) { return f.indexOf('สื่อการสอน') > -1; });
       let eduLoc = '';
       if (hasEdu) {
         const chosenLoc = document.querySelector('input[name="video-edu-location"]:checked')?.value || '';
@@ -1955,6 +1991,10 @@
         formats: formats,
         format: formats.join(', '),
         formatItems: formatItems,
+        eduLessons: eduLessons || null,
+        eduMinutesPerLesson: eduMinutesPerLesson || null,
+        eduTotalMinutes: eduTotalMinutes || null,
+        eduTotalText: eduTotalText,
         eduLocation: eduLoc,
         aspectRatio: document.getElementById('video-aspect')?.value || '',
         editOption: (isEditOther && editOther) ? ('อื่น ๆ: ' + editOther) : editVal,
@@ -2050,6 +2090,11 @@
     document.getElementById('video-edu-location-box')?.classList.add('hidden');
     document.getElementById('video-edu-location-other')?.classList.add('hidden');
     document.getElementById('video-edit-other')?.classList.add('hidden');
+    const eduLessonsEl = document.getElementById('video-edu-lessons');
+    const eduMinsEl = document.getElementById('video-edu-mins-per-lesson');
+    if (eduLessonsEl) eduLessonsEl.value = '';
+    if (eduMinsEl) eduMinsEl.value = '';
+    updateVideoEduTotalDuration();
     appState.selectedServices = [];
     appState.activeServiceTab = '';
     appState.activeWizardStep = 1;
@@ -2274,7 +2319,20 @@
       });
     });
     document.getElementById('btn-wizard-prev-3')?.addEventListener('click', function () { goToWizardStep(2); });
-    document.getElementById('btn-wizard-next-3')?.addEventListener('click', function () { goToWizardStep(4); });
+    document.getElementById('btn-wizard-next-3')?.addEventListener('click', function () {
+      const hasVideo = appState.selectedServices.some(function (s) { return s.indexOf('วิดีโอ') > -1; });
+      const eduChecked = Boolean(document.getElementById('video-format-edu-cb')?.checked);
+      if (hasVideo && eduChecked) {
+        const lessons = Number(document.getElementById('video-edu-lessons')?.value || 0);
+        const minsPerLesson = Number(document.getElementById('video-edu-mins-per-lesson')?.value || 0);
+        if (lessons < 1 || minsPerLesson < 1) {
+          window.CRA_UI.showToast('กรุณาระบุจำนวนบทเรียนและความยาวต่อบทเรียน (นาที) สำหรับสื่อการสอนให้ครบถ้วน', 'warning');
+          document.getElementById(lessons < 1 ? 'video-edu-lessons' : 'video-edu-mins-per-lesson')?.focus();
+          return;
+        }
+      }
+      goToWizardStep(4);
+    });
     document.getElementById('btn-wizard-prev-4')?.addEventListener('click', function () { goToWizardStep(3); });
     document.getElementById('btn-add-graphic-item')?.addEventListener('click', function () {
       appState.graphicItems.push({
@@ -2294,7 +2352,10 @@
     });
     document.getElementById('video-format-edu-cb')?.addEventListener('change', function (e) {
       document.getElementById('video-edu-location-box')?.classList.toggle('hidden', !e.target.checked);
+      updateVideoEduTotalDuration();
     });
+    document.getElementById('video-edu-lessons')?.addEventListener('input', updateVideoEduTotalDuration);
+    document.getElementById('video-edu-mins-per-lesson')?.addEventListener('input', updateVideoEduTotalDuration);
     document.querySelectorAll('input[name="video-edu-location"]').forEach(function (radio) {
       radio.addEventListener('change', function () {
         const otherEl = document.getElementById('video-edu-location-other');
