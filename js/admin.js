@@ -198,7 +198,8 @@
     }
 
     const pipeline = { Pending_Review: 0, Need_More_Info: 0, In_Progress: 0, Completed: 0 };
-    const deptCounts = {};
+    // จัดกลุ่มจำนวนคำขอตามสังกัดหลัก และเก็บยอดย่อยแยกตามฝ่าย/งาน/หลักสูตร
+    const deptGroups = {};
     const serviceBreakdown = {};
     let completedCount = 0, onTimeCount = 0, totalDays = 0, urgentOrOverdue = 0;
 
@@ -227,7 +228,26 @@
           dept = latestUserDept;
         }
       }
-      deptCounts[dept] = (deptCounts[dept] || 0) + 1;
+      // แยกชื่อสังกัดหลักและฝ่าย/งาน/หลักสูตร พร้อมยุบช่องว่างซ้ำเพื่อลดการแตกแถวซ้ำซ้อน
+      const deptParts = dept.split(' - ');
+      const mainDept = (deptParts[0] || 'ไม่ระบุสังกัด').replace(/\s+/g, ' ').trim();
+      const rawSubDept = deptParts.length > 1 ? deptParts.slice(1).join(' - ') : '';
+      const subDept = rawSubDept.replace(/\s+/g, ' ').trim();
+      const subKey = subDept || '__UNSPECIFIED__';
+
+      if (!deptGroups[mainDept]) {
+        deptGroups[mainDept] = { dept: mainDept, count: 0, subMap: {} };
+      }
+      deptGroups[mainDept].count++;
+
+      if (!deptGroups[mainDept].subMap[subKey]) {
+        deptGroups[mainDept].subMap[subKey] = {
+          name: subDept || 'ยังไม่ระบุฝ่าย/งาน/หลักสูตร',
+          isUnspecified: !subDept,
+          count: 0
+        };
+      }
+      deptGroups[mainDept].subMap[subKey].count++;
 
       if (r.Status !== 'Completed' && r.Deadline) {
         const dlStr = String(r.Deadline).slice(0, 10);
@@ -271,9 +291,27 @@
       urgentOrOverdue: urgentOrOverdue
     };
 
-    const topDepts = Object.keys(deptCounts)
-      .map(function (d) { return { dept: d, count: deptCounts[d] }; })
-      .sort(function (a, b) { return b.count - a.count; })
+    // เรียงอันดับ Top 5 ตามยอดรวมของสังกัดหลัก และแตกยอดย่อยเรียงจากมากไปน้อย (ให้ยังไม่ระบุอยู่ล่างสุด)
+    const topDepts = Object.keys(deptGroups)
+      .map(function (mainName) {
+        const grp = deptGroups[mainName];
+        const subDepts = Object.keys(grp.subMap)
+          .map(function (k) { return grp.subMap[k]; })
+          .sort(function (a, b) {
+            if (a.isUnspecified !== b.isUnspecified) return a.isUnspecified ? 1 : -1;
+            if (b.count !== a.count) return b.count - a.count;
+            return String(a.name || '').localeCompare(String(b.name || ''), 'th');
+          });
+        return {
+          dept: grp.dept,
+          count: grp.count,
+          subDepts: subDepts
+        };
+      })
+      .sort(function (a, b) {
+        if (b.count !== a.count) return b.count - a.count;
+        return String(a.dept || '').localeCompare(String(b.dept || ''), 'th');
+      })
       .slice(0, 5);
 
     const allSurveys = Array.isArray(base.surveyRecords) ? base.surveyRecords : [];
@@ -675,29 +713,54 @@
 
     const maxCnt = Math.max(1, topDepts[0].count);
     el.innerHTML = topDepts.map(function (item, idx) {
+      // สัดส่วนของสังกัดหลักเทียบกับคำขอทั้งหมด
       const pct = total > 0 ? Math.round((item.count / total) * 100) : 0;
       const widthPct = Math.round((item.count / maxCnt) * 100);
-      const deptParts = String(item.dept || '').split(' - ');
-      const mainDept = deptParts[0] || item.dept;
-      const subDept = deptParts.length > 1 ? deptParts.slice(1).join(' - ') : '';
+      const subDepts = Array.isArray(item.subDepts) ? item.subDepts : [];
+
+      // แสดงรายการฝ่าย/งาน/หลักสูตรย่อยใต้สังกัดหลัก พร้อมแถบสัดส่วนเทียบกับยอดรวมของสังกัดนั้น
+      const subListHtml = subDepts.length
+        ? '<div class="mt-2 ml-3 sm:ml-7 pl-3 border-l-2 border-slate-200 dark:border-slate-700 space-y-1.5">' +
+            subDepts.map(function (sub) {
+              const subPct = item.count > 0 ? Math.round((sub.count / item.count) * 100) : 0;
+              const subBarWidth = Math.max(4, Math.round((sub.count / item.count) * 100));
+              const nameTone = sub.isUnspecified
+                ? 'text-slate-400 dark:text-slate-500 italic'
+                : 'text-slate-700 dark:text-slate-300 font-medium';
+              const barTone = sub.isUnspecified
+                ? 'bg-slate-300 dark:bg-slate-600'
+                : 'bg-sky-500 dark:bg-sky-400';
+
+              return (
+                '<div class="space-y-1">' +
+                  '<div class="flex items-center justify-between gap-2 text-[11px]">' +
+                    '<span class="min-w-0 truncate ' + nameTone + '" title="' + window.CRA_UI.escapeHtml(sub.name) + '">↳ ' + window.CRA_UI.escapeHtml(sub.name) + '</span>' +
+                    '<span class="shrink-0 whitespace-nowrap font-semibold text-slate-600 dark:text-slate-300">' +
+                      sub.count + ' งาน <span class="text-[10px] font-normal text-slate-400">(' + subPct + '%)</span>' +
+                    '</span>' +
+                  '</div>' +
+                  '<div class="w-full h-1.5 rounded-full bg-slate-200/70 dark:bg-slate-800 overflow-hidden">' +
+                    '<div class="h-full rounded-full ' + barTone + '" style="width:' + subBarWidth + '%"></div>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join('') +
+          '</div>'
+        : '';
 
       return (
-        '<div class="space-y-1.5">' +
+        '<div class="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/70 dark:border-slate-700/60 space-y-2">' +
           '<div class="flex items-start justify-between gap-2 text-xs">' +
             '<div class="flex items-start gap-2 min-w-0">' +
-              '<span class="w-5 h-5 mt-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[11px] flex items-center justify-center shrink-0">' + (idx + 1) + '</span>' +
-              '<div class="min-w-0 space-y-0.5">' +
-                '<div class="font-semibold text-slate-800 dark:text-slate-200 leading-snug">' + window.CRA_UI.escapeHtml(mainDept) + '</div>' +
-                (subDept
-                  ? '<div class="text-[11px] font-medium text-blue-700 dark:text-blue-300 leading-snug">↳ ' + window.CRA_UI.escapeHtml(subDept) + '</div>'
-                  : '<div class="text-[11px] text-slate-400 dark:text-slate-500 leading-snug">↳ ยังไม่ระบุฝ่าย/งาน/หลักสูตร</div>') +
-              '</div>' +
+              '<span class="w-5 h-5 mt-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] flex items-center justify-center shrink-0">' + (idx + 1) + '</span>' +
+              '<div class="font-bold text-slate-900 dark:text-white leading-snug break-words">' + window.CRA_UI.escapeHtml(item.dept) + '</div>' +
             '</div>' +
-            '<span class="font-bold text-blue-700 dark:text-blue-400 shrink-0">' + item.count + ' งาน <span class="text-[10px] font-normal text-slate-400">(' + pct + '%)</span></span>' +
+            '<span class="font-bold text-blue-700 dark:text-blue-400 shrink-0 whitespace-nowrap">รวม ' + item.count + ' งาน <span class="text-[10px] font-normal text-slate-400">(' + pct + '%)</span></span>' +
           '</div>' +
-          '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">' +
+          '<div class="w-full h-2 rounded-full bg-slate-200/80 dark:bg-slate-700/70 overflow-hidden">' +
             '<div class="h-full rounded-full bg-gradient-to-r from-blue-600 to-sky-400" style="width:' + widthPct + '%"></div>' +
           '</div>' +
+          subListHtml +
         '</div>'
       );
     }).join('');
