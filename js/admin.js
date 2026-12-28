@@ -59,7 +59,55 @@
   function getFiscalYearFromDate(dateStr) {
     const ym = getBangkokYearMonth(dateStr);
     if (!ym) return null;
-    return ym.year + 543;
+    // ปีงบประมาณราชการไทย: ต.ค. (10) - ธ.ค. (12) นับเป็นปีงบประมาณถัดไป
+    const fyCE = ym.month >= 10 ? (ym.year + 1) : ym.year;
+    return fyCE + 543;
+  }
+
+  function getCurrentFiscalYearBE() {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit'
+    }).formatToParts(now);
+    const y = Number((parts.find(function (p) { return p.type === 'year'; }) || {}).value || now.getFullYear());
+    const m = Number((parts.find(function (p) { return p.type === 'month'; }) || {}).value || (now.getMonth() + 1));
+    return (m >= 10 ? (y + 1) : y) + 543;
+  }
+
+  function matchesFiscalPeriod(dateStr, fyFilter, periodFilter) {
+    if (fyFilter === 'ALL' && periodFilter === 'ALL') return true;
+    const ym = getBangkokYearMonth(dateStr);
+    if (!ym) return false;
+    const fyBE = (ym.month >= 10 ? (ym.year + 1) : ym.year) + 543;
+
+    if (fyFilter !== 'ALL' && String(fyBE) !== String(fyFilter)) return false;
+    if (periodFilter === 'ALL') return true;
+    // ไตรมาสปีงบประมาณราชการ: Q1(ต.ค.-ธ.ค.), Q2(ม.ค.-มี.ค.), Q3(เม.ย.-มิ.ย.), Q4(ก.ค.-ก.ย.)
+    if (periodFilter === 'Q1') return ym.month >= 10 && ym.month <= 12;
+    if (periodFilter === 'Q2') return ym.month >= 1 && ym.month <= 3;
+    if (periodFilter === 'Q3') return ym.month >= 4 && ym.month <= 6;
+    if (periodFilter === 'Q4') return ym.month >= 7 && ym.month <= 9;
+    if (periodFilter.indexOf('M') === 0) {
+      return ym.month === Number(periodFilter.slice(1));
+    }
+    return true;
+  }
+
+  function formatFiscalYearLabel(yearBE) {
+    return 'ปีงบประมาณ ' + yearBE;
+  }
+
+  function buildAvailableFiscalYears(yearsSet) {
+    const sortedDataYears = Array.from(yearsSet)
+      .filter(function (y) { return Number.isFinite(y) && y > 2500; })
+      .sort(function (a, b) { return b - a; });
+
+    if (!sortedDataYears.length) {
+      return [getCurrentFiscalYearBE()];
+    }
+    // แสดงเฉพาะปีงบประมาณที่มีข้อมูลจริง และจำกัดย้อนหลังได้สูงสุด 3 ปีจากปีล่าสุดที่มีข้อมูล
+    const maxFY = sortedDataYears[0];
+    return sortedDataYears.filter(function (y) { return y >= (maxFY - 3); });
   }
 
   function matchesFiscalPeriod(dateStr, fyFilter, periodFilter) {
@@ -111,25 +159,25 @@
     const fySel = document.getElementById('analytics-filter-fy');
     if (!fySel) return;
     const prevVal = fySel.value || 'ALL';
-    const now = new Date();
-    const currentYearBE = now.getFullYear() + 543;
-    const years = new Set([currentYearBE, currentYearBE - 1, currentYearBE - 2]);
+    const years = new Set();
 
-    const allReqs = (window.CRA_APP && window.CRA_APP.getState().requests) || [];
+    const allReqs = ((window.CRA_APP && window.CRA_APP.getState().requests) || []).filter(function (r) {
+      return r.Status !== 'Cancelled';
+    });
     allReqs.forEach(function (r) {
       const y1 = getFiscalYearFromDate(getRequestWorkDate(r));
-      const y2 = getFiscalYearFromDate(r.Deadline);
       if (y1) years.add(y1);
-      if (y2) years.add(y2);
     });
 
-    const sorted = Array.from(years).sort(function (a, b) { return b - a; });
-    fySel.innerHTML = '<option value="ALL">ทุกปี (พ.ศ.)</option>' + sorted.map(function (y) {
+    const sorted = buildAvailableFiscalYears(years);
+    fySel.innerHTML = '<option value="ALL">ทุกปีงบประมาณ</option>' + sorted.map(function (y) {
       return '<option value="' + y + '">' + formatFiscalYearLabel(y) + '</option>';
     }).join('');
 
     if (prevVal === 'ALL' || sorted.indexOf(Number(prevVal)) > -1) {
       fySel.value = prevVal;
+    } else {
+      fySel.value = 'ALL';
     }
   }
 
@@ -237,90 +285,90 @@
     const filteredSurveys = isFiltered
       ? allSurveys.filter(function (sv) {
           if (!matchesFiscalPeriod(sv.submittedAt, fyF, periodF)) return false;
-          if (!matchesServiceFilter(sv.services, svcF)) return false;
-          return true;
-        })
-      : allSurveys;
+  function renderSmartInsights(vm) {
+    const el = document.getElementById('analytics-smart-insights');
+    if (!el || !vm) return;
 
-    let kpi = base.kpi;
-    let staffSatisfaction = base.staffSatisfaction || [];
-    let recentComments = base.recentAnonymousComments || [];
-    let futureNeeds = base.futureNeeds || [];
+    const fySel = document.getElementById('analytics-filter-fy');
+    const periodSel = document.getElementById('analytics-filter-period');
+    const fyLabel = fySel && fySel.selectedIndex >= 0 ? fySel.options[fySel.selectedIndex].text : 'ทุกปีงบประมาณ';
+    const periodLabel = periodSel && periodSel.selectedIndex >= 0 ? periodSel.options[periodSel.selectedIndex].text : 'ทั้งปีงบประมาณ';
 
-    if (isFiltered) {
-      let sSp = 0, sQ = 0, sSv = 0, sOv = 0, npsSum = 0, npsCnt = 0;
-      const stMap = {};
-      filteredSurveys.forEach(function (sv) {
-        sSp += Number(sv.scoreSpeed || 0);
-        sQ += Number(sv.scoreQuality || 0);
-        sSv += Number(sv.scoreService || 0);
-        sOv += Number(sv.scoreOverall || 0);
-        if (sv.npsScore !== null && sv.npsScore !== undefined && !isNaN(Number(sv.npsScore))) {
-          npsSum += Number(sv.npsScore);
-          npsCnt++;
-        }
-        (sv.staffRatings || []).forEach(function (sr) {
-          if (sr.notContacted) return;
-          const k = String(sr.staffId || sr.staffName || '').trim();
-          if (!k) return;
-          if (!stMap[k]) stMap[k] = { staffName: sr.staffName || k, count: 0, totalAvg: 0, tags: {} };
-          if (Number(sr.avgScore || 0) > 0) {
-            stMap[k].count++;
-            stMap[k].totalAvg += Number(sr.avgScore);
-          }
-          (sr.tags || []).forEach(function (t) { stMap[k].tags[t] = (stMap[k].tags[t] || 0) + 1; });
-        });
-      });
-      const sc = filteredSurveys.length;
-      kpi = {
-        totalRequests: filteredReqs.length,
-        completedRequests: completedCount,
-        onTimeRate: completedCount > 0 ? Math.round((onTimeCount / completedCount) * 100) : 100,
-        avgTurnaroundDays: completedCount > 0 ? Number((totalDays / completedCount).toFixed(1)) : 0,
-        surveyCount: sc,
-        avgSatisfaction: sc > 0 ? Number((sOv / sc).toFixed(2)) : 0,
-        avgNps: npsCnt > 0 ? Number((npsSum / npsCnt).toFixed(1)) : null,
-        satisfactionBreakdown: {
-          speed: sc > 0 ? Number((sSp / sc).toFixed(2)) : 0,
-          quality: sc > 0 ? Number((sQ / sc).toFixed(2)) : 0,
-          service: sc > 0 ? Number((sSv / sc).toFixed(2)) : 0,
-          overall: sc > 0 ? Number((sOv / sc).toFixed(2)) : 0
-        }
-      };
-      staffSatisfaction = Object.keys(stMap).map(function (k) {
-        const it = stMap[k];
-        return {
-          staffName: it.staffName,
-          ratingCount: it.count,
-          avgScore: it.count > 0 ? Number((it.totalAvg / it.count).toFixed(2)) : 0,
-          topTags: Object.keys(it.tags).sort(function (a, b) { return it.tags[b] - it.tags[a]; }).slice(0, 3)
-        };
-      });
-      recentComments = filteredSurveys.slice(0, 10);
-      futureNeeds = filteredSurveys.map(function (sv) { return sv.futureNeed; }).filter(Boolean).slice(0, 5);
+    // 1. สถานะคิวและงานเร่งด่วน
+    const pendingCnt = Number((vm.alerts && vm.alerts.pendingReview) || 0);
+    const urgentCnt = Number((vm.alerts && vm.alerts.urgentOrOverdue) || 0);
+    const queueInsight = (pendingCnt > 0 || urgentCnt > 0)
+      ? 'มีงานรอคัดกรอง ' + pendingCnt + ' งาน และใกล้ครบกำหนด/เกินกำหนด ' + urgentCnt + ' งาน'
+      : 'คิวงานคล่องตัว ไม่มีงานรอคัดกรองหรือใกล้เกินกำหนด';
+
+    // 2. บริการที่มีคำขอสูงสุด
+    const svcEntries = Object.keys(vm.serviceBreakdown || {}).map(function (k) {
+      return { name: k, count: Number(vm.serviceBreakdown[k] || 0) };
+    }).sort(function (a, b) { return b.count - a.count; });
+    const totalSvc = svcEntries.reduce(function (acc, it) { return acc + it.count; }, 0);
+    const topSvcInsight = svcEntries.length && totalSvc > 0
+      ? svcEntries[0].name + ' (' + svcEntries[0].count + ' งาน • ' + Math.round((svcEntries[0].count / totalSvc) * 100) + '%)'
+      : 'ยังไม่มีข้อมูลบริการในช่วงที่เลือก';
+
+    // 3. สมดุลภาระงานทีม
+    const activeTeam = (vm.teamWorkload || []).slice().sort(function (a, b) {
+      return Number(b.activeSubtasks || 0) - Number(a.activeSubtasks || 0);
+    });
+    let workloadInsight = 'ยังไม่มีงานย่อยที่กำลังดำเนินการ';
+    if (activeTeam.length) {
+      const busiest = activeTeam[0];
+      const lightest = activeTeam[activeTeam.length - 1];
+      if (Number(busiest.activeSubtasks || 0) > 0) {
+        workloadInsight = 'งานค้างมากสุด: ' + busiest.name + ' (' + busiest.activeSubtasks + ' งานย่อย)' +
+          (activeTeam.length > 1 && busiest.userId !== lightest.userId
+            ? ' • ว่างสุด: ' + lightest.name + ' (' + (lightest.activeSubtasks || 0) + ')'
+            : '');
+      }
     }
 
-    const workloadList = isFiltered
-      ? Object.keys(workloadMap).map(function (k) { return workloadMap[k]; })
-      : (base.teamWorkload || []);
+    // 4. ประสิทธิภาพและคุณภาพ
+    const kpi = vm.kpi || {};
+    const onTime = Number(kpi.onTimeRate || 0);
+    const sat = Number(kpi.avgSatisfaction || 0);
+    const qualityInsight = 'ส่งมอบตรงเวลา ' + onTime + '%' +
+      (Number(kpi.surveyCount || 0) > 0 ? ' • พึงพอใจเฉลี่ย ' + sat + '/5 (' + kpi.surveyCount + ' ประเมิน)' : ' • รอผลประเมินเพิ่มเติม');
 
-    return {
-      alerts: isFiltered ? filteredAlerts : base.alerts,
-      kpi: kpi,
-      pipeline: pipeline,
-      totalActive: filteredReqs.length,
-      topDepts: topDepts,
-      teamWorkload: workloadList,
-      staffSatisfaction: staffSatisfaction,
-      recentAnonymousComments: recentComments,
-      futureNeeds: futureNeeds,
-      serviceBreakdown: isFiltered ? serviceBreakdown : (base.serviceBreakdown || serviceBreakdown)
-    };
+    const cards = [
+      { icon: 'radar', label: 'โฟกัสเร่งด่วน', text: queueInsight, accent: (pendingCnt > 0 || urgentCnt > 0) ? 'text-amber-300' : 'text-emerald-300' },
+      { icon: 'trending-up', label: 'บริการยอดนิยมอันดับ 1', text: topSvcInsight, accent: 'text-sky-300' },
+      { icon: 'users-round', label: 'สมดุลภาระงานทีม', text: workloadInsight, accent: 'text-orange-300' },
+      { icon: 'award', label: 'ประสิทธิภาพการส่งมอบ', text: qualityInsight, accent: onTime >= 90 ? 'text-emerald-300' : 'text-rose-300' }
+    ];
+
+    el.innerHTML =
+      '<div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-white/10">' +
+        '<div class="flex items-center gap-2">' +
+          '<span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-500/25 text-blue-200"><i data-lucide="sparkles" class="w-4 h-4"></i></span>' +
+          '<span class="text-sm font-bold tracking-wide text-white">Smart Executive Summary</span>' +
+        '</div>' +
+        '<span class="px-3 py-1 rounded-full bg-white/10 text-xs font-medium text-blue-100">' +
+          window.CRA_UI.escapeHtml(fyLabel + ' • ' + periodLabel) +
+        '</span>' +
+      '</div>' +
+      '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' +
+        cards.map(function (c) {
+          return (
+            '<div class="p-3.5 rounded-xl bg-white/8 border border-white/10 space-y-1">' +
+              '<div class="flex items-center gap-1.5 text-xs font-semibold ' + c.accent + '">' +
+                '<i data-lucide="' + c.icon + '" class="w-3.5 h-3.5 shrink-0"></i>' +
+                '<span>' + c.label + '</span>' +
+              '</div>' +
+              '<div class="text-xs sm:text-[13px] text-slate-100 leading-relaxed">' + window.CRA_UI.escapeHtml(c.text) + '</div>' +
+            '</div>'
+          );
+        }).join('') +
+      '</div>';
   }
 
   function renderDashboardAll() {
     if (!adminState.analytics) return;
     const vm = computeDashboardViewModel();
+    renderSmartInsights(vm);
     renderAnalyticsAlerts(vm.alerts);
     renderAnalyticsKpis(vm.kpi);
     renderPipelineCard(vm.pipeline, vm.totalActive);
@@ -907,14 +955,13 @@
     const staffSel = document.getElementById('filter-survey-staff');
 
     if (fySel) {
-      const nowYearBE = new Date().getFullYear() + 543;
-      const years = new Set([nowYearBE, nowYearBE - 1, nowYearBE - 2]);
+      const years = new Set();
       records.forEach(function (r) {
         const y = getFiscalYearFromDate(r.submittedAt);
         if (y) years.add(y);
       });
-      const sorted = Array.from(years).sort(function (a, b) { return b - a; });
-      fySel.innerHTML = '<option value="ALL">ทุกปี (พ.ศ.)</option>' + sorted.map(function (y) {
+      const sorted = buildAvailableFiscalYears(years);
+      fySel.innerHTML = '<option value="ALL">ทุกปีงบประมาณ</option>' + sorted.map(function (y) {
         return '<option value="' + y + '">' + formatFiscalYearLabel(y) + '</option>';
       }).join('');
       const dashFy = document.getElementById('analytics-filter-fy')?.value || 'ALL';
