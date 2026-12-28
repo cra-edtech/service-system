@@ -12,6 +12,7 @@
 
   const adminState = {
     analytics: null,
+    systemFeedback: null,
     users: [],
     templates: [],
     holidays: [],
@@ -1532,6 +1533,523 @@
   }
 
   // ==========================================================================
+  // 1.6 SYSTEM EVALUATION REPORT MODAL (PDPA Safe — x̄, SD, Top Issues & CSV)
+  // ==========================================================================
+  const SYSFB_CORE_DIMS = [
+    { key: 'qEase', label: '1. ความง่ายในการใช้งาน (Ease of Use)' },
+    { key: 'qAuth', label: '2. ความสะดวกของการเข้าสู่ระบบ (Authentication)' },
+    { key: 'qUI', label: '3. ความสวยงามและความสบายตา (UI & Readability)' },
+    { key: 'qSpeed', label: '4. ความรวดเร็วและเสถียรภาพ (Performance)' },
+    { key: 'qNotif', label: '5. การแจ้งเตือนและการติดตามงาน (Notifications)' },
+    { key: 'qImpact', label: '6. ความคุ้มค่าเมื่อเทียบกับวิธีเดิม (Work Impact)' }
+  ];
+
+  function calcMeanAndSD(values) {
+    const nums = (values || [])
+      .map(function (v) { return Number(v); })
+      .filter(function (v) { return !isNaN(v) && v > 0; });
+    const n = nums.length;
+    if (!n) return { n: 0, mean: 0, sd: 0 };
+    const mean = nums.reduce(function (a, b) { return a + b; }, 0) / n;
+    let sd = 0;
+    if (n > 1) {
+      const variance = nums.reduce(function (acc, x) {
+        return acc + Math.pow(x - mean, 2);
+      }, 0) / (n - 1);
+      sd = Math.sqrt(variance);
+    }
+    return {
+      n: n,
+      mean: Number(mean.toFixed(2)),
+      sd: Number(sd.toFixed(2))
+    };
+  }
+
+  function interpretScore5Level(mean) {
+    const m = Number(mean || 0);
+    if (!m) return { label: '-', cls: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' };
+    if (m >= 4.50) return { label: 'มากที่สุด', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' };
+    if (m >= 3.50) return { label: 'มาก', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' };
+    if (m >= 2.50) return { label: 'ปานกลาง', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' };
+    if (m >= 1.50) return { label: 'น้อย', cls: 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' };
+    return { label: 'น้อยที่สุด', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' };
+  }
+
+  function getSysFbRoleLabel(role) {
+    const map = {
+      admin: 'ผู้ดูแลระบบ',
+      supervisor: 'หัวหน้างาน',
+      staff: 'เจ้าหน้าที่ทีมงาน',
+      user: 'ผู้ขอรับบริการ'
+    };
+    return map[role] || role || 'ผู้ใช้งาน';
+  }
+
+  function getDemoSystemFeedbackRecords() {
+    const nowIso = new Date().toISOString();
+    return [
+      {
+        feedbackId: 'SYS-0001', phase: 'Launch-2570', feedbackType: 'Rating',
+        userRole: 'user', mainDept: 'สำนักงานราชวิทยาลัยจุฬาภรณ์',
+        deviceType: 'คอมพิวเตอร์ / โน้ตบุ๊ก', usageFrequency: 'ใช้ 2–5 ครั้ง',
+        qEase: 5, qAuth: 5, qUI: 5, qSpeed: 4, qNotif: 5, qImpact: 5,
+        roleScores: [
+          { key: 'u_form', label: 'ขั้นตอนการยื่นคำขอและกติกาเงื่อนไข', score: 5 },
+          { key: 'u_cal', label: 'ปฏิทินตรวจสอบคิวว่างและวันหยุด', score: 5 },
+          { key: 'u_track', label: 'การติดตามสถานะและรับผลงาน', score: 5 }
+        ],
+        overallScore: 5, readinessLevel: 'พร้อมใช้งานจริงได้ทันที',
+        issueTags: ['ไม่พบปัญหา ใช้งานได้ราบรื่น'],
+        favoriteFeature: 'ปฏิทินเช็กวันว่างชัดเจน ไม่ต้องทักถามซ้ำ',
+        suggestion: 'อยากให้มีคู่มือสั้น ๆ หน้าแรกสำหรับผู้ใช้ใหม่',
+        submittedAt: nowIso
+      },
+      {
+        feedbackId: 'SYS-0002', phase: 'Launch-2570', feedbackType: 'Rating',
+        userRole: 'staff', mainDept: 'สำนักงานราชวิทยาลัยจุฬาภรณ์',
+        deviceType: 'ใช้งานทั้งสองแบบ', usageFrequency: 'ใช้งานเป็นประจำ',
+        qEase: 5, qAuth: 4, qUI: 5, qSpeed: 4, qNotif: 4, qImpact: 5,
+        roleScores: [
+          { key: 's_clarity', label: 'การมองเห็นงานที่ได้รับมอบหมาย', score: 5 },
+          { key: 's_deliver', label: 'การอัปเดตสถานะและส่งมอบผลงาน', score: 5 },
+          { key: 's_cal', label: 'ปฏิทินทีมและการซิงก์ Outlook', score: 4 }
+        ],
+        overallScore: 5, readinessLevel: 'พร้อมใช้งานจริงได้ทันที',
+        issueTags: ['อีเมล OTP / อีเมลแจ้งเตือนเข้าช้า (เกิน 2 นาที) หรือลง Junk Mail'],
+        favoriteFeature: 'เห็นบรีฟงานย่อยและกำหนดส่งครบในหน้าเดียว',
+        suggestion: '',
+        submittedAt: nowIso
+      },
+      {
+        feedbackId: 'SYS-0003', phase: 'Launch-2570', feedbackType: 'Rating',
+        userRole: 'supervisor', mainDept: 'สำนักงานราชวิทยาลัยจุฬาภรณ์',
+        deviceType: 'คอมพิวเตอร์ / โน้ตบุ๊ก', usageFrequency: 'ใช้งานเป็นประจำ',
+        qEase: 5, qAuth: 5, qUI: 5, qSpeed: 5, qNotif: 5, qImpact: 5,
+        roleScores: [
+          { key: 'm_assign', label: 'การคัดกรองและมอบหมายงานย่อย', score: 5 },
+          { key: 'm_queue', label: 'การควบคุมคิวและกำหนดส่ง', score: 5 },
+          { key: 'm_dash', label: 'Executive Dashboard และรายงาน', score: 5 }
+        ],
+        overallScore: 5, readinessLevel: 'พร้อมใช้งานจริงได้ทันที',
+        issueTags: ['ไม่พบปัญหา ใช้งานได้ราบรื่น'],
+        favoriteFeature: 'Executive Dashboard และรายงานแบบประเมิน PDPA Safe',
+        suggestion: '',
+        submittedAt: nowIso
+      }
+    ];
+  }
+
+  async function loadSystemFeedbackReport(forceReload) {
+    if (!forceReload && adminState.systemFeedback) {
+      populateSystemFeedbackFilters();
+      renderSystemFeedbackReport();
+      return;
+    }
+
+    const kpiEl = document.getElementById('sysfb-report-kpi-row');
+    if (kpiEl) {
+      kpiEl.innerHTML = '<div class="col-span-full p-6 text-center text-xs text-slate-400">กำลังโหลดข้อมูลผลประเมินการใช้งานระบบ...</div>';
+    }
+
+    try {
+      let res;
+      if (window.CRA_API && typeof window.CRA_API.isDemoMode === 'function' && window.CRA_API.isDemoMode()) {
+        res = {
+          success: true,
+          active: true,
+          currentPhase: 'Launch-2570',
+          records: getDemoSystemFeedbackRecords()
+        };
+      } else {
+        res = await window.CRA_API.request('getSystemFeedbackReport', {}, true);
+      }
+
+      if (!res || !res.success) {
+        window.CRA_UI.showToast((res && res.error) || 'โหลดรายงานผลประเมินระบบไม่สำเร็จ', 'error');
+        return;
+      }
+
+      adminState.systemFeedback = {
+        active: Boolean(res.active),
+        currentPhase: String(res.currentPhase || 'Launch-2570'),
+        records: Array.isArray(res.records) ? res.records : []
+      };
+
+      const statusBadge = document.getElementById('sysfb-report-status-badge');
+      if (statusBadge) {
+        statusBadge.textContent = adminState.systemFeedback.active
+          ? 'เปิดรับผลประเมิน (' + adminState.systemFeedback.currentPhase + ')'
+          : 'ปิดรับผลประเมินชั่วคราว';
+        statusBadge.className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold ' + (
+          adminState.systemFeedback.active
+            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+            : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+        );
+      }
+
+      populateSystemFeedbackFilters();
+      renderSystemFeedbackReport();
+    } catch (err) {
+      window.CRA_UI.showToast('เกิดข้อผิดพลาดในการโหลดรายงานผลประเมินระบบ', 'error');
+    }
+  }
+
+  function populateSystemFeedbackFilters() {
+    const sf = adminState.systemFeedback;
+    const phaseSel = document.getElementById('filter-sysfb-phase');
+    if (!sf || !phaseSel) return;
+
+    const prev = phaseSel.value || 'ALL';
+    const phases = new Set();
+    if (sf.currentPhase) phases.add(sf.currentPhase);
+    (sf.records || []).forEach(function (r) {
+      if (r.phase) phases.add(String(r.phase).trim());
+    });
+
+    const sortedPhases = Array.from(phases);
+    phaseSel.innerHTML = '<option value="ALL">ทุกรอบการประเมิน (Phase)</option>' + sortedPhases.map(function (p) {
+      return '<option value="' + window.CRA_UI.escapeHtml(p) + '">รอบ ' + window.CRA_UI.escapeHtml(p) + '</option>';
+    }).join('');
+
+    if (prev !== 'ALL' && sortedPhases.indexOf(prev) > -1) {
+      phaseSel.value = prev;
+    } else {
+      phaseSel.value = 'ALL';
+    }
+  }
+
+  function getFilteredSystemFeedbackRecords() {
+    const all = (adminState.systemFeedback && Array.isArray(adminState.systemFeedback.records))
+      ? adminState.systemFeedback.records
+      : [];
+    const phaseF = document.getElementById('filter-sysfb-phase')?.value || 'ALL';
+    const roleF = document.getElementById('filter-sysfb-role')?.value || 'ALL';
+    const typeF = document.getElementById('filter-sysfb-type')?.value || 'ALL';
+
+    return all.filter(function (r) {
+      if (phaseF !== 'ALL' && String(r.phase || '') !== phaseF) return false;
+      if (roleF === 'user' && r.userRole !== 'user') return false;
+      if (roleF === 'staff' && r.userRole !== 'staff') return false;
+      if (roleF === 'supervisor_admin' && r.userRole !== 'supervisor' && r.userRole !== 'admin') return false;
+      if (typeF !== 'ALL' && String(r.feedbackType || 'Rating') !== typeF) return false;
+      return true;
+    });
+  }
+
+  function openSystemFeedbackReportModal() {
+    document.getElementById('system-feedback-report-modal')?.classList.remove('hidden');
+    loadSystemFeedbackReport(true);
+    refreshIcons();
+  }
+
+  function renderSystemFeedbackReport() {
+    const records = getFilteredSystemFeedbackRecords();
+    const ratingRows = records.filter(function (r) { return String(r.feedbackType || 'Rating') === 'Rating'; });
+    const followupRows = records.filter(function (r) { return String(r.feedbackType || '') === 'Issue_Followup'; });
+
+    const sumEl = document.getElementById('sysfb-report-filter-summary');
+    if (sumEl) {
+      sumEl.textContent = 'ทั้งหมด ' + records.length + ' รายการ (ประเมินคะแนน ' + ratingRows.length + ' • แจ้งปัญหาเพิ่ม ' + followupRows.length + ')';
+    }
+
+    // 1. KPI Cards
+    const roleCounts = { user: 0, staff: 0, manager: 0 };
+    ratingRows.forEach(function (r) {
+      if (r.userRole === 'staff') roleCounts.staff++;
+      else if (r.userRole === 'supervisor' || r.userRole === 'admin') roleCounts.manager++;
+      else roleCounts.user++;
+    });
+
+    const overallStats = calcMeanAndSD(ratingRows.map(function (r) { return r.overallScore; }));
+    const overallLevel = interpretScore5Level(overallStats.mean);
+
+    const allCoreValues = [];
+    ratingRows.forEach(function (r) {
+      SYSFB_CORE_DIMS.forEach(function (d) {
+        if (Number(r[d.key] || 0) > 0) allCoreValues.push(Number(r[d.key]));
+      });
+    });
+    const coreAllStats = calcMeanAndSD(allCoreValues);
+    const coreAllLevel = interpretScore5Level(coreAllStats.mean);
+
+    const readyNow = ratingRows.filter(function (r) { return String(r.readinessLevel || '').indexOf('พร้อมใช้งานจริง') > -1; }).length;
+    const readyMinor = ratingRows.filter(function (r) { return String(r.readinessLevel || '').indexOf('ควรปรับปรุงบางจุด') > -1; }).length;
+    const readyNot = ratingRows.filter(function (r) { return String(r.readinessLevel || '').indexOf('ยังไม่พร้อม') > -1; }).length;
+    const readyNowPct = ratingRows.length > 0 ? Math.round((readyNow / ratingRows.length) * 100) : 0;
+
+    const kpiEl = document.getElementById('sysfb-report-kpi-row');
+    if (kpiEl) {
+      kpiEl.innerHTML =
+        '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-1">' +
+          '<div class="text-xs text-slate-500">ผู้ร่วมประเมินระบบ (n)</div>' +
+          '<div class="text-2xl font-bold text-blue-700 dark:text-blue-400">' + ratingRows.length + ' <span class="text-xs font-normal text-slate-500">คน</span></div>' +
+          '<div class="text-[11px] text-slate-500">ผู้รับบริการ ' + roleCounts.user + ' • จนท. ' + roleCounts.staff + ' • หัวหน้า ' + roleCounts.manager + '</div>' +
+        '</div>' +
+        '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-1">' +
+          '<div class="flex items-center justify-between gap-1">' +
+            '<span class="text-xs text-slate-500">ความพึงพอใจโดยรวม</span>' +
+            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + overallLevel.cls + '">' + overallLevel.label + '</span>' +
+          '</div>' +
+          '<div class="text-2xl font-bold text-amber-500">' + (overallStats.n ? overallStats.mean.toFixed(2) : '-') + ' <span class="text-xs font-normal text-slate-500">/ 5.00</span></div>' +
+          '<div class="text-[11px] text-slate-500">SD = ' + (overallStats.n ? overallStats.sd.toFixed(2) : '-') + '</div>' +
+        '</div>' +
+        '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-1">' +
+          '<div class="flex items-center justify-between gap-1">' +
+            '<span class="text-xs text-slate-500">ค่าเฉลี่ยรวม 6 มิติ</span>' +
+            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + coreAllLevel.cls + '">' + coreAllLevel.label + '</span>' +
+          '</div>' +
+          '<div class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">' + (coreAllStats.n ? coreAllStats.mean.toFixed(2) : '-') + ' <span class="text-xs font-normal text-slate-500">/ 5.00</span></div>' +
+          '<div class="text-[11px] text-slate-500">SD = ' + (coreAllStats.n ? coreAllStats.sd.toFixed(2) : '-') + '</div>' +
+        '</div>' +
+        '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-1">' +
+          '<div class="text-xs text-slate-500">ความพร้อมใช้งานจริงทันที</div>' +
+          '<div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400">' + (ratingRows.length ? readyNowPct + '%' : '-') + '</div>' +
+          '<div class="text-[11px] text-slate-500">แจ้งปัญหาเพิ่มเติม ' + followupRows.length + ' รายการ</div>' +
+        '</div>';
+    }
+
+    // 2. ตารางสถิติ 6 มิติหลัก
+    const coreEl = document.getElementById('sysfb-report-core-table');
+    if (coreEl) {
+      if (!ratingRows.length) {
+        coreEl.innerHTML = '<p class="text-xs text-slate-400 py-2">ยังไม่มีข้อมูลคะแนนประเมินระบบในช่วงที่เลือก</p>';
+      } else {
+        coreEl.innerHTML = SYSFB_CORE_DIMS.map(function (d) {
+          const st = calcMeanAndSD(ratingRows.map(function (r) { return r[d.key]; }));
+          const lv = interpretScore5Level(st.mean);
+          const pct = Math.round((st.mean / 5) * 100);
+          return (
+            '<div class="p-3 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 space-y-1.5">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
+                '<span class="font-semibold text-slate-800 dark:text-slate-100">' + window.CRA_UI.escapeHtml(d.label) + '</span>' +
+                '<div class="flex items-center gap-2 shrink-0">' +
+                  '<span class="font-bold text-blue-700 dark:text-blue-300">x̄ = ' + st.mean.toFixed(2) + '</span>' +
+                  '<span class="text-slate-400">SD = ' + st.sd.toFixed(2) + '</span>' +
+                  '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + lv.cls + '">' + lv.label + '</span>' +
+                '</div>' +
+              '</div>' +
+              '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">' +
+                '<div class="h-full rounded-full bg-gradient-to-r from-blue-600 to-sky-400" style="width:' + pct + '%"></div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+    }
+
+    // 3. คะแนนเฉพาะบทบาท (Role-Specific)
+    const roleEl = document.getElementById('sysfb-report-role-scores');
+    if (roleEl) {
+      const grouped = { user: {}, staff: {}, manager: {} };
+      ratingRows.forEach(function (r) {
+        const gKey = r.userRole === 'staff'
+          ? 'staff'
+          : ((r.userRole === 'supervisor' || r.userRole === 'admin') ? 'manager' : 'user');
+        (Array.isArray(r.roleScores) ? r.roleScores : []).forEach(function (rs) {
+          if (!rs || !rs.label || !Number(rs.score)) return;
+          const qKey = rs.key || rs.label;
+          if (!grouped[gKey][qKey]) {
+            grouped[gKey][qKey] = { label: rs.label, scores: [] };
+          }
+          grouped[gKey][qKey].scores.push(Number(rs.score));
+        });
+      });
+
+      const groupMeta = [
+        { key: 'user', title: 'ผู้ขอรับบริการ (User)', badge: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
+        { key: 'staff', title: 'เจ้าหน้าที่ทีมงาน (Staff)', badge: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
+        { key: 'manager', title: 'หัวหน้างาน / ผู้ดูแลระบบ', badge: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' }
+      ];
+
+      const blocks = groupMeta.map(function (gm) {
+        const qList = Object.keys(grouped[gm.key]).map(function (k) { return grouped[gm.key][k]; });
+        if (!qList.length) return '';
+        return (
+          '<div class="p-3 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 space-y-2">' +
+            '<span class="inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold ' + gm.badge + '">' + gm.title + '</span>' +
+            '<div class="space-y-1.5">' +
+              qList.map(function (q) {
+                const st = calcMeanAndSD(q.scores);
+                const lv = interpretScore5Level(st.mean);
+                return (
+                  '<div class="flex items-center justify-between gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-700/60 first:border-t-0 first:pt-0">' +
+                    '<span class="text-slate-700 dark:text-slate-200 truncate">' + window.CRA_UI.escapeHtml(q.label) + '</span>' +
+                    '<span class="shrink-0 font-bold text-slate-900 dark:text-white">' +
+                      st.mean.toFixed(2) + ' <span class="text-[11px] font-normal text-slate-400">(SD ' + st.sd.toFixed(2) + ' • ' + lv.label + ')</span>' +
+                    '</span>' +
+                  '</div>'
+                );
+              }).join('') +
+            '</div>' +
+          '</div>'
+        );
+      }).filter(Boolean);
+
+      roleEl.innerHTML = blocks.length
+        ? blocks.join('')
+        : '<p class="text-xs text-slate-400">ยังไม่มีคะแนนคำถามเฉพาะบทบาทในช่วงที่เลือก</p>';
+    }
+
+    // 4. ความพร้อมใช้งาน & อุปกรณ์
+    const readyBox = document.getElementById('sysfb-report-readiness-box');
+    if (readyBox) {
+      if (!ratingRows.length) {
+        readyBox.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูล</p>';
+      } else {
+        const deviceMap = {};
+        ratingRows.forEach(function (r) {
+          const dv = String(r.deviceType || 'ไม่ระบุ').trim();
+          deviceMap[dv] = (deviceMap[dv] || 0) + 1;
+        });
+        const readyItems = [
+          { label: 'พร้อมใช้งานจริงได้ทันที', count: readyNow, cls: 'bg-emerald-500' },
+          { label: 'ใช้งานได้ แต่ควรปรับปรุงบางจุด', count: readyMinor, cls: 'bg-amber-400' },
+          { label: 'ยังไม่พร้อม ต้องปรับแก้หลายจุด', count: readyNot, cls: 'bg-rose-500' }
+        ];
+        readyBox.innerHTML =
+          readyItems.map(function (it) {
+            const pct = Math.round((it.count / ratingRows.length) * 100);
+            return (
+              '<div class="space-y-1 text-xs">' +
+                '<div class="flex justify-between">' +
+                  '<span class="text-slate-700 dark:text-slate-200">' + it.label + '</span>' +
+                  '<span class="font-bold text-slate-900 dark:text-white">' + it.count + ' คน (' + pct + '%)</span>' +
+                '</div>' +
+                '<div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">' +
+                  '<div class="h-full rounded-full ' + it.cls + '" style="width:' + pct + '%"></div>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('') +
+          '<div class="flex flex-wrap gap-1.5 pt-2">' +
+            Object.keys(deviceMap).map(function (dv) {
+              return '<span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-medium text-slate-600 dark:text-slate-300">' +
+                window.CRA_UI.escapeHtml(dv) + ': <strong>' + deviceMap[dv] + '</strong>' +
+              '</span>';
+            }).join('') +
+          '</div>';
+      }
+    }
+
+    // 5. Top ปัญหาที่พบ (นับจากทั้ง Rating และ Issue_Followup)
+    const issuesBox = document.getElementById('sysfb-report-issues-box');
+    if (issuesBox) {
+      const tagMap = {};
+      records.forEach(function (r) {
+        (Array.isArray(r.issueTags) ? r.issueTags : []).forEach(function (t) {
+          const clean = String(t || '').trim();
+          if (clean) tagMap[clean] = (tagMap[clean] || 0) + 1;
+        });
+      });
+      const sortedTags = Object.keys(tagMap).sort(function (a, b) { return tagMap[b] - tagMap[a]; });
+      if (!sortedTags.length) {
+        issuesBox.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีการเลือกแท็กปัญหา</p>';
+      } else {
+        issuesBox.innerHTML = sortedTags.map(function (tag) {
+          const isOk = tag.indexOf('ไม่พบปัญหา') === 0;
+          const badgeCls = isOk
+            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+            : 'bg-orange-50 dark:bg-orange-950/40 border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-200';
+          return (
+            '<div class="px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 ' + badgeCls + '">' +
+              '<span class="font-medium">' + window.CRA_UI.escapeHtml(tag) + '</span>' +
+              '<span class="font-bold shrink-0">' + tagMap[tag] + ' ครั้ง</span>' +
+            '</div>'
+          );
+        }).join('');
+      }
+    }
+
+    // 6. รายการข้อเสนอแนะแบบไม่ระบุตัวตน
+    const commentsEl = document.getElementById('sysfb-report-comments-list');
+    if (commentsEl) {
+      const textRows = records.filter(function (r) {
+        const hasIssueTag = (r.issueTags || []).some(function (t) { return String(t).indexOf('ไม่พบปัญหา') !== 0; });
+        return isMeaningfulText(r.favoriteFeature) || isMeaningfulText(r.suggestion) || (r.feedbackType === 'Issue_Followup' && hasIssueTag);
+      });
+
+      if (!textRows.length) {
+        commentsEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อความข้อเสนอแนะหรือการแจ้งปัญหาเพิ่มเติมในช่วงที่เลือก</p>';
+      } else {
+        commentsEl.innerHTML = textRows.map(function (r) {
+          const isFollowup = r.feedbackType === 'Issue_Followup';
+          const typeBadge = isFollowup
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">แจ้งปัญหาเพิ่มเติม</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">ประเมินระบบ ★ ' + (r.overallScore || '-') + '/5</span>';
+          const tagsLine = (r.issueTags || []).filter(function (t) { return String(t).indexOf('ไม่พบปัญหา') !== 0; });
+
+          return (
+            '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-xs space-y-1.5">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex flex-wrap items-center gap-1.5">' +
+                  typeBadge +
+                  '<span class="font-bold text-slate-800 dark:text-slate-100">' + window.CRA_UI.escapeHtml(getSysFbRoleLabel(r.userRole)) + '</span>' +
+                  '<span class="text-slate-400">• ' + window.CRA_UI.escapeHtml(r.mainDept || 'ไม่ระบุสังกัด') + '</span>' +
+                '</div>' +
+                '<span class="text-[11px] text-slate-400">' + window.CRA_UI.formatThaiDate(r.submittedAt) + '</span>' +
+              '</div>' +
+              (tagsLine.length
+                ? '<div class="flex flex-wrap gap-1">' + tagsLine.map(function (t) {
+                    return '<span class="px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 text-[10px] font-medium">' + window.CRA_UI.escapeHtml(t) + '</span>';
+                  }).join('') + '</div>'
+                : '') +
+              (isMeaningfulText(r.favoriteFeature)
+                ? '<div><strong class="text-emerald-700 dark:text-emerald-400">สิ่งที่ชื่นชอบ:</strong> ' + window.CRA_UI.escapeHtml(r.favoriteFeature) + '</div>'
+                : '') +
+              (isMeaningfulText(r.suggestion)
+                ? '<div class="whitespace-pre-line"><strong class="text-slate-700 dark:text-slate-200">ข้อเสนอแนะ / ปัญหาที่พบ:</strong> ' + window.CRA_UI.escapeHtml(r.suggestion) + '</div>'
+                : '') +
+            '</div>'
+          );
+        }).join('');
+      }
+    }
+  }
+
+  function exportSystemFeedbackCsv() {
+    const records = getFilteredSystemFeedbackRecords();
+    if (!records.length) {
+      window.CRA_UI.showToast('ไม่มีข้อมูลผลประเมินระบบสำหรับส่งออก', 'warning');
+      return;
+    }
+    const headers = [
+      'รหัสประเมิน', 'รอบประเมิน (Phase)', 'ประเภท', 'บทบาท', 'สังกัดหลัก',
+      'อุปกรณ์ที่ใช้', 'ความถี่การใช้งาน',
+      '1.ความง่าย', '2.การเข้าสู่ระบบ', '3.UI/ความสบายตา', '4.ความเร็ว/เสถียรภาพ', '5.การแจ้งเตือน', '6.ความคุ้มค่า',
+      'คะแนนรวม (ดาว)', 'ความพร้อมใช้งานจริง', 'คะแนนเฉพาะบทบาท', 'แท็กปัญหาที่พบ',
+      'สิ่งที่ชื่นชอบ', 'ข้อเสนอแนะ/ปัญหาเพิ่มเติม', 'วันที่ส่ง'
+    ];
+    const csvCell = function (v) {
+      const s = String(v === null || v === undefined ? '' : v).replace(/"/g, '""');
+      return '"' + s + '"';
+    };
+    const lines = records.map(function (r) {
+      const roleScoreStr = (Array.isArray(r.roleScores) ? r.roleScores : [])
+        .map(function (rs) { return (rs.label || rs.key) + '=' + rs.score; })
+        .join(' | ');
+      return [
+        r.feedbackId, r.phase, r.feedbackType, getSysFbRoleLabel(r.userRole), r.mainDept,
+        r.deviceType, r.usageFrequency,
+        r.qEase || '', r.qAuth || '', r.qUI || '', r.qSpeed || '', r.qNotif || '', r.qImpact || '',
+        r.overallScore || '', r.readinessLevel, roleScoreStr,
+        (r.issueTags || []).join('; '),
+        r.favoriteFeature, r.suggestion, r.submittedAt
+      ].map(csvCell).join(',');
+    });
+    const csvContent = '\uFEFF' + headers.map(csvCell).join(',') + '\r\n' + lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'CRA-EdTech-System-Feedback-PDPA-' + new Date().toISOString().slice(0, 10) + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    window.CRA_UI.showToast('ส่งออกรายงานผลประเมินระบบ (CSV) เรียบร้อยแล้ว', 'success');
+  }
+
+  // ==========================================================================
   // 2. USER MANAGEMENT & PENDING APPROVALS
   // ==========================================================================
   async function refreshPendingUsersBadge() {
@@ -1894,6 +2412,14 @@
     document.getElementById('btn-open-survey-report')?.addEventListener('click', openSurveyReportModal);
     document.getElementById('btn-open-survey-report-top')?.addEventListener('click', openSurveyReportModal);
     document.getElementById('btn-export-survey-csv')?.addEventListener('click', exportSurveysCsv);
+    document.getElementById('btn-open-sysfb-report-top')?.addEventListener('click', openSystemFeedbackReportModal);
+    document.getElementById('btn-refresh-sysfb-report')?.addEventListener('click', function () {
+      loadSystemFeedbackReport(true);
+    });
+    document.getElementById('btn-export-sysfb-csv')?.addEventListener('click', exportSystemFeedbackCsv);
+    ['filter-sysfb-phase', 'filter-sysfb-role', 'filter-sysfb-type'].forEach(function (id) {
+      document.getElementById(id)?.addEventListener('change', renderSystemFeedbackReport);
+    });
     ['filter-survey-fy', 'filter-survey-period', 'filter-survey-service'].forEach(function (id) {
       document.getElementById(id)?.addEventListener('change', function () {
         syncSurveyStaffFilterOptions(true);
@@ -2014,6 +2540,7 @@
     loadUsersView: loadUsersView,
     loadTemplatesView: loadTemplatesView,
     loadHolidaysView: loadHolidaysView,
+    openSystemFeedbackReportModal: openSystemFeedbackReportModal,
     refreshPendingUsersBadge: refreshPendingUsersBadge
   };
 })(window);
