@@ -196,16 +196,16 @@
       font-weight: 700;
     }
     .cra-time-col {
-      max-height: 216px;
+      max-height: 176px;
       overflow-y: auto;
       scrollbar-width: thin;
     }
     .cra-time-cell {
       width: 100%;
-      padding: 0.42rem 0.5rem;
-      border-radius: 0.6rem;
+      padding: 0.28rem 0.4rem;
+      border-radius: 0.5rem;
       text-align: center;
-      font-size: 0.95rem;
+      font-size: 0.82rem;
       font-weight: 600;
       color: #1E293B;
       transition: background-color 0.12s ease, color 0.12s ease;
@@ -1201,7 +1201,7 @@
         </div>
         <input id="edit-user-email" type="email" class="cra-input" />
         <select id="edit-user-dept" class="cra-input"></select>
-        <input id="edit-user-subdept" type="text" placeholder="ฝ่าย / งาน หรือ หลักสูตร (พิมพ์เพิ่มเติมได้)" class="cra-input" />
+        <input id="edit-user-subdept" type="text" required placeholder="ฝ่าย / งาน หรือ หลักสูตร *" class="cra-input" />
         <div class="grid grid-cols-2 gap-3">
           <select id="edit-user-role" class="cra-input">
             <option value="user">ผู้รับบริการ (user)</option>
@@ -1288,7 +1288,7 @@
   <!-- Scripts -->
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
-  <script src="js/admin.js?v=2610"></script>
-  <script src="js/app.js?v=2610"></script>
+  <script src="js/admin.js?v=2611"></script>
+  <script src="js/app.js?v=2611"></script>
 </body>
 </html>
