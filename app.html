@@ -436,6 +436,11 @@
           <i data-lucide="mail-check" class="w-4 h-4 shrink-0"></i>
           <span>แพทเทิร์นอีเมล (6 แบบ)</span>
         </button>
+
+        <button type="button" data-nav="holidays" class="nav-item w-full flex items-center gap-2.5 px-3.5 py-3 rounded-xl text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition">
+          <i data-lucide="calendar-off" class="w-4 h-4 shrink-0"></i>
+          <span>จัดการวันหยุด &amp; ปิดรับงาน</span>
+        </button>
       </nav>
 
       <!-- Demo Switcher -->
@@ -1039,6 +1044,88 @@
         </div>
         <div id="email-templates-container" class="space-y-4"></div>
       </section>
+
+      <!-- VIEW 8: ADMIN HOLIDAYS & BLOCKED DATES -->
+      <section id="view-holidays" class="hidden space-y-5">
+        <!-- นำเข้าวันหยุดราชการประจำปี -->
+        <div class="bento-card p-5 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-rose-50/80 via-white to-amber-50/70 dark:from-rose-950/30 dark:via-slate-900 dark:to-amber-950/20">
+          <div class="space-y-1">
+            <h2 class="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <i data-lucide="calendar-off" class="w-5 h-5 text-rose-600 dark:text-rose-400"></i>
+              <span>จัดการวันหยุดราชการและวันปิดรับงานเฉพาะกิจ</span>
+            </h2>
+            <p class="text-sm text-slate-600 dark:text-slate-300">วันที่บันทึกไว้ในหน้านี้จะถูกล็อกเป็นสีแดงบนปฏิทินคำขอทันที ผู้ขอรับบริการจะไม่สามารถเลือกจองวันดังกล่าวได้</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="holiday-import-year" class="cra-input !w-auto !py-2 !text-sm">
+              <option value="2569">พ.ศ. 2569 (ค.ศ. 2026)</option>
+              <option value="2570" selected>พ.ศ. 2570 (ค.ศ. 2027)</option>
+            </select>
+            <button type="button" id="btn-import-thai-holidays" class="btn-cra-primary px-4 py-2.5 text-sm inline-flex items-center gap-1.5">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>นำเข้าวันหยุดราชการ</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ฟอร์มเพิ่มวันหยุด / วันปิดรับงานเฉพาะกิจ -->
+        <form id="add-holiday-form" class="bento-card p-5 space-y-4">
+          <div class="text-base font-bold text-slate-900 dark:text-white">เพิ่มวันหยุด / วันปิดรับงานเฉพาะกิจ</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3.5 items-end">
+            <div class="lg:col-span-3">
+              <label for="holiday-start-date" class="block text-sm font-semibold mb-1.5">วันที่เริ่ม *</label>
+              <input id="holiday-start-date" type="text" autocomplete="off" placeholder="วว/ดด/ปปปป" class="cra-input cra-date-picker" required />
+            </div>
+            <div class="lg:col-span-3">
+              <label for="holiday-end-date" class="block text-sm font-semibold mb-1.5">วันที่สิ้นสุด <span class="text-slate-400 font-normal">(ถ้าหลายวัน)</span></label>
+              <input id="holiday-end-date" type="text" autocomplete="off" placeholder="เว้นว่างหากปิดวันเดียว" class="cra-input cra-date-picker" />
+            </div>
+            <div class="lg:col-span-2">
+              <label for="holiday-category" class="block text-sm font-semibold mb-1.5">ประเภท</label>
+              <select id="holiday-category" class="cra-input">
+                <option value="ปิดรับงานเฉพาะกิจ">ปิดรับงานเฉพาะกิจ</option>
+                <option value="วันหยุดราชการ">วันหยุดราชการ</option>
+              </select>
+            </div>
+            <div class="lg:col-span-4">
+              <label for="holiday-title" class="block text-sm font-semibold mb-1.5">ชื่อวันหยุด / เหตุผล *</label>
+              <input id="holiday-title" type="text" placeholder="เช่น ประชุมสัมมนาหน่วยงาน, ออกกองใหญ่ทั้งทีม" class="cra-input" required />
+            </div>
+          </div>
+          <div class="flex justify-end">
+            <button type="submit" id="btn-save-holiday" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 transition">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>เพิ่มวันปิดรับงาน</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- ตารางรายการวันหยุดทั้งหมด -->
+        <div class="bento-card overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="font-bold text-base text-slate-900 dark:text-white">
+              รายการวันหยุด / วันปิดรับงานที่ล็อกไว้ (<span id="holidays-count-text">0</span> วัน)
+            </div>
+            <select id="filter-holiday-year" class="cra-input !w-auto !py-2 !text-sm">
+              <option value="ALL">ทุกปี พ.ศ.</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                <tr>
+                  <th class="py-3.5 px-4">วันที่</th>
+                  <th class="py-3.5 px-4">ชื่อวันหยุด / เหตุผล</th>
+                  <th class="py-3.5 px-4">ประเภท</th>
+                  <th class="py-3.5 px-4">บันทึกโดย</th>
+                  <th class="py-3.5 px-4 text-right">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="holidays-table-body" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="px-6 py-4 text-center text-sm text-slate-500 dark:text-slate-400 border-t border-slate-200/70 dark:border-slate-800/70">
@@ -1291,7 +1378,7 @@
   <!-- Scripts -->
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
-  <script src="js/admin.js?v=2613"></script>
-  <script src="js/app.js?v=2613"></script>
+  <script src="js/admin.js?v=2615"></script>
+  <script src="js/app.js?v=2614"></script>
 </body>
 </html>
