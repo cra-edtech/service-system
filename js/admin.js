@@ -732,6 +732,109 @@
         }
       });
     }
+
+    if (svcLegEl) {
+      if (!labels.length) {
+        svcLegEl.innerHTML = '<p class="text-xs text-slate-400 text-center">ยังไม่มีข้อมูลบริการในช่วงที่เลือก</p>';
+      } else {
+        svcLegEl.innerHTML = labels.map(function (lb, idx) {
+          const val = values[idx] || 0;
+          const pct = totalSvc > 0 ? Math.round((val / totalSvc) * 100) : 0;
+          const color = palette[idx % palette.length];
+          return (
+            '<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs">' +
+              '<div class="flex items-center gap-2 min-w-0">' +
+                '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:' + color + '"></span>' +
+                '<span class="font-medium text-slate-700 dark:text-slate-200 truncate">' + window.CRA_UI.escapeHtml(lb) + '</span>' +
+              '</div>' +
+              '<div class="shrink-0 font-bold text-slate-900 dark:text-white">' + val + ' <span class="font-normal text-slate-400">(' + pct + '%)</span></div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+    }
+
+    const monthlyCanvas = document.getElementById('chart-monthly-trends');
+    if (monthlyCanvas) {
+      if (adminState.monthlyChart) adminState.monthlyChart.destroy();
+
+      const sortedTeam = (analytics.teamWorkload || []).slice().sort(function (a, b) {
+        const totA = Number(a.activeSubtasks || 0) + Number(a.completedSubtasks || 0);
+        const totB = Number(b.activeSubtasks || 0) + Number(b.completedSubtasks || 0);
+        return totB - totA;
+      });
+
+      const staffLabels = sortedTeam.length ? sortedTeam.map(function (s) { return s.name || '-'; }) : ['ยังไม่มีข้อมูล'];
+      const activeData = sortedTeam.length ? sortedTeam.map(function (s) { return Number(s.activeSubtasks || 0); }) : [0];
+      const doneData = sortedTeam.length ? sortedTeam.map(function (s) { return Number(s.completedSubtasks || 0); }) : [0];
+
+      adminState.monthlyChart = new window.Chart(monthlyCanvas, {
+        type: 'bar',
+        data: {
+          labels: staffLabels,
+          datasets: [
+            {
+              label: 'กำลังทำ (งานย่อย)',
+              data: activeData,
+              backgroundColor: '#F97316',
+              borderRadius: 6,
+              barThickness: 22
+            },
+            {
+              label: 'เสร็จแล้ว (งานย่อย)',
+              data: doneData,
+              backgroundColor: '#10B981',
+              borderRadius: 6,
+              barThickness: 22
+            }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              stacked: true,
+              beginAtZero: true,
+              ticks: { stepSize: 1, color: textColor, font: { family: chartFontFamily, size: 12 } },
+              grid: { color: gridColor }
+            },
+            y: {
+              stacked: true,
+              ticks: { color: textColor, font: { family: chartFontFamily, size: 13, weight: '600' } },
+              grid: { display: false }
+            }
+          },
+          plugins: {
+            legend: {
+              display: true,
+              position: 'top',
+              align: 'end',
+              labels: {
+                color: textColor,
+                usePointStyle: true,
+                boxWidth: 10,
+                font: { family: chartFontFamily, size: 12 }
+              }
+            },
+            tooltip: {
+              mode: 'index',
+              intersect: false,
+              titleFont: { family: chartFontFamily, size: 13, weight: '700' },
+              bodyFont: { family: chartFontFamily, size: 13 },
+              footerFont: { family: chartFontFamily, size: 12, weight: '600' },
+              callbacks: {
+                footer: function (items) {
+                  const sum = items.reduce(function (acc, it) { return acc + Number(it.parsed.x || 0); }, 0);
+                  return 'รวมงานที่ได้รับมอบหมาย: ' + sum + ' งานย่อย';
+                }
+              }
+            }
+          }
+        }
+      });
+    }
   }
 
   function exportRequestsCsv() {
@@ -794,51 +897,45 @@
     });
   }
 
-        options: {
-          indexAxis: 'y',
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            x: {
-              stacked: true,
-              beginAtZero: true,
-              ticks: { stepSize: 1, color: textColor, font: { family: chartFontFamily, size: 12 } },
-              grid: { color: gridColor }
-            },
-            y: {
-              stacked: true,
-              ticks: { color: textColor, font: { family: chartFontFamily, size: 13, weight: '600' } },
-              grid: { display: false }
-            }
-          },
-          plugins: {
-            legend: {
-              display: true,
-              position: 'top',
-              align: 'end',
-              labels: {
-                color: textColor,
-                usePointStyle: true,
-                boxWidth: 10,
-                font: { family: chartFontFamily, size: 12 }
-              }
-            },
-            tooltip: {
-              mode: 'index',
-              intersect: false,
-              titleFont: { family: chartFontFamily, size: 13, weight: '700' },
-              bodyFont: { family: chartFontFamily, size: 13 },
-              footerFont: { family: chartFontFamily, size: 12, weight: '600' },
-              callbacks: {
-                footer: function (items) {
-                  const sum = items.reduce(function (acc, it) { return acc + Number(it.parsed.x || 0); }, 0);
-                  return 'รวมงานที่ได้รับมอบหมาย: ' + sum + ' งานย่อย';
-                }
-              }
-            }
-          }
-        }
+  function populateSurveyReportFilters() {
+    const records = (adminState.analytics && Array.isArray(adminState.analytics.surveyRecords))
+      ? adminState.analytics.surveyRecords
+      : [];
+    const fySel = document.getElementById('filter-survey-fy');
+    const periodSel = document.getElementById('filter-survey-period');
+    const svcSel = document.getElementById('filter-survey-service');
+    const staffSel = document.getElementById('filter-survey-staff');
+
+    if (fySel) {
+      const nowYearBE = new Date().getFullYear() + 543;
+      const years = new Set([nowYearBE, nowYearBE - 1, nowYearBE - 2]);
+      records.forEach(function (r) {
+        const y = getFiscalYearFromDate(r.submittedAt);
+        if (y) years.add(y);
       });
+      const sorted = Array.from(years).sort(function (a, b) { return b - a; });
+      fySel.innerHTML = '<option value="ALL">ทุกปี (พ.ศ.)</option>' + sorted.map(function (y) {
+        return '<option value="' + y + '">' + formatFiscalYearLabel(y) + '</option>';
+      }).join('');
+      const dashFy = document.getElementById('analytics-filter-fy')?.value || 'ALL';
+      fySel.value = (dashFy === 'ALL' || sorted.indexOf(Number(dashFy)) > -1) ? dashFy : 'ALL';
+    }
+
+    if (periodSel) {
+      periodSel.value = document.getElementById('analytics-filter-period')?.value || 'ALL';
+    }
+    if (svcSel) {
+      svcSel.value = document.getElementById('analytics-filter-service')?.value || 'ALL';
+    }
+    if (staffSel) {
+      const staffNames = new Set();
+      records.forEach(function (r) {
+        String(r.assignedStaff || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) { staffNames.add(s); });
+        (r.staffRatings || []).forEach(function (sr) { if (sr.staffName) staffNames.add(sr.staffName); });
+      });
+      staffSel.innerHTML = '<option value="ALL">เจ้าหน้าที่ทุกคน</option>' + Array.from(staffNames).sort().map(function (n) {
+        return '<option value="' + window.CRA_UI.escapeHtml(n) + '">' + window.CRA_UI.escapeHtml(n) + '</option>';
+      }).join('');
     }
   }
 
