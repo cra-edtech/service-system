@@ -14,6 +14,7 @@
     analytics: null,
     users: [],
     templates: [],
+    holidays: [],
     lastFilteredRequests: [],
     monthlyChartMode: 'work',
     serviceChart: null,
@@ -390,13 +391,27 @@
     });
     let workloadInsight = 'ยังไม่มีงานย่อยที่กำลังดำเนินการ';
     if (activeTeam.length) {
-      const busiest = activeTeam[0];
-      const lightest = activeTeam[activeTeam.length - 1];
-      if (Number(busiest.activeSubtasks || 0) > 0) {
-        workloadInsight = 'งานค้างมากสุด: ' + busiest.name + ' (' + busiest.activeSubtasks + ' งานย่อย)' +
-          (activeTeam.length > 1 && busiest.userId !== lightest.userId
-            ? ' • ว่างสุด: ' + lightest.name + ' (' + (lightest.activeSubtasks || 0) + ')'
-            : '');
+      const maxActive = Number(activeTeam[0].activeSubtasks || 0);
+      const minActive = Number(activeTeam[activeTeam.length - 1].activeSubtasks || 0);
+
+      if (maxActive > 0) {
+        if (activeTeam.length === 1) {
+          workloadInsight = 'งานค้างปัจจุบัน: ' + activeTeam[0].name + ' (' + maxActive + ' งานย่อย)';
+        } else if (maxActive === minActive) {
+          workloadInsight = 'ภาระงานสมดุลเท่ากันทุกคน (คนละ ' + maxActive + ' งานย่อย)';
+        } else {
+          const busiestList = activeTeam.filter(function (s) { return Number(s.activeSubtasks || 0) === maxActive; });
+          const lightestList = activeTeam.filter(function (s) { return Number(s.activeSubtasks || 0) === minActive; });
+          const busiestLabel = busiestList.length === 1
+            ? busiestList[0].name
+            : (busiestList[0].name + ' และอีก ' + (busiestList.length - 1) + ' คน');
+          const lightestLabel = lightestList.length === 1
+            ? lightestList[0].name
+            : (lightestList[0].name + ' และอีก ' + (lightestList.length - 1) + ' คน');
+
+          workloadInsight = 'งานค้างมากสุด: ' + busiestLabel + ' (' + maxActive + ' งานย่อย)' +
+            ' • ว่างสุด: ' + lightestLabel + ' (' + minActive + ')';
+        }
       }
     }
 
@@ -1520,18 +1535,169 @@
   }
 
   // ==========================================================================
+  // 3.5 HOLIDAYS & BLOCKED DATES MANAGEMENT (Admin Only)
+  // ==========================================================================
+  function formatHolidayDateThai(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '-';
+    const p = iso.split('-');
+    const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    const d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    const days = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+    return days[d.getDay()] + ' ' + Number(p[2]) + ' ' + months[Number(p[1]) - 1] + ' ' + (Number(p[0]) + 543);
+  }
+
+  async function loadHolidaysView() {
+    const tbody = document.getElementById('holidays-table-body');
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">กำลังโหลดรายการวันหยุด...</td></tr>';
+    }
+    const res = await window.CRA_API.request('getHolidays', {}, true);
+    if (!res || !res.success) {
+      window.CRA_UI.showToast((res && res.error) || 'โหลดรายการวันหยุดไม่สำเร็จ', 'error');
+      return;
+    }
+    adminState.holidays = res.holidays || [];
+    populateHolidayYearFilter();
+    renderHolidaysTable();
+    refreshIcons();
+  }
+
+  function populateHolidayYearFilter() {
+    const sel = document.getElementById('filter-holiday-year');
+    if (!sel) return;
+    const prev = sel.value || 'ALL';
+    const years = new Set();
+    adminState.holidays.forEach(function (h) {
+      const m = String(h.Date_ISO || '').match(/^(\d{4})-/);
+      if (m) years.add(Number(m[1]) + 543);
+    });
+    const sorted = Array.from(years).sort(function (a, b) { return b - a; });
+    sel.innerHTML = '<option value="ALL">ทุกปี พ.ศ.</option>' + sorted.map(function (y) {
+      return '<option value="' + y + '">พ.ศ. ' + y + '</option>';
+    }).join('');
+    sel.value = (prev === 'ALL' || sorted.indexOf(Number(prev)) > -1) ? prev : 'ALL';
+  }
+
+  function renderHolidaysTable() {
+    const tbody = document.getElementById('holidays-table-body');
+    const countEl = document.getElementById('holidays-count-text');
+    if (!tbody) return;
+
+    const yearF = document.getElementById('filter-holiday-year')?.value || 'ALL';
+    const filtered = adminState.holidays.filter(function (h) {
+      if (yearF === 'ALL') return true;
+      const m = String(h.Date_ISO || '').match(/^(\d{4})-/);
+      return m && String(Number(m[1]) + 543) === String(yearF);
+    });
+
+    if (countEl) countEl.textContent = filtered.length;
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">ยังไม่มีรายการวันหยุดหรือวันปิดรับงาน (กดปุ่ม "นำเข้าวันหยุดราชการ" ด้านบนเพื่อเริ่มต้นได้ทันที)</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filtered.map(function (h) {
+      const isOfficial = String(h.Category || '').indexOf('ราชการ') > -1;
+      const catBadge = isOfficial
+        ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">วันหยุดราชการ</span>'
+        : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">ปิดรับงานเฉพาะกิจ</span>';
+
+      return (
+        '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">' +
+          '<td class="py-3 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">' + window.CRA_UI.escapeHtml(formatHolidayDateThai(h.Date_ISO)) + '</td>' +
+          '<td class="py-3 px-4 font-medium text-slate-800 dark:text-slate-200">' + window.CRA_UI.escapeHtml(h.Title || '-') + '</td>' +
+          '<td class="py-3 px-4">' + catBadge + '</td>' +
+          '<td class="py-3 px-4 text-xs text-slate-500">' + window.CRA_UI.escapeHtml(h.Created_By || '-') + '</td>' +
+          '<td class="py-3 px-4 text-right">' +
+            '<button type="button" data-delete-holiday="' + window.CRA_UI.escapeHtml(h.Holiday_ID) + '" class="px-3 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบ</button>' +
+          '</td>' +
+        '</tr>'
+      );
+    }).join('');
+
+    tbody.querySelectorAll('[data-delete-holiday]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        const hid = btn.getAttribute('data-delete-holiday');
+        const ok = await window.CRA_UI.showConfirm({
+          title: 'ลบวันหยุด / วันปิดรับงาน',
+          message: 'ยืนยันการลบวันหยุดรายการนี้ใช่หรือไม่? (ผู้ขอรับบริการจะสามารถเลือกจองวันนี้ได้ตามปกติ)',
+          confirmText: 'ลบรายการ',
+          variant: 'danger'
+        });
+        if (!ok) return;
+        btn.disabled = true;
+        const res = await window.CRA_API.request('deleteHoliday', { holidayId: hid }, true);
+        if (!res || !res.success) {
+          window.CRA_UI.showToast((res && res.error) || 'ลบไม่สำเร็จ', 'error');
+          btn.disabled = false;
+          return;
+        }
+        window.CRA_UI.showToast(res.message || 'ลบวันหยุดเรียบร้อยแล้ว', 'success');
+        await loadHolidaysView();
+        if (window.CRA_APP && window.CRA_APP.refreshBusySlots) window.CRA_APP.refreshBusySlots();
+      });
+    });
+  }
+
+  // ==========================================================================
   // 4. ผูก Event Listeners ของโมดูล Admin
   // ==========================================================================
   document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btn-export-csv')?.addEventListener('click', exportRequestsCsv);
     document.getElementById('btn-print-report')?.addEventListener('click', function () { window.print(); });
     document.getElementById('filter-user-status')?.addEventListener('change', renderUsersTable);
+    document.getElementById('filter-holiday-year')?.addEventListener('change', renderHolidaysTable);
 
-    document.getElementById('btn-open-survey-report')?.addEventListener('click', openSurveyReportModal);
-    document.getElementById('btn-open-survey-report-top')?.addEventListener('click', openSurveyReportModal);
-    document.getElementById('btn-export-survey-csv')?.addEventListener('click', exportSurveysCsv);
-    ['filter-survey-fy', 'filter-survey-period', 'filter-survey-service', 'filter-survey-staff'].forEach(function (id) {
-      document.getElementById(id)?.addEventListener('change', renderDetailedSurveyReport);
+    document.getElementById('btn-import-thai-holidays')?.addEventListener('click', async function () {
+      const yearBE = Number(document.getElementById('holiday-import-year')?.value || 2570);
+      const btn = document.getElementById('btn-import-thai-holidays');
+      if (btn) btn.disabled = true;
+      const res = await window.CRA_API.request('importThaiHolidays', { yearBE: yearBE }, true);
+      if (btn) btn.disabled = false;
+      if (!res || !res.success) {
+        window.CRA_UI.showToast((res && res.error) || 'นำเข้าวันหยุดไม่สำเร็จ', 'error');
+        return;
+      }
+      window.CRA_UI.showToast(res.message, 'success');
+      await loadHolidaysView();
+      if (window.CRA_APP && window.CRA_APP.refreshBusySlots) window.CRA_APP.refreshBusySlots();
+    });
+
+    document.getElementById('add-holiday-form')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const startDate = document.getElementById('holiday-start-date')?.value || '';
+      const endDate = document.getElementById('holiday-end-date')?.value || startDate;
+      const category = document.getElementById('holiday-category')?.value || 'ปิดรับงานเฉพาะกิจ';
+      const title = (document.getElementById('holiday-title')?.value || '').trim();
+
+      if (!startDate || !title) {
+        window.CRA_UI.showToast('กรุณาระบุวันที่และชื่อวันหยุด/เหตุผลให้ครบถ้วน', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btn-save-holiday');
+      if (btn) btn.disabled = true;
+      const res = await window.CRA_API.request('saveHoliday', {
+        startDate: startDate,
+        endDate: endDate || startDate,
+        category: category,
+        title: title
+      }, true);
+      if (btn) btn.disabled = false;
+
+      if (!res || !res.success) {
+        window.CRA_UI.showToast((res && res.error) || 'บันทึกวันหยุดไม่สำเร็จ', 'error');
+        return;
+      }
+      window.CRA_UI.showToast(res.message, 'success');
+      document.getElementById('add-holiday-form')?.reset();
+      const sInp = document.getElementById('holiday-start-date');
+      const eInp = document.getElementById('holiday-end-date');
+      if (sInp && sInp._flatpickr) sInp._flatpickr.clear();
+      if (eInp && eInp._flatpickr) eInp._flatpickr.clear();
+      await loadHolidaysView();
+      if (window.CRA_APP && window.CRA_APP.refreshBusySlots) window.CRA_APP.refreshBusySlots();
     });
     ['analytics-filter-fy', 'analytics-filter-period', 'analytics-filter-service'].forEach(function (id) {
       document.getElementById(id)?.addEventListener('change', renderDashboardAll);
@@ -1592,6 +1758,7 @@
     loadAnalyticsView: loadAnalyticsView,
     loadUsersView: loadUsersView,
     loadTemplatesView: loadTemplatesView,
+    loadHolidaysView: loadHolidaysView,
     refreshPendingUsersBadge: refreshPendingUsersBadge
   };
 })(window);
