@@ -1296,9 +1296,10 @@
     const subDeptInput = document.getElementById('edit-user-subdept');
     if (subDeptInput) {
       subDeptInput.value = subDept;
+      subDeptInput.required = true;
       subDeptInput.placeholder = u.User_Type === 'นักศึกษา'
-        ? 'หลักสูตร / สาขาวิชา (ไม่บังคับ)'
-        : 'ฝ่าย / งาน / หน่วยงานย่อย (ไม่บังคับ)';
+        ? 'หลักสูตร / สาขาวิชา *'
+        : 'ฝ่าย / งาน / หน่วยงานย่อย *';
     }
 
     document.getElementById('edit-user-modal').classList.remove('hidden');
@@ -1426,11 +1427,16 @@
 
     document.getElementById('edit-user-form')?.addEventListener('submit', async function (e) {
       e.preventDefault();
-      const btn = document.getElementById('btn-confirm-edit-user');
-      if (btn) btn.disabled = true;
       const baseDept = document.getElementById('edit-user-dept').value.trim();
       const subDept = (document.getElementById('edit-user-subdept')?.value || '').trim();
-      const combinedDept = (baseDept && subDept) ? (baseDept + ' - ' + subDept) : baseDept;
+      if (!subDept) {
+        window.CRA_UI.showToast('กรุณาระบุฝ่าย / งาน หรือหลักสูตรให้ครบถ้วน', 'warning');
+        document.getElementById('edit-user-subdept')?.focus();
+        return;
+      }
+      const btn = document.getElementById('btn-confirm-edit-user');
+      if (btn) btn.disabled = true;
+      const combinedDept = baseDept ? (baseDept + ' - ' + subDept) : subDept;
 
       const res = await window.CRA_API.updateUserStatus({
         userId: document.getElementById('edit-user-id').value,
