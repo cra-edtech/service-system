@@ -479,7 +479,8 @@
         </button>
       </div>
 
-      <form id="staff-login-form" class="p-6 space-y-4">
+      <form id="login-form" class="p-6 space-y-4">
+        <div id="staff-login-error" class="hidden p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm"></div>
         <div>
           <label for="login-email" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1.5">อีเมลองค์กร</label>
           <input id="login-email" type="email" required autocomplete="username" placeholder="admin@cra.ac.th" class="cra-input" />
@@ -524,6 +525,70 @@
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
   <script src="js/auth.js?v=2591"></script>
+
+  <!-- ระบบสำรองสำหรับฟอร์มเข้าสู่ระบบเจ้าหน้าที่ (กันหน้าเว็บรีเฟรชหาก auth.js ไม่ได้ผูก Event) -->
+  <script>
+    (function () {
+      const loginForm = document.getElementById('login-form');
+      const errBox = document.getElementById('staff-login-error');
+      const submitBtn = document.getElementById('btn-login-submit');
+      if (!loginForm) return;
+
+      loginForm.addEventListener('submit', async function (e) {
+        // หาก js/auth.js จัดการให้แล้ว (เรียก preventDefault ไปแล้ว) ให้จบการทำงานทันที
+        if (e.defaultPrevented) return;
+        e.preventDefault();
+
+        const email = (document.getElementById('login-email')?.value || '').trim();
+        const password = document.getElementById('login-password')?.value || '';
+        if (errBox) {
+          errBox.classList.add('hidden');
+          errBox.textContent = '';
+        }
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'กำลังเข้าสู่ระบบ...';
+        }
+
+        try {
+          let res = null;
+          if (window.CRA_API && typeof window.CRA_API.login === 'function') {
+            res = await window.CRA_API.login(email, password);
+          } else if (window.CRA_API && typeof window.CRA_API.request === 'function') {
+            res = await window.CRA_API.request('login', { email: email, password: password }, false);
+          }
+
+          if (res && res.success && res.token && res.user) {
+            if (window.CRA_API && typeof window.CRA_API.saveSession === 'function') {
+              window.CRA_API.saveSession(res.token, res.user);
+            }
+            window.location.href = 'app.html';
+            return;
+          }
+
+          const msg = (res && res.error) || 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+          if (errBox) {
+            errBox.textContent = msg;
+            errBox.classList.remove('hidden');
+          }
+          if (window.CRA_UI && typeof window.CRA_UI.showToast === 'function') {
+            window.CRA_UI.showToast(msg, 'error');
+          }
+        } catch (err) {
+          const msg = 'ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองใหม่อีกครั้ง';
+          if (errBox) {
+            errBox.textContent = msg;
+            errBox.classList.remove('hidden');
+          }
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'เข้าสู่ระบบ';
+          }
+        }
+      });
+    })();
+  </script>
 
   <!-- รวมคำนำหน้าชื่อ และ ฝ่าย/งาน หรือ หลักสูตร ก่อนส่งข้อมูล Onboarding -->
   <script>
