@@ -26,7 +26,17 @@
     totalStaffCount: 0,
     calendarYear: new Date().getFullYear(),
     calendarMonth: new Date().getMonth(),
-    assignSubtasksDraft: []
+    assignSubtasksDraft: [],
+    systemSurvey: {
+      active: false,
+      phase: 'Launch-2570',
+      hasRated: false,
+      loaded: false,
+      overallScore: 0,
+      coreScores: {},
+      roleScores: {},
+      selectedTags: []
+    }
   };
 
   // ==========================================================================
@@ -433,6 +443,7 @@
     }
 
     try { await reloadAll(); } catch (e) { console.error('reloadAll error:', e); }
+    try { await initSystemSurvey(); } catch (e) { console.error('initSystemSurvey error:', e); }
     refreshIcons();
   }
 
@@ -2495,6 +2506,7 @@
           renderSidebarUser();
           applyRolePermissionsToUi();
           await reloadAll();
+          await loadSystemSurveyStatus();
           switchView('requests');
           window.CRA_UI.showToast('สลับบทบาทเป็น ' + role.toUpperCase() + ' แล้ว', 'info');
         }
@@ -2838,6 +2850,406 @@
       closeModal('cancel-request-modal');
       await reloadAll();
     });
+
+    // Event Listeners สำหรับแบบประเมินการใช้งานระบบช่วงเปิดตัว
+    document.getElementById('btn-open-system-survey')?.addEventListener('click', function () {
+      closeMobileDrawer();
+      openSystemSurveyModal();
+    });
+    document.getElementById('btn-banner-open-sys-survey')?.addEventListener('click', openSystemSurveyModal);
+    document.getElementById('btn-banner-dismiss-sys-survey')?.addEventListener('click', function () {
+      try {
+        window.sessionStorage.setItem('cra_sys_survey_dismissed_' + appState.systemSurvey.phase, '1');
+      } catch (e) {}
+      document.getElementById('system-survey-banner')?.classList.add('hidden');
+    });
+    document.getElementById('system-survey-form')?.addEventListener('submit', handleSystemSurveySubmit);
+  }
+
+  // ==========================================================================
+  // 10.5 System Evaluation Survey (แบบประเมินการใช้งานระบบช่วงเปิดตัว - PDPA Safe)
+  // ==========================================================================
+  const SYS_SURVEY_CORE_QUESTIONS = [
+    { key: 'qEase', title: '1. ความง่ายในการใช้งาน (Ease of Use)', desc: 'หน้าตาเมนูและการจัดวางข้อมูลเข้าใจง่าย สามารถเรียนรู้และใช้งานได้ด้วยตนเอง' },
+    { key: 'qAuth', title: '2. ความสะดวกของการเข้าสู่ระบบ (Authentication)', desc: 'ขั้นตอนการเข้าสู่ระบบ (เช่น การรับรหัส OTP ผ่านอีเมลองค์กร) สะดวก รวดเร็ว และน่าเชื่อถือ' },
+    { key: 'qUI', title: '3. ความสวยงามและความสบายตา (UI & Readability)', desc: 'รูปแบบการแสดงผล ขนาดตัวอักษร สีสัน (รวมถึงโหมดสว่าง/มืด) อ่านง่ายและเป็นมืออาชีพ' },
+    { key: 'qSpeed', title: '4. ความรวดเร็วและเสถียรภาพ (Performance)', desc: 'ความเร็วในการโหลดหน้าเว็บ การบันทึกข้อมูล และความเสถียรโดยรวมของระบบ' },
+    { key: 'qNotif', title: '5. การแจ้งเตือนและการติดตามงาน (Notifications)', desc: 'อีเมลแจ้งเตือนและการแจ้งเตือนในระบบมีความชัดเจน ตรงเวลา และช่วยลดการตกหล่น' },
+    { key: 'qImpact', title: '6. ความคุ้มค่าเมื่อเทียบกับวิธีเดิม (Work Impact)', desc: 'ระบบช่วยลดขั้นตอนและประหยัดเวลาในการประสานงานได้ดีกว่าวิธีเดิม (กระดาษ/LINE/อีเมลทั่วไป)' }
+  ];
+
+  const SYS_SURVEY_ROLE_QUESTIONS = {
+    user: [
+      { key: 'u_form', label: 'ขั้นตอนการยื่นคำขอและกติกาเงื่อนไข', desc: 'ฟอร์มยื่นคำขอ 4 ขั้นตอนเข้าใจง่าย ระบุเงื่อนไขชัดเจน (เช่น ระยะเวลาล่วงหน้างานกราฟิก) และครอบคลุมความต้องการ' },
+      { key: 'u_cal', label: 'ปฏิทินตรวจสอบคิวว่างและวันหยุด', desc: 'การแสดงสีวันว่าง/วันเต็มช่วยในการวางแผนเลือกวันจัดกิจกรรมและกำหนดส่งได้สะดวกขึ้น' },
+      { key: 'u_track', label: 'การติดตามสถานะและรับผลงาน', desc: 'การตรวจสอบความคืบหน้า การตอบกลับข้อมูลเพิ่มเติม และการรับลิงก์ผลงานใช้งานสะดวก' }
+    ],
+    supervisor: [
+      { key: 'm_assign', label: 'การคัดกรองและมอบหมายงานย่อย', desc: 'การตรวจสอบรายละเอียดคำขอ การขอข้อมูลเพิ่ม และการกระจายงานย่อยให้ทีมงานทำได้คล่องตัว' },
+      { key: 'm_queue', label: 'การควบคุมคิวและกำหนดส่ง', desc: 'การแจ้งเตือนงานใกล้ครบกำหนด/คิวชน และการจัดการวันหยุดช่วยลดปัญหาคิวซ้อนได้จริง' },
+      { key: 'm_dash', label: 'Executive Dashboard และรายงาน', desc: 'ข้อมูลสรุป KPI, ภาระงานทีม และรายงานแบบประเมิน (PDPA Safe) นำไปใช้วางแผนและรายงานผู้บริหารได้จริง' }
+    ],
+    staff: [
+      { key: 's_clarity', label: 'การมองเห็นงานที่ได้รับมอบหมาย', desc: 'รายการงานย่อย ขอบเขตงาน และรายละเอียดจากผู้ขอมีความชัดเจนครบถ้วน ลดการต้องทักถามซ้ำ' },
+      { key: 's_deliver', label: 'การอัปเดตสถานะและส่งมอบผลงาน', desc: 'ขั้นตอนการอัปเดตสถานะงานย่อยและการส่งมอบผลงานพร้อมแบบประเมินทำได้รวดเร็ว' },
+      { key: 's_cal', label: 'ปฏิทินทีมและการซิงก์ Outlook', desc: 'ปฏิทินตารางงานและการแจ้งเตือนช่วยจัดลำดับความสำคัญของงานในแต่ละวันได้ดีขึ้น' }
+    ]
+  };
+
+  const SYS_SURVEY_ISSUE_TAGS = [
+    'ไม่พบปัญหา ใช้งานได้ราบรื่น',
+    'อีเมล OTP / อีเมลแจ้งเตือนเข้าช้า (เกิน 2 นาที) หรือลง Junk Mail',
+    'โหลดหน้าเว็บหรือบันทึกข้อมูลช้า',
+    'ใช้งานบนมือถือยังไม่สะดวก',
+    'ขั้นตอนกรอกข้อมูลมีรายละเอียดเยอะเกินไป',
+    'ปฏิทินเลือกวัน–เวลายังใช้งานยาก',
+    'ไม่เข้าใจขั้นตอน / ต้องการคู่มือการใช้งานสั้น ๆ',
+    'พบหน้าจอค้าง / กดปุ่มไม่ติด / ข้อมูลไม่ขึ้น'
+  ];
+
+  function getSystemSurveyRoleGroup() {
+    const r = getRole();
+    if (r === 'admin' || r === 'supervisor') return 'supervisor';
+    if (r === 'staff') return 'staff';
+    return 'user';
+  }
+
+  function getDemoSystemSurveyStorageKey() {
+    const uid = (appState.user && appState.user.User_ID) || 'demo';
+    return 'cra_demo_sys_survey_rated_' + appState.systemSurvey.phase + '_' + uid;
+  }
+
+  async function loadSystemSurveyStatus() {
+    try {
+      if (window.CRA_API && typeof window.CRA_API.isDemoMode === 'function' && window.CRA_API.isDemoMode()) {
+        appState.systemSurvey.active = true;
+        appState.systemSurvey.phase = 'Launch-2570';
+        appState.systemSurvey.hasRated = window.localStorage.getItem(getDemoSystemSurveyStorageKey()) === '1';
+        appState.systemSurvey.loaded = true;
+      } else if (window.CRA_API && typeof window.CRA_API.request === 'function') {
+        const res = await window.CRA_API.request('getSystemSurveyStatus', {}, true);
+        if (res && res.success) {
+          appState.systemSurvey.active = Boolean(res.active);
+          appState.systemSurvey.phase = String(res.phase || 'Launch-2570');
+          appState.systemSurvey.hasRated = Boolean(res.hasRated);
+          appState.systemSurvey.loaded = true;
+        }
+      }
+    } catch (e) {
+      console.error('loadSystemSurveyStatus error:', e);
+    }
+    syncSystemSurveyEntryPoints();
+  }
+
+  function syncSystemSurveyEntryPoints() {
+    const ss = appState.systemSurvey;
+    const sidebarBtn = document.getElementById('btn-open-system-survey');
+    const sidebarLabel = document.getElementById('sidebar-sys-survey-label');
+    const bannerEl = document.getElementById('system-survey-banner');
+
+    if (sidebarBtn) {
+      sidebarBtn.classList.toggle('hidden', !ss.active);
+    }
+    if (sidebarLabel) {
+      sidebarLabel.textContent = ss.hasRated ? 'แจ้งปัญหา / เสนอแนะระบบ' : 'ประเมินการใช้งานระบบ';
+    }
+
+    if (bannerEl) {
+      let dismissed = false;
+      try {
+        dismissed = window.sessionStorage.getItem('cra_sys_survey_dismissed_' + ss.phase) === '1';
+      } catch (e) {}
+      const showBanner = Boolean(ss.active && !ss.hasRated && !dismissed);
+      bannerEl.classList.toggle('hidden', !showBanner);
+    }
+    refreshIcons();
+  }
+
+  async function initSystemSurvey() {
+    await loadSystemSurveyStatus();
+
+    // รองรับ Deep Link: app.html?open=system-survey
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('open') === 'system-survey' && appState.systemSurvey.active) {
+        openSystemSurveyModal();
+        params.delete('open');
+        const nextUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '') + window.location.hash;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch (e) {}
+  }
+
+  function renderScaleRowHtml(groupName, itemKey, title, desc, selectedVal) {
+    const btns = [1, 2, 3, 4, 5].map(function (n) {
+      const isSelected = Number(selectedVal) === n;
+      const cls = isSelected
+        ? 'bg-blue-700 border-blue-700 text-white shadow-sm'
+        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400';
+      return '<button type="button" data-sys-scale="' + groupName + '" data-sys-key="' + escapeAttr(itemKey) + '" data-sys-val="' + n + '" class="w-9 h-9 rounded-xl border text-xs font-bold transition ' + cls + '">' + n + '</button>';
+    }).join('');
+
+    return (
+      '<div class="p-3.5 rounded-xl bg-slate-50/90 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+        '<div class="space-y-0.5 min-w-0 flex-1">' +
+          '<div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(title) + '</div>' +
+          '<div class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">' + window.CRA_UI.escapeHtml(desc) + '</div>' +
+        '</div>' +
+        '<div class="flex items-center gap-1.5 shrink-0">' + btns + '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderSystemSurveyStars() {
+    const wrap = document.getElementById('sys-survey-overall-stars');
+    if (!wrap) return;
+    const cur = Number(appState.systemSurvey.overallScore || 0);
+    wrap.innerHTML = [1, 2, 3, 4, 5].map(function (n) {
+      const active = n <= cur;
+      return '<button type="button" data-sys-star="' + n + '" class="text-2xl leading-none transition transform hover:scale-110 ' + (active ? 'text-amber-400' : 'text-slate-300 dark:text-slate-600') + '" aria-label="' + n + ' ดาว">★</button>';
+    }).join('') +
+      '<span class="ml-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 min-w-[44px]">' + (cur > 0 ? (cur + ' / 5') : 'เลือกดาว') + '</span>';
+
+    wrap.querySelectorAll('[data-sys-star]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        appState.systemSurvey.overallScore = Number(btn.getAttribute('data-sys-star'));
+        renderSystemSurveyStars();
+      });
+    });
+  }
+
+  function renderSystemSurveyIssueTags() {
+    const wrap = document.getElementById('sys-survey-issue-tags');
+    if (!wrap) return;
+    const selected = appState.systemSurvey.selectedTags || [];
+
+    wrap.innerHTML = SYS_SURVEY_ISSUE_TAGS.map(function (tag) {
+      const isOn = selected.indexOf(tag) > -1;
+      const isNoIssue = tag.indexOf('ไม่พบปัญหา') === 0;
+      const cls = isOn
+        ? (isNoIssue
+            ? 'bg-emerald-600 border-emerald-600 text-white'
+            : 'bg-orange-600 border-orange-600 text-white')
+        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-400';
+      return '<button type="button" data-sys-tag="' + escapeAttr(tag) + '" class="px-3 py-1.5 rounded-xl border text-xs font-semibold transition text-left ' + cls + '">' +
+        (isOn ? '✓ ' : '+ ') + window.CRA_UI.escapeHtml(tag) +
+      '</button>';
+    }).join('');
+
+    wrap.querySelectorAll('[data-sys-tag]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const tag = btn.getAttribute('data-sys-tag');
+        const list = appState.systemSurvey.selectedTags;
+        const idx = list.indexOf(tag);
+        if (idx > -1) {
+          list.splice(idx, 1);
+        } else {
+          if (tag.indexOf('ไม่พบปัญหา') === 0) {
+            appState.systemSurvey.selectedTags = [tag];
+          } else {
+            appState.systemSurvey.selectedTags = list.filter(function (t) { return t.indexOf('ไม่พบปัญหา') !== 0; });
+            appState.systemSurvey.selectedTags.push(tag);
+          }
+        }
+        renderSystemSurveyIssueTags();
+      });
+    });
+  }
+
+  function bindSystemSurveyScaleButtons(container) {
+    if (!container) return;
+    container.querySelectorAll('[data-sys-scale]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const group = btn.getAttribute('data-sys-scale');
+        const key = btn.getAttribute('data-sys-key');
+        const val = Number(btn.getAttribute('data-sys-val'));
+        if (group === 'core') appState.systemSurvey.coreScores[key] = val;
+        else appState.systemSurvey.roleScores[key] = val;
+
+        container.querySelectorAll('[data-sys-scale="' + group + '"][data-sys-key="' + key + '"]').forEach(function (b) {
+          const isSel = Number(b.getAttribute('data-sys-val')) === val;
+          b.className = 'w-9 h-9 rounded-xl border text-xs font-bold transition ' + (isSel
+            ? 'bg-blue-700 border-blue-700 text-white shadow-sm'
+            : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-400');
+        });
+      });
+    });
+  }
+
+  function openSystemSurveyModal() {
+    const ss = appState.systemSurvey;
+    if (!ss.active) {
+      window.CRA_UI.showToast('ขณะนี้ปิดรับแบบประเมินการใช้งานระบบชั่วคราว', 'info');
+      return;
+    }
+
+    // รีเซ็ตค่าฟอร์มเริ่มต้นทุกครั้งที่เปิด
+    ss.overallScore = 0;
+    ss.coreScores = {};
+    ss.roleScores = {};
+    ss.selectedTags = [];
+    document.getElementById('system-survey-form')?.reset();
+
+    const roleGroup = getSystemSurveyRoleGroup();
+    const roleLabelMap = {
+      admin: 'ผู้ดูแลระบบ (Admin)',
+      supervisor: 'หัวหน้างาน (Supervisor)',
+      staff: 'เจ้าหน้าที่ทีมงาน (Staff)',
+      user: 'ผู้ขอรับบริการ (User)'
+    };
+    const rawDept = String((appState.user && appState.user.Program_Department) || '').trim();
+    const mainDept = rawDept ? rawDept.split(' - ')[0].trim() : 'ไม่ระบุสังกัด';
+
+    const phaseBadge = document.getElementById('sys-survey-phase-badge');
+    if (phaseBadge) phaseBadge.textContent = '• รอบ ' + ss.phase;
+
+    const roleDisp = document.getElementById('sys-survey-role-display');
+    const deptDisp = document.getElementById('sys-survey-dept-display');
+    if (roleDisp) roleDisp.textContent = roleLabelMap[getRole()] || 'ผู้ขอรับบริการ';
+    if (deptDisp) deptDisp.textContent = mainDept;
+
+    // ปรับ UI ระหว่างโหมดประเมินเต็มรูปแบบ (Rating) กับโหมดแจ้งปัญหาเพิ่มเติม (Issue_Followup)
+    const isFollowup = Boolean(ss.hasRated);
+    const titleEl = document.getElementById('sys-survey-modal-title');
+    const subEl = document.getElementById('sys-survey-modal-subtitle');
+    const submitTextEl = document.getElementById('btn-submit-sys-survey-text');
+
+    if (titleEl) titleEl.textContent = isFollowup ? 'แจ้งปัญหา / เสนอแนะการใช้งานระบบเพิ่มเติม' : 'แบบประเมินการใช้งานระบบ CRA EdTech';
+    if (subEl) subEl.textContent = isFollowup ? 'ส่งรายงานปัญหาหรือข้อเสนอแนะเพิ่มเติมได้ตลอดเวลา (ไม่นับคะแนนสถิติซ้ำ)' : 'ใช้เวลาประมาณ 1 นาที • ความคิดเห็นของท่านมีส่วนสำคัญในการพัฒนาระบบ';
+    if (submitTextEl) submitTextEl.textContent = isFollowup ? 'ส่งข้อเสนอแนะเพิ่มเติม' : 'ส่งแบบประเมินระบบ';
+
+    document.getElementById('sys-survey-already-rated-box')?.classList.toggle('hidden', !isFollowup);
+    document.getElementById('sys-survey-rating-sections')?.classList.toggle('hidden', isFollowup);
+    document.getElementById('sys-survey-fav-wrap')?.classList.toggle('hidden', isFollowup);
+
+    if (!isFollowup) {
+      const coreEl = document.getElementById('sys-survey-core-questions');
+      if (coreEl) {
+        coreEl.innerHTML = SYS_SURVEY_CORE_QUESTIONS.map(function (q) {
+          return renderScaleRowHtml('core', q.key, q.title, q.desc, 0);
+        }).join('');
+        bindSystemSurveyScaleButtons(coreEl);
+      }
+
+      const roleTitleEl = document.getElementById('sys-survey-role-section-title');
+      const roleTitleMap = {
+        user: 'ส่วนที่ 3: การใช้งานสำหรับผู้ขอรับบริการ *',
+        supervisor: 'ส่วนที่ 3: การใช้งานสำหรับหัวหน้างาน / ผู้ดูแลระบบ *',
+        staff: 'ส่วนที่ 3: การใช้งานสำหรับเจ้าหน้าที่ทีมงาน *'
+      };
+      if (roleTitleEl) roleTitleEl.textContent = roleTitleMap[roleGroup] || 'ส่วนที่ 3: การใช้งานตามบทบาทของท่าน *';
+
+      const roleQs = SYS_SURVEY_ROLE_QUESTIONS[roleGroup] || SYS_SURVEY_ROLE_QUESTIONS.user;
+      const roleEl = document.getElementById('sys-survey-role-questions');
+      if (roleEl) {
+        roleEl.innerHTML = roleQs.map(function (q, idx) {
+          return renderScaleRowHtml('role', q.key, (idx + 1) + '. ' + q.label, q.desc, 0);
+        }).join('');
+        bindSystemSurveyScaleButtons(roleEl);
+      }
+
+      renderSystemSurveyStars();
+    }
+
+    renderSystemSurveyIssueTags();
+    document.getElementById('system-survey-modal')?.classList.remove('hidden');
+    refreshIcons();
+  }
+
+  async function handleSystemSurveySubmit(e) {
+    e.preventDefault();
+    const ss = appState.systemSurvey;
+    const isFollowup = Boolean(ss.hasRated);
+    const roleGroup = getSystemSurveyRoleGroup();
+    const roleQs = SYS_SURVEY_ROLE_QUESTIONS[roleGroup] || SYS_SURVEY_ROLE_QUESTIONS.user;
+
+    const favoriteFeature = (document.getElementById('sys-survey-favorite')?.value || '').trim();
+    const suggestion = (document.getElementById('sys-survey-suggestion')?.value || '').trim();
+    const issueTags = (ss.selectedTags || []).slice();
+
+    let payload = {
+      feedbackType: isFollowup ? 'Issue_Followup' : 'Rating',
+      issueTags: issueTags,
+      favoriteFeature: favoriteFeature,
+      suggestion: suggestion
+    };
+
+    if (!isFollowup) {
+      const missingCore = SYS_SURVEY_CORE_QUESTIONS.some(function (q) { return !ss.coreScores[q.key]; });
+      if (missingCore) {
+        window.CRA_UI.showToast('กรุณาให้คะแนนส่วนที่ 2 (ภาพรวม 6 ด้าน) ให้ครบทุกข้อ', 'warning');
+        return;
+      }
+      const missingRole = roleQs.some(function (q) { return !ss.roleScores[q.key]; });
+      if (missingRole) {
+        window.CRA_UI.showToast('กรุณาให้คะแนนส่วนที่ 3 (การใช้งานตามบทบาท) ให้ครบทั้ง 3 ข้อ', 'warning');
+        return;
+      }
+      if (!ss.overallScore) {
+        window.CRA_UI.showToast('กรุณาให้คะแนนดาวความพึงพอใจโดยรวมในส่วนที่ 4', 'warning');
+        return;
+      }
+
+      payload.deviceType = document.querySelector('input[name="sys-device"]:checked')?.value || 'คอมพิวเตอร์ / โน้ตบุ๊ก';
+      payload.usageFrequency = document.querySelector('input[name="sys-freq"]:checked')?.value || 'เพิ่งทดลองใช้ครั้งแรก';
+      payload.qEase = ss.coreScores.qEase;
+      payload.qAuth = ss.coreScores.qAuth;
+      payload.qUI = ss.coreScores.qUI;
+      payload.qSpeed = ss.coreScores.qSpeed;
+      payload.qNotif = ss.coreScores.qNotif;
+      payload.qImpact = ss.coreScores.qImpact;
+      payload.roleScores = roleQs.map(function (q) {
+        return { key: q.key, label: q.label, score: ss.roleScores[q.key] };
+      });
+      payload.overallScore = ss.overallScore;
+      payload.readinessLevel = document.querySelector('input[name="sys-readiness"]:checked')?.value || 'พร้อมใช้งานจริงได้ทันที';
+    } else {
+      if (issueTags.length === 0 && !suggestion) {
+        window.CRA_UI.showToast('กรุณาเลือกแท็กปัญหาหรือพิมพ์ข้อเสนอแนะอย่างน้อย 1 รายการ', 'warning');
+        return;
+      }
+    }
+
+    const submitBtn = document.getElementById('btn-submit-system-survey');
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      let res;
+      if (window.CRA_API && typeof window.CRA_API.isDemoMode === 'function' && window.CRA_API.isDemoMode()) {
+        if (!isFollowup) {
+          window.localStorage.setItem(getDemoSystemSurveyStorageKey(), '1');
+        }
+        res = {
+          success: true,
+          hasRated: true,
+          message: isFollowup
+            ? 'บันทึกปัญหาและข้อเสนอแนะเพิ่มเติมเรียบร้อยแล้ว (Demo Mode)'
+            : 'ขอบพระคุณสำหรับผลประเมินการใช้งานระบบครับ (Demo Mode)'
+        };
+      } else {
+        res = await window.CRA_API.request('submitSystemFeedback', payload, true);
+      }
+
+      if (!res || !res.success) {
+        if (res && res.alreadyRated) {
+          ss.hasRated = true;
+          syncSystemSurveyEntryPoints();
+        }
+        window.CRA_UI.showToast((res && res.error) || 'บันทึกแบบประเมินไม่สำเร็จ', 'error');
+        return;
+      }
+
+      if (res.hasRated !== undefined) ss.hasRated = Boolean(res.hasRated);
+      else if (!isFollowup) ss.hasRated = true;
+
+      syncSystemSurveyEntryPoints();
+      closeModal('system-survey-modal');
+      window.CRA_UI.showToast(res.message || 'ขอบพระคุณสำหรับความคิดเห็นครับ', 'success');
+    } catch (err) {
+      window.CRA_UI.showToast('เกิดข้อผิดพลาดในการส่งแบบประเมิน กรุณาลองใหม่อีกครั้ง', 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
   }
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -2852,6 +3264,7 @@
     reloadAll: reloadAll,
     refreshBusySlots: loadBusySlots,
     renderRequestsList: renderRequestsList,
+    openSystemSurveyModal: openSystemSurveyModal,
     getState: function () { return appState; }
   };
 })(window);
