@@ -465,6 +465,10 @@
           <span id="sidebar-user-role" class="inline-flex px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">ผู้ขอรับบริการ</span>
         </div>
       </div>
+      <button type="button" id="btn-open-system-survey" class="hidden w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-blue-50 to-orange-50 dark:from-blue-950/60 dark:to-orange-950/40 border border-blue-200/80 dark:border-blue-800/70 hover:brightness-95 text-sm font-semibold text-blue-800 dark:text-blue-200 flex items-center justify-center gap-2 transition">
+        <i data-lucide="message-square-heart" class="w-4 h-4 text-orange-500 shrink-0"></i>
+        <span id="sidebar-sys-survey-label" class="truncate">ประเมินการใช้งานระบบ</span>
+      </button>
       <button type="button" id="btn-logout" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 text-sm font-semibold text-slate-600 dark:text-slate-300 flex items-center justify-center gap-2 transition">
         <i data-lucide="log-out" class="w-4 h-4"></i>
         <span>ออกจากระบบ</span>
@@ -524,6 +528,23 @@
     <main class="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto space-y-6">
       <!-- Banner แจ้งเตือนสำคัญ -->
       <div id="inapp-banner-container" class="hidden space-y-3"></div>
+
+      <!-- Banner เชิญชวนประเมินการใช้งานระบบ (ช่วงเปิดตัว - กดซ่อนได้) -->
+      <div id="system-survey-banner" class="hidden p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-[#0F172A] via-[#1D4ED8] to-[#EA580C] text-white shadow-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-xs flex items-center justify-center shrink-0 mt-0.5">
+            <i data-lucide="sparkles" class="w-5 h-5 text-amber-200"></i>
+          </div>
+          <div class="min-w-0 space-y-0.5">
+            <div class="text-sm sm:text-base font-bold leading-snug">ร่วมประเมินการใช้งานระบบ CRA EdTech (ช่วงเปิดตัว)</div>
+            <p class="text-xs sm:text-sm text-blue-100/95">ใช้เวลาเพียง 1 นาที ไม่ระบุชื่อผู้ตอบ (PDPA Safe) เพื่อนำไปปรับปรุงระบบให้ใช้งานง่ายยิ่งขึ้น</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="btn-banner-open-sys-survey" class="px-4 py-2 rounded-xl bg-white text-blue-800 hover:bg-blue-50 text-xs sm:text-sm font-bold shadow-sm transition">ประเมินระบบตอนนี้</button>
+          <button type="button" id="btn-banner-dismiss-sys-survey" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold transition">ไว้ภายหลัง</button>
+        </div>
+      </div>
 
       <!-- VIEW 1: REQUESTS LIST -->
       <section id="view-requests" class="space-y-5">
@@ -1376,10 +1397,160 @@
     </div>
   </div>
 
+  <!-- Modal: System Evaluation Survey (แบบประเมินการใช้งานระบบช่วงเปิดตัว - PDPA Safe & Hybrid) -->
+  <div id="system-survey-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-xs">
+    <div class="bento-card max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="p-5 bg-gradient-to-r from-[#0F172A] via-[#1D4ED8] to-[#EA580C] text-white flex items-start justify-between gap-3 shrink-0">
+        <div class="space-y-1 min-w-0">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold">
+            <span>PDPA Safe • ไม่เก็บชื่อและอีเมลผู้ตอบ</span>
+            <span id="sys-survey-phase-badge" class="opacity-85"></span>
+          </div>
+          <h3 id="sys-survey-modal-title" class="font-bold text-lg sm:text-xl leading-snug">แบบประเมินการใช้งานระบบ CRA EdTech</h3>
+          <p id="sys-survey-modal-subtitle" class="text-xs sm:text-sm text-blue-100">ใช้เวลาประมาณ 1 นาที • ความคิดเห็นของท่านมีส่วนสำคัญในการพัฒนาระบบ</p>
+        </div>
+        <button type="button" data-close-modal="system-survey-modal" class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white text-2xl leading-none flex items-center justify-center shrink-0" aria-label="ปิด">&times;</button>
+      </div>
+
+      <form id="system-survey-form" class="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1">
+        <!-- แถบแจ้งสถานะเมื่อเคยส่งคะแนนแล้ว (โหมด Hybrid: แจ้งปัญหา/เสนอแนะเพิ่มเติม) -->
+        <div id="sys-survey-already-rated-box" class="hidden p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800 text-sm text-emerald-900 dark:text-emerald-200 space-y-1">
+          <div class="font-bold flex items-center gap-1.5">
+            <span class="text-emerald-600 dark:text-emerald-400">✓</span>
+            <span>ท่านได้ส่งแบบประเมินคะแนนในรอบนี้เรียบร้อยแล้ว</span>
+          </div>
+          <p class="text-xs opacity-90">หากพบปัญหาการใช้งานหรือมีข้อเสนอแนะเพิ่มเติม สามารถเลือกแท็กปัญหาและพิมพ์แจ้งด้านล่างได้ตลอดเวลา (ระบบจะไม่นับคะแนนสถิติซ้ำ)</p>
+        </div>
+
+        <!-- บริบทผู้ตอบ (ดึงอัตโนมัติ) -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-semibold">
+            บทบาท: <span id="sys-survey-role-display">-</span>
+          </span>
+          <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+            สังกัดหลัก: <span id="sys-survey-dept-display">-</span>
+          </span>
+        </div>
+
+        <!-- ส่วนที่ 1-3: ซ่อนอัตโนมัติเมื่ออยู่ในโหมด Follow-up -->
+        <div id="sys-survey-rating-sections" class="space-y-6">
+          <!-- ส่วนที่ 1: ข้อมูลบริบทการใช้งาน -->
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-4">
+            <div class="text-sm font-bold text-slate-900 dark:text-white">ส่วนที่ 1: ข้อมูลบริบทการใช้งาน</div>
+            <div class="space-y-2">
+              <div class="text-xs font-semibold text-slate-600 dark:text-slate-300">อุปกรณ์หลักที่ใช้เข้าใช้งานระบบ *</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input type="radio" name="sys-device" value="คอมพิวเตอร์ / โน้ตบุ๊ก" checked class="text-blue-700" />
+                  <span>คอมพิวเตอร์ / โน้ตบุ๊ก</span>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input type="radio" name="sys-device" value="สมาร์ตโฟน / แท็บเล็ต" class="text-blue-700" />
+                  <span>สมาร์ตโฟน / แท็บเล็ต</span>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input type="radio" name="sys-device" value="ใช้งานทั้งสองแบบ" class="text-blue-700" />
+                  <span>ใช้งานทั้งสองแบบ</span>
+                </label>
+              </div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-xs font-semibold text-slate-600 dark:text-slate-300">ความถี่ในการใช้งานระบบจนถึงปัจจุบัน *</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input type="radio" name="sys-freq" value="เพิ่งทดลองใช้ครั้งแรก" checked class="text-blue-700" />
+                  <span>เพิ่งทดลองใช้ครั้งแรก</span>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input type="radio" name="sys-freq" value="ใช้ 2–5 ครั้ง" class="text-blue-700" />
+                  <span>ใช้ 2–5 ครั้ง</span>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input type="radio" name="sys-freq" value="ใช้งานเป็นประจำ" class="text-blue-700" />
+                  <span>ใช้งานเป็นประจำ</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- ส่วนที่ 2: ประเมินการใช้งานระบบภาพรวม (6 ด้าน) -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-sm font-bold text-slate-900 dark:text-white">ส่วนที่ 2: ประเมินการใช้งานระบบภาพรวม *</div>
+              <div class="text-[11px] text-slate-500">1 = ควรปรับปรุงอย่างยิ่ง • 5 = มากที่สุด</div>
+            </div>
+            <div id="sys-survey-core-questions" class="space-y-2.5"></div>
+          </div>
+
+          <!-- ส่วนที่ 3: คำถามเจาะจงตามบทบาท (สร้างอัตโนมัติ) -->
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="sys-survey-role-section-title" class="text-sm font-bold text-slate-900 dark:text-white">ส่วนที่ 3: การใช้งานตามบทบาทของท่าน *</div>
+              <div class="text-[11px] text-slate-500">ปรับคำถามอัตโนมัติตามสิทธิ์</div>
+            </div>
+            <div id="sys-survey-role-questions" class="space-y-2.5"></div>
+          </div>
+
+          <!-- ส่วนที่ 4 (คะแนนภาพรวมและความพร้อม) -->
+          <div class="p-4 rounded-2xl bg-blue-50/60 dark:bg-blue-950/25 border border-blue-200/80 dark:border-blue-800/60 space-y-4">
+            <div class="text-sm font-bold text-slate-900 dark:text-white">ส่วนที่ 4: ความพึงพอใจโดยรวมและความพร้อมใช้งาน *</div>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <span class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">ความพึงพอใจโดยรวมต่อระบบ CRA EdTech</span>
+              <div id="sys-survey-overall-stars" class="flex items-center gap-1.5"></div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-xs font-semibold text-slate-600 dark:text-slate-300">ความพร้อมในการนำระบบไปใช้งานจริงในหน่วยงาน *</div>
+              <div class="space-y-2 text-xs">
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input type="radio" name="sys-readiness" value="พร้อมใช้งานจริงได้ทันที" checked class="text-blue-700" />
+                  <span>พร้อมใช้งานจริงได้ทันที</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input type="radio" name="sys-readiness" value="ใช้งานได้ แต่ควรปรับปรุงบางจุดเพิ่มเติม" class="text-blue-700" />
+                  <span>ใช้งานได้ แต่ควรปรับปรุงบางจุดเพิ่มเติม</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                  <input type="radio" name="sys-readiness" value="ยังไม่พร้อม ต้องปรับแก้หลายจุดก่อน" class="text-blue-700" />
+                  <span>ยังไม่พร้อม ต้องปรับแก้หลายจุดก่อน</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ส่วนแท็กปัญหาและข้อเสนอแนะ (แสดงทั้งโหมด Rating และโหมด Follow-up) -->
+        <div class="space-y-4">
+          <div class="space-y-2">
+            <div class="text-sm font-bold text-slate-900 dark:text-white">พบปัญหาหรือข้อติดขัดในส่วนใดบ้าง? <span class="text-xs font-normal text-slate-500">(เลือกได้หลายข้อ)</span></div>
+            <div id="sys-survey-issue-tags" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div id="sys-survey-fav-wrap">
+            <label for="sys-survey-favorite" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">สิ่งที่ชื่นชอบที่สุดในระบบนี้ <span class="font-normal text-slate-400">(ไม่บังคับ)</span></label>
+            <input id="sys-survey-favorite" type="text" maxlength="500" placeholder="เช่น ติดตามสถานะงานได้สะดวก, ไม่ต้องจำรหัสผ่าน..." class="cra-input !text-sm" />
+          </div>
+
+          <div>
+            <label for="sys-survey-suggestion" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">ปัญหาที่พบ หรือฟีเจอร์ที่อยากให้เพิ่ม/ปรับปรุง <span class="font-normal text-slate-400">(ไม่บังคับ)</span></label>
+            <textarea id="sys-survey-suggestion" rows="3" maxlength="2000" placeholder="ระบุข้อเสนอแนะหรือจุดที่ต้องการให้ทีมงานปรับปรุง..." class="cra-input !text-sm"></textarea>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" data-close-modal="system-survey-modal" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">ปิดหน้าต่าง</button>
+          <button type="submit" id="btn-submit-system-survey" class="btn-cra-primary px-6 py-2.5 text-sm font-semibold inline-flex items-center gap-1.5">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span id="btn-submit-sys-survey-text">ส่งแบบประเมินระบบ</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
   <script src="js/admin.js?v=2620"></script>
-  <script src="js/app.js?v=2614"></script>
+  <script src="js/app.js?v=2621"></script>
 </body>
 </html>
