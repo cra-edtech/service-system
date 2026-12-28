@@ -164,18 +164,18 @@
     }
     activePopoverAnchor = null;
   }
-
-  function positionPopoverNear(popover, anchor, minWidth) {
+  function positionPopoverNear(popover, anchor, minWidth, maxWidth) {
     const rect = anchor.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const width = Math.max(rect.width, minWidth || 180);
+    let width = Math.max(rect.width, minWidth || 180);
+    if (maxWidth) width = Math.min(width, maxWidth);
     const clampedWidth = Math.min(width, vw - 16);
 
     popover.style.width = clampedWidth + 'px';
     popover.style.left = Math.max(8, Math.min(rect.left, vw - clampedWidth - 8)) + 'px';
 
-    const popHeight = popover.offsetHeight || 260;
+    const popHeight = popover.offsetHeight || 240;
     const spaceBelow = vh - rect.bottom - 12;
     const spaceAbove = rect.top - 12;
 
@@ -259,9 +259,8 @@
     let selMin = curParts[1] || '00';
 
     const pop = document.createElement('div');
-    pop.className = 'cra-custom-popover p-3 space-y-2.5';
+    pop.className = 'cra-custom-popover p-2.5 space-y-2';
 
-    const presets = ['08:30', '09:00', '12:00', '13:00', '16:00', '16:30'];
     const hours = Array.from({ length: 24 }, function (_, i) { return String(i).padStart(2, '0'); });
     const mins = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'];
 
@@ -286,31 +285,26 @@
 
     pop.innerHTML =
       '<div class="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400 px-1">' +
-        '<span>เลือกเวลา (24 ชม.)</span>' +
+        '<span>เลือกเวลา</span>' +
         '<button type="button" data-tp-done class="text-blue-700 dark:text-blue-400 hover:underline">ตกลง</button>' +
       '</div>' +
-      '<div class="grid grid-cols-2 gap-2 border-y border-slate-100 dark:border-slate-800 py-2">' +
+      '<div class="grid grid-cols-2 gap-1.5 border-t border-slate-100 dark:border-slate-800 pt-2">' +
         '<div>' +
-          '<div class="text-center text-xs font-semibold text-slate-400 mb-1">ชั่วโมง</div>' +
-          '<div class="cra-time-col space-y-1 pr-1">' +
+          '<div class="text-center text-[11px] font-semibold text-slate-400 mb-1">ชั่วโมง</div>' +
+          '<div class="cra-time-col space-y-0.5 pr-1">' +
             hours.map(function (h) {
               return '<button type="button" data-tp-h="' + h + '" class="cra-time-cell' + (h === selHour ? ' active' : '') + '">' + h + '</button>';
             }).join('') +
           '</div>' +
         '</div>' +
         '<div>' +
-          '<div class="text-center text-xs font-semibold text-slate-400 mb-1">นาที</div>' +
-          '<div class="cra-time-col space-y-1 pr-1">' +
+          '<div class="text-center text-[11px] font-semibold text-slate-400 mb-1">นาที</div>' +
+          '<div class="cra-time-col space-y-0.5 pr-1">' +
             mins.map(function (m) {
               return '<button type="button" data-tp-m="' + m + '" class="cra-time-cell' + (m === selMin ? ' active' : '') + '">' + m + '</button>';
             }).join('') +
           '</div>' +
         '</div>' +
-      '</div>' +
-      '<div class="flex flex-wrap gap-1.5">' +
-        presets.map(function (p) {
-          return '<button type="button" data-tp-preset="' + p + '" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-950/60 hover:text-blue-700 dark:hover:text-blue-300 text-xs font-semibold transition">' + p + '</button>';
-        }).join('') +
       '</div>';
 
     pop.querySelectorAll('[data-tp-h]').forEach(function (btn) {
@@ -325,20 +319,13 @@
         applyTime(selHour, btn.getAttribute('data-tp-m'), true);
       });
     });
-    pop.querySelectorAll('[data-tp-preset]').forEach(function (btn) {
-      btn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        const parts = btn.getAttribute('data-tp-preset').split(':');
-        applyTime(parts[0], parts[1], true);
-      });
-    });
     pop.querySelector('[data-tp-done]')?.addEventListener('click', function (ev) {
       ev.stopPropagation();
       closeCustomPopover();
     });
 
     document.body.appendChild(pop);
-    positionPopoverNear(pop, inputEl, 250);
+    positionPopoverNear(pop, inputEl, 196, 210);
     activeCustomPopover = pop;
     activePopoverAnchor = inputEl;
 
