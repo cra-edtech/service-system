@@ -29,6 +29,129 @@
   };
 
   // ==========================================================================
+  // 1. Core Utilities, Role Helpers & Date Pickers
+  // ==========================================================================
+  function refreshIcons() {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons();
+    }
+  }
+
+  function getRole() {
+    return (appState.user && appState.user.System_Role) || 'user';
+  }
+
+  function isAdmin() { return getRole() === 'admin'; }
+  function isSupervisor() { return getRole() === 'supervisor'; }
+  function isManagerOrAdmin() { return isAdmin() || isSupervisor(); }
+  function isStaff() { return getRole() === 'staff'; }
+  function canManageRequest() { return isAdmin() || isSupervisor() || isStaff(); }
+
+  function isSubtaskAssignedToMe(sub) {
+    if (!appState.user || !sub) return false;
+    const myId = String(appState.user.User_ID || '').trim();
+    const myEmail = String(appState.user.Email || '').trim().toLowerCase();
+    return (sub.assignees || []).some(function (a) {
+      return (a.userId && myId && String(a.userId) === myId) ||
+        (a.email && myEmail && String(a.email).trim().toLowerCase() === myEmail);
+    });
+  }
+
+  function isRequestAssignedToMe(req) {
+    return Boolean(req && Array.isArray(req.Subtasks) && req.Subtasks.some(isSubtaskAssignedToMe));
+  }
+
+  function getVisibleRequestsForRole() {
+    const all = Array.isArray(appState.requests) ? appState.requests : [];
+    const role = getRole();
+    if (role === 'admin' || role === 'supervisor') return all;
+    if (role === 'staff') {
+      return all.filter(isRequestAssignedToMe);
+    }
+    const myId = String((appState.user && appState.user.User_ID) || '').trim();
+    const myEmail = String((appState.user && appState.user.Email) || '').trim().toLowerCase();
+    return all.filter(function (r) {
+      return (myId && String(r.Requester_ID || '').trim() === myId) ||
+        (myEmail && String(r.Requester_Email || '').trim().toLowerCase() === myEmail);
+    });
+  }
+
+  function isStudioOnlyRequest(req) {
+    if (!req) return false;
+    const arr = String(req.Services_List || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    return arr.length > 0 && arr.every(function (s) { return s.indexOf('สตูดิโอ') > -1; });
+  }
+
+  function escapeAttr(val) {
+    return String(val === null || val === undefined ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function formatSheetsDate(val) {
+    if (!val) return '';
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      return val.getFullYear() + '-' + String(val.getMonth() + 1).padStart(2, '0') + '-' + String(val.getDate()).padStart(2, '0');
+    }
+    const s = String(val).trim();
+    const m = s.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (m) return m[1];
+    const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (dmy) {
+      let yr = Number(dmy[3]);
+      if (yr > 2400) yr -= 543;
+      return yr + '-' + String(dmy[2]).padStart(2, '0') + '-' + String(dmy[1]).padStart(2, '0');
+    }
+    return '';
+  }
+
+  function formatSheetsTime(val, fallback) {
+    if (val === null || val === undefined || val === '') return fallback || '';
+    const s = String(val).trim().replace(/^'/, '');
+    const m = s.match(/(\d{1,2}):(\d{2})/);
+    if (m) return String(m[1]).padStart(2, '0') + ':' + m[2];
+    return fallback || '';
+  }
+
+  function formatDateDMY(val) {
+    const iso = formatSheetsDate(val);
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return val ? String(val) : '-';
+    const p = iso.split('-');
+    return p[2] + '/' + p[1] + '/' + (Number(p[0]) + 543);
+  }
+
+  function setDateInputValue(id, val) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const iso = formatSheetsDate(val);
+    if (el._flatpickr) {
+      if (iso) el._flatpickr.setDate(iso, true);
+      else el._flatpickr.clear();
+    } else {
+      el.value = iso || '';
+    }
+  }
+
+  function initDatePickers() {
+    if (typeof window.flatpickr !== 'function') return;
+    document.querySelectorAll('.cra-date-picker').forEach(function (inp) {
+      if (inp._flatpickr) return;
+      window.flatpickr(inp, {
+        locale: (window.flatpickr.l10ns && window.flatpickr.l10ns.th) ? 'th' : 'default',
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'd/m/Y',
+        altInputClass: inp.className.replace('cra-date-picker', '').trim(),
+        allowInput: false,
+        disableMobile: true
+      });
+    });
+  }
+
+  // ==========================================================================
   // 2. Theme Toggle & Custom Popovers (Select Dropdown + Time Picker)
   // ==========================================================================
   let activeCustomPopover = null;
@@ -1723,6 +1846,121 @@
 
     evaluateScheduleConflicts();
     refreshIcons();
+  }
+
+  function evaluateScheduleConflicts() {
+    const alertBox = document.getElementById('schedule-conflict-alert');
+    const nextBtn = document.getElementById('btn-wizard-next-2');
+    const messages = [];
+    let hasBlockingConflict = false;
+
+    const hasOnsite = appState.selectedServices.some(function (s) {
+      return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1 || s.indexOf('สตูดิโอ') > -1;
+    });
+
+    if (!hasOnsite) {
+      if (alertBox) { alertBox.classList.add('hidden'); alertBox.innerHTML = ''; }
+      if (nextBtn) nextBtn.disabled = false;
+      return { hasBlockingConflict: false };
+    }
+
+    (appState.eventSchedules || []).forEach(function (sc, idx) {
+      const hintEl = document.querySelector('[data-sc-hint-idx="' + idx + '"]');
+      const iso = formatSheetsDate(sc.date);
+      if (!iso) {
+        if (hintEl) { hintEl.classList.add('hidden'); hintEl.innerHTML = ''; }
+        return;
+      }
+
+      const dayInfo = getDayAvailability(iso);
+      const st = formatSheetsTime(sc.startTime, '09:00');
+      const et = formatSheetsTime(sc.endTime, '12:00');
+
+      const overlapping = (appState.busySlots || []).filter(function (sl) {
+        return sl.date === iso && isTimeOverlapLocal(st, et, sl.startTime, sl.endTime);
+      });
+
+      if (overlapping.length > 0) {
+        hasBlockingConflict = true;
+        const hit = overlapping[0];
+        const msg = 'วันที่ ' + (idx + 1) + ' (' + formatDateDMY(iso) + ') เวลา ' + st + '-' + et + ' น. ชนกับคิวที่มีอยู่แล้ว (' + hit.startTime + '-' + hit.endTime + ' น.)';
+        messages.push(msg);
+
+        if (hintEl) {
+          let quickBtn = '';
+          if (dayInfo.afternoonFree && timeToMinutesLocal(st) < 780) {
+            quickBtn = ' <button type="button" data-quick-slot="' + idx + '" data-qs="13:00" data-qe="16:00" class="mt-2 sm:mt-0 sm:ml-2 px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">เลือกช่วงบ่ายแทน (13:00–16:00 น.)</button>';
+          } else if (dayInfo.morningFree && timeToMinutesLocal(st) >= 720) {
+            quickBtn = ' <button type="button" data-quick-slot="' + idx + '" data-qs="09:00" data-qe="12:00" class="mt-2 sm:mt-0 sm:ml-2 px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">เลือกช่วงเช้าแทน (09:00–12:00 น.)</button>';
+          }
+          hintEl.className = 'p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2';
+          hintEl.innerHTML = '<span>⚠️ ช่วงเวลา ' + st + '-' + et + ' น. ไม่ว่าง (มีคิว ' + hit.startTime + '-' + hit.endTime + ' น.)</span>' + quickBtn;
+          hintEl.querySelector('[data-quick-slot]')?.addEventListener('click', function (ev) {
+            const b = ev.currentTarget;
+            const targetIdx = Number(b.getAttribute('data-quick-slot'));
+            if (appState.eventSchedules[targetIdx]) {
+              appState.eventSchedules[targetIdx].startTime = b.getAttribute('data-qs');
+              appState.eventSchedules[targetIdx].endTime = b.getAttribute('data-qe');
+              renderEventSchedules();
+            }
+          });
+        }
+      } else if (hintEl) {
+        hintEl.className = 'p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 font-semibold';
+        hintEl.textContent = '✓ ช่วงเวลา ' + st + '-' + et + ' น. ว่างสามารถจองได้';
+      }
+    });
+
+    if (alertBox) {
+      if (hasBlockingConflict) {
+        alertBox.classList.remove('hidden');
+        alertBox.innerHTML = '<div class="font-bold">ไม่สามารถจองช่วงเวลาที่เลือกได้:</div>' +
+          messages.map(function (m) { return '<div>• ' + window.CRA_UI.escapeHtml(m) + '</div>'; }).join('');
+      } else {
+        alertBox.classList.add('hidden');
+        alertBox.innerHTML = '';
+      }
+    }
+    if (nextBtn) nextBtn.disabled = hasBlockingConflict;
+    return { hasBlockingConflict: hasBlockingConflict };
+  }
+
+  function getServiceKeyByName(name) {
+    const s = String(name || '');
+    if (s.indexOf('ถ่ายภาพนิ่ง') > -1) return 'photo';
+    if (s.indexOf('วิดีโอ') > -1) return 'video';
+    if (s.indexOf('กราฟิก') > -1) return 'graphic';
+    if (s.indexOf('ประชาสัมพันธ์') > -1) return 'pr';
+    if (s.indexOf('สตูดิโอ') > -1) return 'studio';
+    return '';
+  }
+
+  function goToWizardStep(step) {
+    const target = Math.max(1, Math.min(4, Number(step || 1)));
+    appState.activeWizardStep = target;
+
+    [1, 2, 3, 4].forEach(function (n) {
+      document.getElementById('wizard-panel-' + n)?.classList.toggle('hidden', n !== target);
+    });
+
+    const counterEl = document.getElementById('wizard-step-counter');
+    if (counterEl) counterEl.textContent = 'ขั้นตอนที่ ' + target + ' จาก 4';
+
+    const fillEl = document.getElementById('wizard-progress-fill');
+    if (fillEl) fillEl.style.width = ((target - 1) / 3 * 100) + '%';
+
+    document.querySelectorAll('[data-wizard-step-btn]').forEach(function (btn) {
+      const n = Number(btn.getAttribute('data-wizard-step-btn'));
+      btn.classList.toggle('active', n === target);
+      btn.classList.toggle('completed', n < target);
+    });
+
+    if (target === 2) updateScheduleVisibility();
+    if (target === 3) renderServiceTabs();
+    if (target === 4) renderWizardReview();
+
+    refreshIcons();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function renderServiceTabs() {
