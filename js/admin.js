@@ -1,9 +1,11 @@
 /**
  * ============================================================================
- * CRA EdTech — โมดูลสำหรับหัวหน้างาน / ผู้ดูแลระบบ (admin.js v2608)
+ * CRA EdTech — โมดูลสำหรับหัวหน้างาน / ผู้ดูแลระบบ (admin.js v2623)
  * 1. Executive Dashboard (KPI, Alerts, Team Workload Chart & Matrix, Chart.js, Anonymous Survey, CSV Export)
  * 2. User Management & Approval Queue (รองรับ 4 บทบาท: admin, supervisor, staff, user)
  * 3. Email Template Editor (6 รูปแบบ + ตัวแปรแทรกอัตโนมัติ)
+ * 4. Holidays & Blocked Dates Management (Admin Only)
+ * 5. System Evaluation Report (PDPA Safe — x̄, SD, Top Issues & CSV)
  * ============================================================================
  */
 
@@ -552,23 +554,24 @@
 
     el.innerHTML =
       '<div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-white/10">' +
-        '<div class="flex items-center gap-2">' +
-          '<span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-500/25 text-blue-200"><i data-lucide="sparkles" class="w-4 h-4"></i></span>' +
-          '<span class="text-sm font-bold tracking-wide text-white">Smart Executive Summary</span>' +
+        '<div class="flex items-center gap-2 min-w-0">' +
+          '<span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-500/25 text-blue-200 shrink-0"><i data-lucide="sparkles" class="w-4 h-4"></i></span>' +
+          '<span class="text-sm font-bold tracking-wide text-white truncate">Smart Executive Summary</span>' +
         '</div>' +
         '<span class="px-3 py-1 rounded-full bg-white/10 text-xs font-medium text-blue-100">' +
           window.CRA_UI.escapeHtml(fyLabel + ' • ' + periodLabel) +
         '</span>' +
       '</div>' +
-      '<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">' +
+      // บนโน้ตบุ๊กจอเล็ก (lg) จัดเรียง 2×2 แล้วค่อยขยายเป็น 4 ช่องที่ xl เพื่อไม่ให้ข้อความเบียดกัน
+      '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">' +
         cards.map(function (c) {
           return (
-            '<div class="p-3.5 rounded-xl bg-white/8 border border-white/10 space-y-1">' +
+            '<div class="p-3.5 rounded-xl bg-white/8 border border-white/10 space-y-1 min-w-0">' +
               '<div class="flex items-center gap-1.5 text-xs font-semibold ' + c.accent + '">' +
                 '<i data-lucide="' + c.icon + '" class="w-3.5 h-3.5 shrink-0"></i>' +
                 '<span>' + c.label + '</span>' +
               '</div>' +
-              '<div class="text-xs sm:text-[13px] text-slate-100 leading-relaxed">' + window.CRA_UI.escapeHtml(c.text) + '</div>' +
+              '<div class="text-xs sm:text-[13px] text-slate-100 leading-relaxed break-words">' + window.CRA_UI.escapeHtml(c.text) + '</div>' +
             '</div>'
           );
         }).join('') +
@@ -612,27 +615,27 @@
 
     el.innerHTML =
       '<div class="bento-card p-4 border-l-4 border-l-amber-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-review">' +
-        '<div>' +
+        '<div class="min-w-0">' +
           '<div class="text-xs font-semibold text-amber-600 dark:text-amber-400">คำขอใหม่รอคัดกรอง</div>' +
           '<div class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">' + (alerts.pendingReview || 0) + ' <span class="text-xs font-normal text-slate-500">รายการ</span></div>' +
         '</div>' +
-        '<div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center"><i data-lucide="clipboard-check" class="w-5 h-5"></i></div>' +
+        '<div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center shrink-0"><i data-lucide="clipboard-check" class="w-5 h-5"></i></div>' +
       '</div>' +
 
       '<div class="bento-card p-4 border-l-4 border-l-rose-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-more-info">' +
-        '<div>' +
+        '<div class="min-w-0">' +
           '<div class="text-xs font-semibold text-rose-600 dark:text-rose-400">รอผู้รับบริการส่งข้อมูลเพิ่ม</div>' +
           '<div class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">' + needMoreInfoCount + ' <span class="text-xs font-normal text-slate-500">รายการ</span></div>' +
         '</div>' +
-        '<div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center"><i data-lucide="message-square-warning" class="w-5 h-5"></i></div>' +
+        '<div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center shrink-0"><i data-lucide="message-square-warning" class="w-5 h-5"></i></div>' +
       '</div>' +
 
       '<div class="bento-card p-4 border-l-4 border-l-orange-500 flex items-center justify-between gap-3 cursor-pointer" id="alert-go-urgent">' +
-        '<div>' +
+        '<div class="min-w-0">' +
           '<div class="text-xs font-semibold text-orange-600 dark:text-orange-400">ใกล้ครบกำหนด (&le; 3 วัน) / เกินกำหนด</div>' +
           '<div class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">' + (alerts.urgentOrOverdue || 0) + ' <span class="text-xs font-normal text-slate-500">งาน</span></div>' +
         '</div>' +
-        '<div class="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 flex items-center justify-center"><i data-lucide="flame" class="w-5 h-5"></i></div>' +
+        '<div class="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 flex items-center justify-center shrink-0"><i data-lucide="flame" class="w-5 h-5"></i></div>' +
       '</div>';
 
     document.getElementById('alert-go-review')?.addEventListener('click', function () {
@@ -708,7 +711,7 @@
       return (
         '<div class="bento-card p-4 sm:p-5 flex flex-col justify-between gap-3">' +
           '<div class="flex items-start justify-between gap-2">' +
-            '<div class="space-y-1">' +
+            '<div class="space-y-1 min-w-0">' +
               '<div class="text-xs font-semibold text-slate-500 dark:text-slate-400">' + c.label + '</div>' +
               '<div class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white tracking-tight">' + c.val + '</div>' +
             '</div>' +
@@ -757,7 +760,7 @@
               '<span class="w-2.5 h-2.5 rounded-full shrink-0 ' + it.color + '"></span>' +
               '<span class="text-xs font-semibold truncate">' + it.label + '</span>' +
             '</div>' +
-            '<div class="text-right shrink-0">' +
+            '<div class="text-right shrink-0 whitespace-nowrap">' +
               '<span class="text-sm font-bold">' + cnt + '</span>' +
               '<span class="text-[10px] opacity-75 ml-1">(' + pct + '%)</span>' +
             '</div>' +
@@ -851,16 +854,16 @@
       const activePct = Math.round((active / total) * 100);
       const satInfo = satByName[st.name];
       const statusBadge = active >= 4
-        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">งานแน่น</span>'
-        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">สมดุล</span>';
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 whitespace-nowrap">งานแน่น</span>'
+        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 whitespace-nowrap">สมดุล</span>';
       const starBadge = satInfo && satInfo.avgScore > 0
-        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">★ ' + satInfo.avgScore + '</span>'
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 whitespace-nowrap">★ ' + satInfo.avgScore + '</span>'
         : '';
 
       return (
         '<div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">' +
-          '<div class="flex items-center justify-between gap-2">' +
-            '<div class="min-w-0">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="min-w-0 flex-1">' +
               '<div class="text-sm font-bold text-slate-900 dark:text-white truncate">' + window.CRA_UI.escapeHtml(st.name || '-') + '</div>' +
               '<div class="text-[11px] text-slate-500 truncate">' + window.CRA_UI.escapeHtml(st.email || '') + '</div>' +
             '</div>' +
@@ -870,7 +873,7 @@
             '<div class="h-full bg-orange-500" style="width:' + activePct + '%"></div>' +
             '<div class="h-full bg-emerald-500" style="width:' + donePct + '%"></div>' +
           '</div>' +
-          '<div class="flex items-center justify-between text-[11px] text-slate-500">' +
+          '<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-500">' +
             '<span>กำลังทำ: <strong class="text-orange-600 dark:text-orange-400">' + active + ' งานย่อย</strong></span>' +
             '<span>เสร็จแล้ว: <strong class="text-emerald-600 dark:text-emerald-400">' + done + '</strong> (รวม ' + (st.totalAssigned || 0) + ')</span>' +
           '</div>' +
@@ -895,9 +898,9 @@
         const pct = Math.round((Number(it.score || 0) / 5) * 100);
         return (
           '<div class="space-y-1">' +
-            '<div class="flex justify-between text-xs">' +
+            '<div class="flex justify-between gap-2 text-xs">' +
               '<span class="text-slate-600 dark:text-slate-300">' + it.label + '</span>' +
-              '<span class="font-bold text-amber-600 dark:text-amber-400">' + (it.score || 0) + ' / 5.0</span>' +
+              '<span class="font-bold text-amber-600 dark:text-amber-400 shrink-0 whitespace-nowrap">' + (it.score || 0) + ' / 5.0</span>' +
             '</div>' +
             '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">' +
               '<div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500" style="width:' + pct + '%"></div>' +
@@ -908,9 +911,9 @@
 
       if (kpi && kpi.avgNps !== null && kpi.avgNps !== undefined) {
         html +=
-          '<div class="mt-3 p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 flex items-center justify-between">' +
+          '<div class="mt-3 p-3 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 flex items-center justify-between gap-2">' +
             '<span class="text-xs font-semibold text-blue-800 dark:text-blue-200">คะแนนแนะนำต่อ (NPS เฉลี่ย)</span>' +
-            '<span class="text-sm font-bold text-blue-700 dark:text-blue-300">' + kpi.avgNps + ' / 10</span>' +
+            '<span class="text-sm font-bold text-blue-700 dark:text-blue-300 shrink-0 whitespace-nowrap">' + kpi.avgNps + ' / 10</span>' +
           '</div>';
       }
 
@@ -924,11 +927,11 @@
               }).join('');
               return (
                 '<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">' +
-                  '<div class="space-y-1">' +
+                  '<div class="space-y-1 min-w-0">' +
                     '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.staffName) + '</div>' +
                     (tagsHtml ? '<div class="flex flex-wrap gap-1">' + tagsHtml + '</div>' : '') +
                   '</div>' +
-                  '<div class="text-right shrink-0">' +
+                  '<div class="text-right shrink-0 whitespace-nowrap">' +
                     '<div class="font-bold text-amber-600 dark:text-amber-400">★ ' + st.avgScore + ' / 5</div>' +
                     '<div class="text-[10px] text-slate-400">(' + st.ratingCount + ' ประเมิน)</div>' +
                   '</div>' +
@@ -940,7 +943,7 @@
       const cleanFutureNeeds = (Array.isArray(futureNeeds) ? futureNeeds : []).filter(isMeaningfulText);
       if (cleanFutureNeeds.length) {
         html +=
-          '<div class="pt-2 text-xs text-slate-600 dark:text-slate-300">' +
+          '<div class="pt-2 text-xs text-slate-600 dark:text-slate-300 break-words">' +
             '<span class="font-bold text-slate-500">บริการที่ผู้รับบริการอยากให้เพิ่ม: </span>' +
             window.CRA_UI.escapeHtml(cleanFutureNeeds.join(', ')) +
           '</div>';
@@ -960,11 +963,11 @@
           const text = isMeaningfulText(c.comment) ? String(c.comment).trim() : String(c.strengthNote).trim();
           return (
             '<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 text-xs space-y-1">' +
-              '<div class="flex items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<span class="font-semibold text-blue-700 dark:text-blue-400 truncate">' + window.CRA_UI.escapeHtml(c.services || 'บริการสื่อดิจิทัล') + '</span>' +
-                '<span class="font-bold text-amber-500 shrink-0">★ ' + c.scoreOverall + '/5' + (c.npsScore !== '' && c.npsScore !== undefined ? ' • NPS ' + c.npsScore : '') + '</span>' +
+                '<span class="font-bold text-amber-500 shrink-0 whitespace-nowrap">★ ' + c.scoreOverall + '/5' + (c.npsScore !== '' && c.npsScore !== undefined ? ' • NPS ' + c.npsScore : '') + '</span>' +
               '</div>' +
-              '<p class="text-slate-700 dark:text-slate-200 leading-relaxed">"' + window.CRA_UI.escapeHtml(text) + '"</p>' +
+              '<p class="text-slate-700 dark:text-slate-200 leading-relaxed break-words">"' + window.CRA_UI.escapeHtml(text) + '"</p>' +
               '<div class="text-[11px] text-slate-400">ไม่ระบุตัวตน • ' + window.CRA_UI.formatThaiDate(c.submittedAt) + '</div>' +
             '</div>'
           );
@@ -1032,7 +1035,7 @@
                 '<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:' + color + '"></span>' +
                 '<span class="font-medium text-slate-700 dark:text-slate-200 truncate">' + window.CRA_UI.escapeHtml(lb) + '</span>' +
               '</div>' +
-              '<div class="shrink-0 font-bold text-slate-900 dark:text-white">' + val + ' <span class="font-normal text-slate-400">(' + pct + '%)</span></div>' +
+              '<div class="shrink-0 whitespace-nowrap font-bold text-slate-900 dark:text-white">' + val + ' <span class="font-normal text-slate-400">(' + pct + '%)</span></div>' +
             '</div>'
           );
         }).join('');
@@ -1063,14 +1066,14 @@
               data: activeData,
               backgroundColor: '#F97316',
               borderRadius: 6,
-              barThickness: 22
+              maxBarThickness: 24
             },
             {
               label: 'เสร็จแล้ว (งานย่อย)',
               data: doneData,
               backgroundColor: '#10B981',
               borderRadius: 6,
-              barThickness: 22
+              maxBarThickness: 24
             }
           ]
         },
@@ -1082,7 +1085,7 @@
             x: {
               stacked: true,
               beginAtZero: true,
-              ticks: { stepSize: 1, color: textColor, font: { family: chartFontFamily, size: 12 } },
+              ticks: { precision: 0, color: textColor, font: { family: chartFontFamily, size: 12 } },
               grid: { color: gridColor }
             },
             y: {
@@ -1391,9 +1394,9 @@
         const pct = Math.round((Number(d.score || 0) / 5) * 100);
         return (
           '<div class="space-y-1">' +
-            '<div class="flex justify-between text-xs">' +
+            '<div class="flex justify-between gap-2 text-xs">' +
               '<span class="text-slate-600 dark:text-slate-300">' + d.label + '</span>' +
-              '<span class="font-bold text-amber-600 dark:text-amber-400">' + d.score + ' / 5.0</span>' +
+              '<span class="font-bold text-amber-600 dark:text-amber-400 shrink-0 whitespace-nowrap">' + d.score + ' / 5.0</span>' +
             '</div>' +
             '<div class="w-full h-2 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">' +
               '<div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500" style="width:' + pct + '%"></div>' +
@@ -1412,17 +1415,17 @@
           (detPct > 0 ? '<div class="h-full bg-rose-500" style="width:' + detPct + '%"></div>' : '') +
         '</div>' +
         '<div class="grid grid-cols-3 gap-2 text-center text-xs">' +
-          '<div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">' +
+          '<div class="p-2.5 sm:p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">' +
             '<div class="font-bold text-sm">' + promoPct + '%</div>' +
-            '<div class="mt-0.5">พร้อมแนะนำ (9-10)</div>' +
+            '<div class="mt-0.5 text-[11px] leading-tight">พร้อมแนะนำ (9-10)</div>' +
           '</div>' +
-          '<div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">' +
+          '<div class="p-2.5 sm:p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">' +
             '<div class="font-bold text-sm">' + passPct + '%</div>' +
-            '<div class="mt-0.5">ปานกลาง (7-8)</div>' +
+            '<div class="mt-0.5 text-[11px] leading-tight">ปานกลาง (7-8)</div>' +
           '</div>' +
-          '<div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300">' +
+          '<div class="p-2.5 sm:p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300">' +
             '<div class="font-bold text-sm">' + detPct + '%</div>' +
-            '<div class="mt-0.5">ควรปรับปรุง (0-6)</div>' +
+            '<div class="mt-0.5 text-[11px] leading-tight">ควรปรับปรุง (0-6)</div>' +
           '</div>' +
         '</div>';
     }
@@ -1433,7 +1436,8 @@
         return avg(b.avgSum, b.count) - avg(a.avgSum, a.count);
       });
       if (!staffArr.length) {
-        staffEl.innerHTML = '<p class="text-xs text-slate-400 col-span-2">ยังไม่มีคะแนนประเมินเจ้าหน้าที่ที่รับผิดชอบบริการนี้ในช่วงที่เลือก</p>';
+        // ใช้ md:col-span-2 เพื่อไม่ให้บังคับเกิดคอลัมน์ที่ 2 บนหน้าจอมือถือ
+        staffEl.innerHTML = '<p class="text-xs text-slate-400 md:col-span-2">ยังไม่มีคะแนนประเมินเจ้าหน้าที่ที่รับผิดชอบบริการนี้ในช่วงที่เลือก</p>';
       } else {
         staffEl.innerHTML = staffArr.map(function (st) {
           const topTags = Object.keys(st.tags).sort(function (a, b) { return st.tags[b] - st.tags[a]; }).slice(0, 5);
@@ -1445,12 +1449,12 @@
             : '';
           return (
             '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">' +
-              '<div class="flex items-start justify-between gap-2">' +
+              '<div class="flex flex-wrap items-start justify-between gap-2">' +
                 '<div class="space-y-1 min-w-0">' +
-                  '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.name) + '</div>' +
+                  '<div class="font-bold text-sm text-slate-900 dark:text-white break-words">' + window.CRA_UI.escapeHtml(st.name) + '</div>' +
                   svcBadgesHtml +
                 '</div>' +
-                '<span class="text-xs font-bold text-amber-600 shrink-0">★ ' + avg(st.avgSum, st.count) + ' / 5 (' + st.count + ' ประเมิน)</span>' +
+                '<span class="text-xs font-bold text-amber-600 shrink-0 whitespace-nowrap">★ ' + avg(st.avgSum, st.count) + ' / 5 (' + st.count + ' ประเมิน)</span>' +
               '</div>' +
               '<div class="grid grid-cols-3 gap-2 text-[11px] text-center">' +
                 '<div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700"><div class="text-slate-400">สื่อสาร</div><div class="font-bold text-slate-800 dark:text-slate-100">' + avg(st.comm, st.count) + '</div></div>' +
@@ -1485,11 +1489,11 @@
             '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 text-xs space-y-1.5">' +
               '<div class="flex flex-wrap items-center justify-between gap-2">' +
                 '<span class="font-bold text-blue-700 dark:text-blue-400">' + window.CRA_UI.escapeHtml(r.services || 'บริการสื่อดิจิทัล') + '</span>' +
-                '<span class="font-bold text-amber-500">★ ' + r.scoreOverall + '/5' + (r.npsScore !== null ? ' • NPS ' + r.npsScore : '') + '</span>' +
+                '<span class="font-bold text-amber-500 shrink-0 whitespace-nowrap">★ ' + r.scoreOverall + '/5' + (r.npsScore !== null ? ' • NPS ' + r.npsScore : '') + '</span>' +
               '</div>' +
-              (isMeaningfulText(r.strengthNote) ? '<div><strong class="text-emerald-700 dark:text-emerald-400">ประทับใจ:</strong> ' + window.CRA_UI.escapeHtml(String(r.strengthNote).trim()) + '</div>' : '') +
-              (isMeaningfulText(r.comment) ? '<div><strong class="text-slate-700 dark:text-slate-300">ข้อเสนอแนะ:</strong> ' + window.CRA_UI.escapeHtml(String(r.comment).trim()) + '</div>' : '') +
-              (isMeaningfulText(r.futureNeed) ? '<div><strong class="text-blue-700 dark:text-blue-300">อยากให้เพิ่มบริการ:</strong> ' + window.CRA_UI.escapeHtml(String(r.futureNeed).trim()) + '</div>' : '') +
+              (isMeaningfulText(r.strengthNote) ? '<div class="break-words"><strong class="text-emerald-700 dark:text-emerald-400">ประทับใจ:</strong> ' + window.CRA_UI.escapeHtml(String(r.strengthNote).trim()) + '</div>' : '') +
+              (isMeaningfulText(r.comment) ? '<div class="break-words"><strong class="text-slate-700 dark:text-slate-300">ข้อเสนอแนะ:</strong> ' + window.CRA_UI.escapeHtml(String(r.comment).trim()) + '</div>' : '') +
+              (isMeaningfulText(r.futureNeed) ? '<div class="break-words"><strong class="text-blue-700 dark:text-blue-300">อยากให้เพิ่มบริการ:</strong> ' + window.CRA_UI.escapeHtml(String(r.futureNeed).trim()) + '</div>' : '') +
               '<div class="text-[11px] text-slate-400">ไม่ระบุตัวตน (PDPA) • ' + window.CRA_UI.formatThaiDate(r.submittedAt) + '</div>' +
             '</div>'
           );
@@ -1788,7 +1792,7 @@
         '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-1">' +
           '<div class="flex items-center justify-between gap-1">' +
             '<span class="text-xs text-slate-500">ความพึงพอใจโดยรวม</span>' +
-            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + overallLevel.cls + '">' + overallLevel.label + '</span>' +
+            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ' + overallLevel.cls + '">' + overallLevel.label + '</span>' +
           '</div>' +
           '<div class="text-2xl font-bold text-amber-500">' + (overallStats.n ? overallStats.mean.toFixed(2) : '-') + ' <span class="text-xs font-normal text-slate-500">/ 5.00</span></div>' +
           '<div class="text-[11px] text-slate-500">SD = ' + (overallStats.n ? overallStats.sd.toFixed(2) : '-') + '</div>' +
@@ -1796,7 +1800,7 @@
         '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-1">' +
           '<div class="flex items-center justify-between gap-1">' +
             '<span class="text-xs text-slate-500">ค่าเฉลี่ยรวม 6 มิติ</span>' +
-            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + coreAllLevel.cls + '">' + coreAllLevel.label + '</span>' +
+            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ' + coreAllLevel.cls + '">' + coreAllLevel.label + '</span>' +
           '</div>' +
           '<div class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">' + (coreAllStats.n ? coreAllStats.mean.toFixed(2) : '-') + ' <span class="text-xs font-normal text-slate-500">/ 5.00</span></div>' +
           '<div class="text-[11px] text-slate-500">SD = ' + (coreAllStats.n ? coreAllStats.sd.toFixed(2) : '-') + '</div>' +
@@ -1822,10 +1826,10 @@
             '<div class="p-3 rounded-xl bg-white dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 space-y-1.5">' +
               '<div class="flex flex-wrap items-center justify-between gap-2 text-xs">' +
                 '<span class="font-semibold text-slate-800 dark:text-slate-100">' + window.CRA_UI.escapeHtml(d.label) + '</span>' +
-                '<div class="flex items-center gap-2 shrink-0">' +
-                  '<span class="font-bold text-blue-700 dark:text-blue-300">x̄ = ' + st.mean.toFixed(2) + '</span>' +
-                  '<span class="text-slate-400">SD = ' + st.sd.toFixed(2) + '</span>' +
-                  '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + lv.cls + '">' + lv.label + '</span>' +
+                '<div class="flex flex-wrap items-center gap-2 shrink-0">' +
+                  '<span class="font-bold text-blue-700 dark:text-blue-300 whitespace-nowrap">x̄ = ' + st.mean.toFixed(2) + '</span>' +
+                  '<span class="text-slate-400 whitespace-nowrap">SD = ' + st.sd.toFixed(2) + '</span>' +
+                  '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ' + lv.cls + '">' + lv.label + '</span>' +
                 '</div>' +
               '</div>' +
               '<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">' +
@@ -1872,9 +1876,9 @@
                 const st = calcMeanAndSD(q.scores);
                 const lv = interpretScore5Level(st.mean);
                 return (
-                  '<div class="flex items-center justify-between gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-700/60 first:border-t-0 first:pt-0">' +
-                    '<span class="text-slate-700 dark:text-slate-200 truncate">' + window.CRA_UI.escapeHtml(q.label) + '</span>' +
-                    '<span class="shrink-0 font-bold text-slate-900 dark:text-white">' +
+                  '<div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-700/60 first:border-t-0 first:pt-0">' +
+                    '<span class="text-slate-700 dark:text-slate-200 min-w-0 break-words">' + window.CRA_UI.escapeHtml(q.label) + '</span>' +
+                    '<span class="shrink-0 whitespace-nowrap font-bold text-slate-900 dark:text-white">' +
                       st.mean.toFixed(2) + ' <span class="text-[11px] font-normal text-slate-400">(SD ' + st.sd.toFixed(2) + ' • ' + lv.label + ')</span>' +
                     '</span>' +
                   '</div>'
@@ -1911,9 +1915,9 @@
             const pct = Math.round((it.count / ratingRows.length) * 100);
             return (
               '<div class="space-y-1 text-xs">' +
-                '<div class="flex justify-between">' +
+                '<div class="flex justify-between gap-2">' +
                   '<span class="text-slate-700 dark:text-slate-200">' + it.label + '</span>' +
-                  '<span class="font-bold text-slate-900 dark:text-white">' + it.count + ' คน (' + pct + '%)</span>' +
+                  '<span class="font-bold text-slate-900 dark:text-white shrink-0 whitespace-nowrap">' + it.count + ' คน (' + pct + '%)</span>' +
                 '</div>' +
                 '<div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">' +
                   '<div class="h-full rounded-full ' + it.cls + '" style="width:' + pct + '%"></div>' +
@@ -1952,8 +1956,8 @@
             : 'bg-orange-50 dark:bg-orange-950/40 border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-200';
           return (
             '<div class="px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 ' + badgeCls + '">' +
-              '<span class="font-medium">' + window.CRA_UI.escapeHtml(tag) + '</span>' +
-              '<span class="font-bold shrink-0">' + tagMap[tag] + ' ครั้ง</span>' +
+              '<span class="font-medium min-w-0 flex-1 break-words">' + window.CRA_UI.escapeHtml(tag) + '</span>' +
+              '<span class="font-bold shrink-0 whitespace-nowrap">' + tagMap[tag] + ' ครั้ง</span>' +
             '</div>'
           );
         }).join('');
@@ -1974,8 +1978,8 @@
         commentsEl.innerHTML = textRows.map(function (r) {
           const isFollowup = r.feedbackType === 'Issue_Followup';
           const typeBadge = isFollowup
-            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">แจ้งปัญหาเพิ่มเติม</span>'
-            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">ประเมินระบบ ★ ' + (r.overallScore || '-') + '/5</span>';
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300">แจ้งปัญหาเพิ่มเติม</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">ประเมินระบบ ★ ' + (r.overallScore || '-') + '/5</span>';
           const tagsLine = (r.issueTags || []).filter(function (t) { return String(t).indexOf('ไม่พบปัญหา') !== 0; });
 
           return (
@@ -1986,7 +1990,7 @@
                   '<span class="font-bold text-slate-800 dark:text-slate-100">' + window.CRA_UI.escapeHtml(getSysFbRoleLabel(r.userRole)) + '</span>' +
                   '<span class="text-slate-400">• ' + window.CRA_UI.escapeHtml(r.mainDept || 'ไม่ระบุสังกัด') + '</span>' +
                 '</div>' +
-                '<span class="text-[11px] text-slate-400">' + window.CRA_UI.formatThaiDate(r.submittedAt) + '</span>' +
+                '<span class="text-[11px] text-slate-400 whitespace-nowrap">' + window.CRA_UI.formatThaiDate(r.submittedAt) + '</span>' +
               '</div>' +
               (tagsLine.length
                 ? '<div class="flex flex-wrap gap-1">' + tagsLine.map(function (t) {
@@ -1994,10 +1998,10 @@
                   }).join('') + '</div>'
                 : '') +
               (isMeaningfulText(r.favoriteFeature)
-                ? '<div><strong class="text-emerald-700 dark:text-emerald-400">สิ่งที่ชื่นชอบ:</strong> ' + window.CRA_UI.escapeHtml(r.favoriteFeature) + '</div>'
+                ? '<div class="break-words"><strong class="text-emerald-700 dark:text-emerald-400">สิ่งที่ชื่นชอบ:</strong> ' + window.CRA_UI.escapeHtml(r.favoriteFeature) + '</div>'
                 : '') +
               (isMeaningfulText(r.suggestion)
-                ? '<div class="whitespace-pre-line"><strong class="text-slate-700 dark:text-slate-200">ข้อเสนอแนะ / ปัญหาที่พบ:</strong> ' + window.CRA_UI.escapeHtml(r.suggestion) + '</div>'
+                ? '<div class="whitespace-pre-line break-words"><strong class="text-slate-700 dark:text-slate-200">ข้อเสนอแนะ / ปัญหาที่พบ:</strong> ' + window.CRA_UI.escapeHtml(r.suggestion) + '</div>'
                 : '') +
             '</div>'
           );
@@ -2089,40 +2093,40 @@
     }
 
     const statusBadges = {
-      Approved: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">อนุมัติแล้ว</span>',
-      Pending: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">รออนุมัติ</span>',
-      Rejected: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">ไม่อนุมัติ</span>'
+      Approved: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">อนุมัติแล้ว</span>',
+      Pending: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">รออนุมัติ</span>',
+      Rejected: '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">ไม่อนุมัติ</span>'
     };
 
     const roleBadges = {
-      admin: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">แอดมิน</span>',
-      supervisor: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">หัวหน้างาน</span>',
-      staff: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">เจ้าหน้าที่</span>',
-      user: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">ผู้รับบริการ</span>'
+      admin: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">แอดมิน</span>',
+      supervisor: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">หัวหน้างาน</span>',
+      staff: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">เจ้าหน้าที่</span>',
+      user: '<span class="px-2 py-0.5 rounded-md text-xs font-semibold whitespace-nowrap bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">ผู้รับบริการ</span>'
     };
 
     tbody.innerHTML = filtered.map(function (u) {
       const approveBtns = u.Account_Status === 'Pending'
-        ? '<button type="button" data-quick-approve="' + window.CRA_UI.escapeHtml(u.User_ID) + '" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">อนุมัติ</button>' +
-          '<button type="button" data-quick-reject="' + window.CRA_UI.escapeHtml(u.User_ID) + '" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">ปฏิเสธ</button>'
+        ? '<button type="button" data-quick-approve="' + window.CRA_UI.escapeHtml(u.User_ID) + '" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap">อนุมัติ</button>' +
+          '<button type="button" data-quick-reject="' + window.CRA_UI.escapeHtml(u.User_ID) + '" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap">ปฏิเสธ</button>'
         : '';
 
       return (
         '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">' +
-          '<td class="py-3.5 px-4">' +
+          '<td class="py-3.5 px-4 whitespace-nowrap">' +
             '<div class="font-bold text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(u.FirstName + ' ' + u.LastName) + '</div>' +
             '<div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(u.Email) + '</div>' +
           '</td>' +
-          '<td class="py-3.5 px-4">' +
+          '<td class="py-3.5 px-4 min-w-[200px]">' +
             '<div class="text-xs font-semibold text-slate-700 dark:text-slate-300">' + window.CRA_UI.escapeHtml(u.User_Type || '-') + '</div>' +
             '<div class="text-xs text-slate-500">' + window.CRA_UI.escapeHtml(u.Program_Department || '-') + '</div>' +
           '</td>' +
-          '<td class="py-3.5 px-4">' + (roleBadges[u.System_Role] || u.System_Role) + '</td>' +
-          '<td class="py-3.5 px-4">' + (statusBadges[u.Account_Status] || u.Account_Status) + '</td>' +
-          '<td class="py-3.5 px-4 text-right">' +
+          '<td class="py-3.5 px-4 whitespace-nowrap">' + (roleBadges[u.System_Role] || u.System_Role) + '</td>' +
+          '<td class="py-3.5 px-4 whitespace-nowrap">' + (statusBadges[u.Account_Status] || u.Account_Status) + '</td>' +
+          '<td class="py-3.5 px-4 text-right whitespace-nowrap">' +
             '<div class="inline-flex items-center gap-1.5">' +
               approveBtns +
-              '<button type="button" data-edit-user="' + window.CRA_UI.escapeHtml(u.User_ID) + '" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">แก้ไข</button>' +
+              '<button type="button" data-edit-user="' + window.CRA_UI.escapeHtml(u.User_ID) + '" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold whitespace-nowrap">แก้ไข</button>' +
             '</div>' +
           '</td>' +
         '</tr>'
@@ -2246,13 +2250,13 @@
 
     listEl.innerHTML = adminState.templates.map(function (tpl) {
       return (
-        '<div class="bento-card p-5 space-y-3" data-tpl-card="' + window.CRA_UI.escapeHtml(tpl.Template_Key) + '">' +
-          '<div class="flex items-center justify-between gap-2">' +
-            '<div>' +
+        '<div class="bento-card p-4 sm:p-5 space-y-3" data-tpl-card="' + window.CRA_UI.escapeHtml(tpl.Template_Key) + '">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
               '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(tpl.Template_Name) + '</div>' +
-              '<div class="text-[11px] font-mono text-slate-400">' + window.CRA_UI.escapeHtml(tpl.Template_Key) + '</div>' +
+              '<div class="text-[11px] font-mono text-slate-400 break-all">' + window.CRA_UI.escapeHtml(tpl.Template_Key) + '</div>' +
             '</div>' +
-            '<span class="text-[11px] text-slate-400">อัปเดต: ' + window.CRA_UI.formatThaiDate(tpl.Updated_At) + '</span>' +
+            '<span class="text-[11px] text-slate-400 whitespace-nowrap">อัปเดต: ' + window.CRA_UI.formatThaiDate(tpl.Updated_At) + '</span>' +
           '</div>' +
           '<div>' +
             '<label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">หัวข้ออีเมล (Subject)</label>' +
@@ -2263,7 +2267,7 @@
             '<textarea rows="6" class="tpl-body cra-input !text-xs font-mono leading-relaxed">' + window.CRA_UI.escapeHtml(tpl.Body) + '</textarea>' +
           '</div>' +
           '<div class="flex justify-end">' +
-            '<button type="button" data-save-tpl="' + window.CRA_UI.escapeHtml(tpl.Template_Key) + '" class="btn-cra-primary px-4 py-2 text-xs font-semibold">บันทึกแพทเทิร์นนี้</button>' +
+            '<button type="button" data-save-tpl="' + window.CRA_UI.escapeHtml(tpl.Template_Key) + '" class="btn-cra-primary px-4 py-2 text-xs font-semibold whitespace-nowrap">บันทึกแพทเทิร์นนี้</button>' +
           '</div>' +
         '</div>'
       );
@@ -2363,17 +2367,17 @@
     tbody.innerHTML = filtered.map(function (h) {
       const isOfficial = String(h.Category || '').indexOf('ราชการ') > -1;
       const catBadge = isOfficial
-        ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">วันหยุดราชการ</span>'
-        : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">ปิดรับงานเฉพาะกิจ</span>';
+        ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">วันหยุดราชการ</span>'
+        : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">ปิดรับงานเฉพาะกิจ</span>';
 
       return (
         '<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">' +
           '<td class="py-3 px-4 font-bold text-slate-900 dark:text-white whitespace-nowrap">' + window.CRA_UI.escapeHtml(formatHolidayDateThai(h.Date_ISO)) + '</td>' +
-          '<td class="py-3 px-4 font-medium text-slate-800 dark:text-slate-200">' + window.CRA_UI.escapeHtml(h.Title || '-') + '</td>' +
-          '<td class="py-3 px-4">' + catBadge + '</td>' +
-          '<td class="py-3 px-4 text-xs text-slate-500">' + window.CRA_UI.escapeHtml(h.Created_By || '-') + '</td>' +
-          '<td class="py-3 px-4 text-right">' +
-            '<button type="button" data-delete-holiday="' + window.CRA_UI.escapeHtml(h.Holiday_ID) + '" class="px-3 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold">ลบ</button>' +
+          '<td class="py-3 px-4 font-medium text-slate-800 dark:text-slate-200 min-w-[180px]">' + window.CRA_UI.escapeHtml(h.Title || '-') + '</td>' +
+          '<td class="py-3 px-4 whitespace-nowrap">' + catBadge + '</td>' +
+          '<td class="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">' + window.CRA_UI.escapeHtml(h.Created_By || '-') + '</td>' +
+          '<td class="py-3 px-4 text-right whitespace-nowrap">' +
+            '<button type="button" data-delete-holiday="' + window.CRA_UI.escapeHtml(h.Holiday_ID) + '" class="px-3 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold whitespace-nowrap">ลบ</button>' +
           '</td>' +
         '</tr>'
       );
