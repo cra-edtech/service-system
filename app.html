@@ -970,6 +970,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" id="btn-open-survey-report-top" class="px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-sm font-semibold text-blue-700 dark:text-blue-300">รายงานแบบประเมิน</button>
+            <button type="button" id="btn-open-sysfb-report-top" class="px-4 py-2.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800 text-sm font-semibold text-orange-700 dark:text-orange-300">ผลประเมินระบบ</button>
             <button type="button" id="btn-export-csv" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Export CSV</button>
             <button type="button" id="btn-print-report" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">พิมพ์รายงาน</button>
           </div>
@@ -1547,10 +1548,88 @@
     </div>
   </div>
 
+  <!-- Modal: System Evaluation Report (รายงานผลประเมินการใช้งานระบบ - PDPA Safe) -->
+  <div id="system-feedback-report-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/65 backdrop-blur-xs">
+    <div class="bento-card max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-bold text-lg text-slate-900 dark:text-white">รายงานผลประเมินการใช้งานระบบ (PDPA Safe)</h3>
+            <span id="sysfb-report-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">เปิดรับผลประเมิน</span>
+          </div>
+          <p class="text-sm text-slate-500">สรุปค่าเฉลี่ย (x̄), ส่วนเบี่ยงเบนมาตรฐาน (SD), การแปลผล 5 ระดับ และปัญหาที่พบ โดยไม่เปิดเผยชื่อผู้ตอบ</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-refresh-sysfb-report" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-slate-800">รีเฟรช</button>
+          <button type="button" id="btn-export-sysfb-csv" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Export CSV</button>
+          <button type="button" data-close-modal="system-feedback-report-modal" class="text-2xl leading-none px-2 text-slate-400 hover:text-slate-600" aria-label="ปิด">&times;</button>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <!-- ตัวกรอง -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="filter-sysfb-phase" class="cra-input !w-auto">
+            <option value="ALL">ทุกรอบการประเมิน (Phase)</option>
+          </select>
+          <select id="filter-sysfb-role" class="cra-input !w-auto">
+            <option value="ALL">ทุกบทบาทผู้ใช้งาน</option>
+            <option value="user">ผู้ขอรับบริการ (User)</option>
+            <option value="staff">เจ้าหน้าที่ทีมงาน (Staff)</option>
+            <option value="supervisor_admin">หัวหน้างาน / ผู้ดูแลระบบ</option>
+          </select>
+          <select id="filter-sysfb-type" class="cra-input !w-auto">
+            <option value="ALL">ทุกประเภทการส่ง</option>
+            <option value="Rating">แบบประเมินคะแนน (Rating)</option>
+            <option value="Issue_Followup">แจ้งปัญหา / เสนอแนะเพิ่มเติม</option>
+          </select>
+          <span id="sysfb-report-filter-summary" class="text-xs text-slate-500 ml-auto"></span>
+        </div>
+
+        <!-- KPI 4 ใบ -->
+        <div id="sysfb-report-kpi-row" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <!-- ตารางสถิติ 6 มิติหลัก (x̄, SD, ระดับ) -->
+        <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">สรุปคะแนนประเมินระบบ 6 มิติหลัก (x̄ &amp; SD)</h4>
+            <span class="text-xs text-slate-500">เกณฑ์ 5 ระดับ: &ge;4.50 มากที่สุด • 3.50–4.49 มาก • 2.50–3.49 ปานกลาง</span>
+          </div>
+          <div id="sysfb-report-core-table" class="space-y-2.5"></div>
+        </div>
+
+        <!-- คะแนนเจาะจงตามบทบาท + ความพร้อม & Top ปัญหา -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-6 p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <h4 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">คะแนนเฉพาะบทบาท (Role-Specific x̄ &amp; SD)</h4>
+            <div id="sysfb-report-role-scores" class="space-y-3"></div>
+          </div>
+
+          <div class="lg:col-span-6 p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-4">
+            <div class="space-y-2.5">
+              <h4 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">ความพร้อมในการใช้งานจริง &amp; อุปกรณ์ที่ใช้</h4>
+              <div id="sysfb-report-readiness-box" class="space-y-2"></div>
+            </div>
+            <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+              <h4 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Top ปัญหาที่พบ (จาก Quick Tags)</h4>
+              <div id="sysfb-report-issues-box" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- รายการข้อเสนอแนะแบบไม่ระบุตัวตน -->
+        <div class="space-y-2.5">
+          <h4 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">ข้อเสนอแนะและปัญหาที่แจ้งเข้ามา (PDPA Safe)</h4>
+          <div id="sysfb-report-comments-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
-  <script src="js/admin.js?v=2620"></script>
+  <script src="js/admin.js?v=2622"></script>
   <script src="js/app.js?v=2621"></script>
 </body>
 </html>
