@@ -110,28 +110,6 @@
     return sortedDataYears.filter(function (y) { return y >= (maxFY - 3); });
   }
 
-  function matchesFiscalPeriod(dateStr, fyFilter, periodFilter) {
-    if (fyFilter === 'ALL' && periodFilter === 'ALL') return true;
-    const ym = getBangkokYearMonth(dateStr);
-    if (!ym) return false;
-    const calYear = ym.year + 543;
-
-    if (fyFilter !== 'ALL' && String(calYear) !== String(fyFilter)) return false;
-    if (periodFilter === 'ALL') return true;
-    if (periodFilter === 'Q1') return ym.month >= 1 && ym.month <= 3;
-    if (periodFilter === 'Q2') return ym.month >= 4 && ym.month <= 6;
-    if (periodFilter === 'Q3') return ym.month >= 7 && ym.month <= 9;
-    if (periodFilter === 'Q4') return ym.month >= 10 && ym.month <= 12;
-    if (periodFilter.indexOf('M') === 0) {
-      return ym.month === Number(periodFilter.slice(1));
-    }
-    return true;
-  }
-
-  function formatFiscalYearLabel(yearBE) {
-    return 'ปี พ.ศ. ' + yearBE;
-  }
-
   function matchesServiceFilter(servicesStr, svcFilter) {
     if (!svcFilter || svcFilter === 'ALL') return true;
     const text = String(servicesStr || '').toLowerCase();
@@ -285,6 +263,102 @@
     const filteredSurveys = isFiltered
       ? allSurveys.filter(function (sv) {
           if (!matchesFiscalPeriod(sv.submittedAt, fyF, periodF)) return false;
+          if (!matchesServiceFilter(sv.services, svcF)) return false;
+          return true;
+        })
+      : allSurveys;
+
+    let sSpeed = 0, sQual = 0, sServ = 0, sOver = 0;
+    let npsSum = 0, npsCount = 0;
+    const staffSurveyMap = {};
+    const futureNeeds = [];
+
+    filteredSurveys.forEach(function (sv) {
+      sSpeed += Number(sv.scoreSpeed || 0);
+      sQual += Number(sv.scoreQuality || 0);
+      sServ += Number(sv.scoreService || 0);
+      sOver += Number(sv.scoreOverall || 0);
+
+      if (sv.npsScore !== null && sv.npsScore !== undefined && sv.npsScore !== '' && !isNaN(Number(sv.npsScore))) {
+        npsSum += Number(sv.npsScore);
+        npsCount++;
+      }
+      if (isMeaningfulText(sv.futureNeed)) {
+        futureNeeds.push(String(sv.futureNeed).trim());
+      }
+
+      (Array.isArray(sv.staffRatings) ? sv.staffRatings : []).forEach(function (sr) {
+        if (sr.notContacted) return;
+        const name = String(sr.staffName || '').trim();
+        if (!name) return;
+        if (!staffSurveyMap[name]) {
+          staffSurveyMap[name] = { staffName: name, count: 0, totalAvg: 0, tags: {} };
+        }
+        if (Number(sr.avgScore || 0) > 0) {
+          staffSurveyMap[name].count++;
+          staffSurveyMap[name].totalAvg += Number(sr.avgScore);
+        }
+        (Array.isArray(sr.tags) ? sr.tags : []).forEach(function (t) {
+          staffSurveyMap[name].tags[t] = (staffSurveyMap[name].tags[t] || 0) + 1;
+        });
+      });
+    });
+
+    const sc = filteredSurveys.length;
+    const staffSatisfaction = Object.keys(staffSurveyMap).map(function (k) {
+      const it = staffSurveyMap[k];
+      const topTags = Object.keys(it.tags)
+        .sort(function (a, b) { return it.tags[b] - it.tags[a]; })
+        .slice(0, 3);
+      return {
+        staffName: it.staffName,
+        ratingCount: it.count,
+        avgScore: it.count > 0 ? Number((it.totalAvg / it.count).toFixed(2)) : 0,
+        topTags: topTags
+      };
+    });
+
+    const kpi = {
+      totalRequests: filteredReqs.length,
+      completedRequests: completedCount,
+      onTimeRate: completedCount > 0 ? Math.round((onTimeCount / completedCount) * 100) : 100,
+      avgTurnaroundDays: completedCount > 0 ? Number((totalDays / completedCount).toFixed(1)) : 0,
+      surveyCount: sc,
+      avgSatisfaction: sc > 0 ? Number((sOver / sc).toFixed(2)) : 0,
+      avgNps: npsCount > 0 ? Number((npsSum / npsCount).toFixed(1)) : null,
+      satisfactionBreakdown: {
+        speed: sc > 0 ? Number((sSpeed / sc).toFixed(2)) : 0,
+        quality: sc > 0 ? Number((sQual / sc).toFixed(2)) : 0,
+        service: sc > 0 ? Number((sServ / sc).toFixed(2)) : 0,
+        overall: sc > 0 ? Number((sOver / sc).toFixed(2)) : 0
+      }
+    };
+
+    const recentAnonymousComments = filteredSurveys.slice(0, 10).map(function (sv) {
+      return {
+        services: sv.services,
+        scoreOverall: sv.scoreOverall,
+        npsScore: sv.npsScore,
+        comment: sv.comment,
+        strengthNote: sv.strengthNote,
+        submittedAt: sv.submittedAt
+      };
+    });
+
+    return {
+      alerts: filteredAlerts,
+      kpi: kpi,
+      pipeline: pipeline,
+      totalActive: filteredReqs.length,
+      topDepts: topDepts,
+      teamWorkload: Object.keys(workloadMap).map(function (k) { return workloadMap[k]; }),
+      serviceBreakdown: serviceBreakdown,
+      staffSatisfaction: staffSatisfaction,
+      recentAnonymousComments: recentAnonymousComments,
+      futureNeeds: futureNeeds.slice(0, 5)
+    };
+  }
+
   function renderSmartInsights(vm) {
     const el = document.getElementById('analytics-smart-insights');
     if (!el || !vm) return;
