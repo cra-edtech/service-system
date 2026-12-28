@@ -388,86 +388,54 @@
         </div>
       </div>
 
-      <!-- แถบแนะนำบริการ 4 ด้านแบบกะทัดรัด (แสดงเฉพาะบนมือถือ/แท็บเล็ต วางเหนือ Footer) -->
-      <div class="relative z-10 lg:hidden w-full max-w-md mx-auto mt-5 mb-2 space-y-2.5">
-        <div class="text-xs font-bold text-slate-500 dark:text-slate-400 text-center">บริการผลิตสื่อดิจิทัลในระบบ</div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="px-3 py-2.5 rounded-2xl bg-white dark:bg-slate-900/85 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-blue-700 text-white flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>
-              </svg>
-            </div>
-            <div class="min-w-0">
-              <div class="text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">ถ่ายภาพนิ่ง</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">พิธีการ &amp; กิจกรรม</div>
-            </div>
-          </div>
-
-          <div class="px-3 py-2.5 rounded-2xl bg-white dark:bg-slate-900/85 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m22 8-6 4 6 4V8Z"/><rect width="14" height="12" x="2" y="6" rx="2" ry="2"/>
-              </svg>
-            </div>
-            <div class="min-w-0">
-              <div class="text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">วิดีโอ &amp; ตัดต่อ</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">สื่อการสอน &amp; Live</div>
-            </div>
-          </div>
-
-          <div class="px-3 py-2.5 rounded-2xl bg-white dark:bg-slate-900/85 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/>
-                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>
-              </svg>
-            </div>
-            <div class="min-w-0">
-              <div class="text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">ผลิตสื่อกราฟิก</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">โปสเตอร์ &amp; ออนไลน์</div>
-            </div>
-          </div>
-
-          <div class="px-3 py-2.5 rounded-2xl bg-white dark:bg-slate-900/85 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>
-              </svg>
-            </div>
-            <div class="min-w-0">
-              <div class="text-xs font-bold text-slate-900 dark:text-white leading-tight truncate">ประชาสัมพันธ์</div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">FB, LINE, Intranet</div>
-            </div>
-          </div>
+      <!-- แถบชิปบริการแบบมินิมอล (แสดงเฉพาะบนมือถือ/แท็บเล็ต วางเหนือ Footer) -->
+      <div class="relative z-10 lg:hidden w-full max-w-md mx-auto mt-5 mb-1">
+        <div class="flex flex-wrap items-center justify-center gap-1.5">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>ถ่ายภาพนิ่ง
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>วิดีโอ &amp; ตัดต่อ
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-purple-600"></span>สื่อกราฟิก
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>ประชาสัมพันธ์
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+            <span class="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>ห้องสตูดิโอ
+          </span>
         </div>
       </div>
 
-      <footer class="relative z-10 w-full max-w-md mx-auto lg:max-w-none mt-4 lg:mt-0 pt-5 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500 dark:text-slate-400">
-        <div class="flex flex-wrap items-center gap-4">
-          <button type="button" id="btn-open-staff-login" class="hover:text-blue-700 dark:hover:text-blue-400 transition inline-flex items-center gap-1.5 font-medium">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-            </svg>
-            สำหรับเจ้าหน้าที่
-          </button>
+      <footer class="relative z-10 w-full max-w-md mx-auto lg:max-w-none mt-4 lg:mt-0 pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+        <div class="flex flex-wrap items-center justify-center lg:justify-between gap-x-4 gap-y-2">
+          <div class="flex items-center gap-4">
+            <button type="button" id="btn-open-staff-login" class="hover:text-blue-700 dark:hover:text-blue-400 transition inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
+              <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              สำหรับเจ้าหน้าที่
+            </button>
 
-          <button type="button" data-open-pdpa class="hover:text-emerald-700 dark:hover:text-emerald-400 transition inline-flex items-center gap-1.5 font-medium">
-            <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+            <button type="button" data-open-pdpa class="hover:text-emerald-700 dark:hover:text-emerald-400 transition inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
+              <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+              </svg>
+              นโยบาย PDPA
+            </button>
+          </div>
+
+          <button type="button" id="btn-clear-session" class="hover:text-rose-600 dark:hover:text-rose-400 transition inline-flex items-center gap-1.5 font-medium whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
             </svg>
-            นโยบาย PDPA
+            Clear session
           </button>
         </div>
 
-        <button type="button" id="btn-clear-session" class="hover:text-rose-600 dark:hover:text-rose-400 transition inline-flex items-center gap-1.5 font-medium">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
-          </svg>
-          Clear session
-        </button>
-
-        <div class="w-full pt-2 border-t border-slate-200/70 dark:border-slate-800/80 text-center text-xs text-slate-500 dark:text-slate-400 space-y-0.5">
+        <div class="w-full pt-2.5 border-t border-slate-200/70 dark:border-slate-800/80 text-center text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 space-y-0.5">
           <div>Designed and developed by : Natchanan Pumrakum</div>
           <div>CHULABHORN ROYAL ACADEMY Copyright &copy; 2026 All Right Reserved</div>
         </div>
