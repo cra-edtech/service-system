@@ -395,22 +395,25 @@
       const minActive = Number(activeTeam[activeTeam.length - 1].activeSubtasks || 0);
 
       if (maxActive > 0) {
-        if (activeTeam.length === 1) {
-          workloadInsight = 'งานค้างปัจจุบัน: ' + activeTeam[0].name + ' (' + maxActive + ' งานย่อย)';
-        } else if (maxActive === minActive) {
-          workloadInsight = 'ภาระงานสมดุลเท่ากันทุกคน (คนละ ' + maxActive + ' งานย่อย)';
-        } else {
-          const busiestList = activeTeam.filter(function (s) { return Number(s.activeSubtasks || 0) === maxActive; });
-          const lightestList = activeTeam.filter(function (s) { return Number(s.activeSubtasks || 0) === minActive; });
-          const busiestLabel = busiestList.length === 1
-            ? busiestList[0].name
-            : (busiestList[0].name + ' และอีก ' + (busiestList.length - 1) + ' คน');
-          const lightestLabel = lightestList.length === 1
-            ? lightestList[0].name
-            : (lightestList[0].name + ' และอีก ' + (lightestList.length - 1) + ' คน');
+        const formatNames = function (list) {
+          if (list.length === 1) return list[0].name;
+          if (list.length === 2) return list[0].name + ' และ ' + list[1].name;
+          return list[0].name + ' และอีก ' + (list.length - 1) + ' คน';
+        };
+        const busiestList = activeTeam.filter(function (s) { return Number(s.activeSubtasks || 0) === maxActive; });
+        const lightestList = activeTeam.filter(function (s) { return Number(s.activeSubtasks || 0) === minActive; });
 
-          workloadInsight = 'งานค้างมากสุด: ' + busiestLabel + ' (' + maxActive + ' งานย่อย)' +
-            ' • ว่างสุด: ' + lightestLabel + ' (' + minActive + ')';
+        if (activeTeam.length === 1) {
+          workloadInsight = 'กำลังทำอยู่: ' + activeTeam[0].name + ' (' + maxActive + ' งานย่อย)';
+        } else if (maxActive === minActive) {
+          workloadInsight = 'ภาระงานสมดุลเท่ากัน (คนละ ' + maxActive + ' งานย่อย)';
+        } else if ((maxActive - minActive) <= 1) {
+          workloadInsight = 'ภาระงานค่อนข้างสมดุล (' + minActive + '–' + maxActive + ' งาน/คน) • สูงสุด: ' + formatNames(busiestList);
+        } else {
+          const minLabel = minActive === 0
+            ? 'ว่างพร้อมรับงาน: ' + formatNames(lightestList)
+            : 'น้อยสุด: ' + formatNames(lightestList) + ' (คนละ ' + minActive + ' งาน)';
+          workloadInsight = 'กำลังทำสูงสุด: ' + formatNames(busiestList) + ' (' + maxActive + ' งานย่อย) • ' + minLabel;
         }
       }
     }
