@@ -1334,6 +1334,10 @@
       });
     });
 
+    const avg = function (sum, cnt) {
+      return cnt > 0 ? Number((sum / cnt).toFixed(2)) : 0;
+    };
+
     const hintEl = document.getElementById('survey-report-filter-hint');
     if (hintEl) {
       if (sFilter === 'ALL') {
@@ -1346,6 +1350,80 @@
         hintEl.className = 'text-xs px-3 py-2 rounded-xl bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200/70 dark:border-blue-800/60 text-blue-800 dark:text-blue-200';
         hintEl.textContent = 'กรองรายชื่อเจ้าหน้าที่ระดับงานย่อยแล้ว: แสดงเฉพาะผู้ที่รับผิดชอบงานบริการนี้จริง (คะแนนภาพรวม/NPS ยังอ้างอิงจากใบประเมินที่มีบริการนี้)';
       }
+    }
+
+    const promoPct = npsCount > 0 ? Math.round((promoters / npsCount) * 100) : 0;
+    const passPct = npsCount > 0 ? Math.round((passives / npsCount) * 100) : 0;
+    const detPct = npsCount > 0 ? Math.round((detractors / npsCount) * 100) : 0;
+    const netPromoterScore = npsCount > 0 ? Math.round(((promoters - detractors) / npsCount) * 100) : null;
+
+    const kpiRowEl = document.getElementById('survey-report-kpi-row');
+    if (kpiRowEl) {
+      kpiRowEl.innerHTML =
+        '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">' +
+          '<div class="text-xs text-slate-500">จำนวนแบบประเมิน</div>' +
+          '<div class="text-xl font-bold text-blue-700 dark:text-blue-400 mt-1">' + n + ' รายการ</div>' +
+        '</div>' +
+        '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">' +
+          '<div class="text-xs text-slate-500">คะแนนภาพรวมเฉลี่ย</div>' +
+          '<div class="text-xl font-bold text-amber-500 mt-1">' + avg(sumOv, n) + ' / 5.0</div>' +
+        '</div>' +
+        '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">' +
+          '<div class="text-xs text-slate-500">คะแนน NPS เฉลี่ย</div>' +
+          '<div class="text-xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">' + (npsCount > 0 ? avg(npsSum, npsCount) + ' / 10' : '-') + '</div>' +
+        '</div>' +
+        '<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800">' +
+          '<div class="text-xs text-slate-500">Net Promoter Score</div>' +
+          '<div class="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">' + (netPromoterScore !== null ? netPromoterScore + '%' : '-') + '</div>' +
+        '</div>';
+    }
+
+    const dimsEl = document.getElementById('survey-report-4dims');
+    if (dimsEl) {
+      const dims = [
+        { label: 'ความรวดเร็วและตรงต่อเวลา', score: avg(sumSp, n) },
+        { label: 'คุณภาพและความสวยงามของผลงาน', score: avg(sumQ, n) },
+        { label: 'การประสานงานและการให้บริการ', score: avg(sumSv, n) },
+        { label: 'ความพึงพอใจในภาพรวม', score: avg(sumOv, n) }
+      ];
+      dimsEl.innerHTML = dims.map(function (d) {
+        const pct = Math.round((Number(d.score || 0) / 5) * 100);
+        return (
+          '<div class="space-y-1">' +
+            '<div class="flex justify-between text-xs">' +
+              '<span class="text-slate-600 dark:text-slate-300">' + d.label + '</span>' +
+              '<span class="font-bold text-amber-600 dark:text-amber-400">' + d.score + ' / 5.0</span>' +
+            '</div>' +
+            '<div class="w-full h-2 rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">' +
+              '<div class="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500" style="width:' + pct + '%"></div>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    const npsBoxEl = document.getElementById('survey-report-nps-box');
+    if (npsBoxEl) {
+      npsBoxEl.innerHTML =
+        '<div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden flex">' +
+          (promoPct > 0 ? '<div class="h-full bg-emerald-500" style="width:' + promoPct + '%"></div>' : '') +
+          (passPct > 0 ? '<div class="h-full bg-amber-400" style="width:' + passPct + '%"></div>' : '') +
+          (detPct > 0 ? '<div class="h-full bg-rose-500" style="width:' + detPct + '%"></div>' : '') +
+        '</div>' +
+        '<div class="grid grid-cols-3 gap-2 text-center text-xs">' +
+          '<div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">' +
+            '<div class="font-bold text-sm">' + promoPct + '%</div>' +
+            '<div class="mt-0.5">พร้อมแนะนำ (9-10)</div>' +
+          '</div>' +
+          '<div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">' +
+            '<div class="font-bold text-sm">' + passPct + '%</div>' +
+            '<div class="mt-0.5">ปานกลาง (7-8)</div>' +
+          '</div>' +
+          '<div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300">' +
+            '<div class="font-bold text-sm">' + detPct + '%</div>' +
+            '<div class="mt-0.5">ควรปรับปรุง (0-6)</div>' +
+          '</div>' +
+        '</div>';
     }
 
     const staffEl = document.getElementById('survey-report-staff-table');
