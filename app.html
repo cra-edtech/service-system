@@ -906,17 +906,20 @@
         <div class="bento-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-2.5">
             <select id="analytics-filter-fy" class="cra-input !w-auto">
-              <option value="ALL">ทุกปี (พ.ศ.)</option>
+              <option value="ALL">ทุกปีงบประมาณ</option>
             </select>
             <select id="analytics-filter-period" class="cra-input !w-auto">
-              <option value="ALL">ทั้งปี (ม.ค. – ธ.ค.)</option>
-              <optgroup label="รายไตรมาส (ปีปฏิทิน)">
-                <option value="Q1">ไตรมาส 1 (ม.ค. – มี.ค.)</option>
-                <option value="Q2">ไตรมาส 2 (เม.ย. – มิ.ย.)</option>
-                <option value="Q3">ไตรมาส 3 (ก.ค. – ก.ย.)</option>
-                <option value="Q4">ไตรมาส 4 (ต.ค. – ธ.ค.)</option>
+              <option value="ALL">ทั้งปีงบประมาณ (ต.ค. – ก.ย.)</option>
+              <optgroup label="รายไตรมาส (ปีงบประมาณราชการ)">
+                <option value="Q1">ไตรมาส 1 (ต.ค. – ธ.ค.)</option>
+                <option value="Q2">ไตรมาส 2 (ม.ค. – มี.ค.)</option>
+                <option value="Q3">ไตรมาส 3 (เม.ย. – มิ.ย.)</option>
+                <option value="Q4">ไตรมาส 4 (ก.ค. – ก.ย.)</option>
               </optgroup>
-              <optgroup label="รายเดือน (ม.ค. – ธ.ค.)">
+              <optgroup label="รายเดือน (ต.ค. – ก.ย.)">
+                <option value="M10">เดือนตุลาคม</option>
+                <option value="M11">เดือนพฤศจิกายน</option>
+                <option value="M12">เดือนธันวาคม</option>
                 <option value="M1">เดือนมกราคม</option>
                 <option value="M2">เดือนกุมภาพันธ์</option>
                 <option value="M3">เดือนมีนาคม</option>
@@ -926,9 +929,6 @@
                 <option value="M7">เดือนกรกฎาคม</option>
                 <option value="M8">เดือนสิงหาคม</option>
                 <option value="M9">เดือนกันยายน</option>
-                <option value="M10">เดือนตุลาคม</option>
-                <option value="M11">เดือนพฤศจิกายน</option>
-                <option value="M12">เดือนธันวาคม</option>
               </optgroup>
             </select>
             <select id="analytics-filter-service" class="cra-input !w-auto">
@@ -948,6 +948,9 @@
             <button type="button" id="btn-print-report" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">พิมพ์รายงาน</button>
           </div>
         </div>
+
+        <!-- Smart Executive Insights Panel -->
+        <div id="analytics-smart-insights" class="bento-card p-5 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white border-0 shadow-lg space-y-3"></div>
 
         <div id="analytics-alerts-row" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
         <div id="analytics-kpi-row" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
@@ -1239,17 +1242,20 @@
       <div class="p-5 overflow-y-auto space-y-5">
         <div class="flex flex-wrap gap-2.5">
           <select id="filter-survey-fy" class="cra-input !w-auto">
-            <option value="ALL">ทุกปี (พ.ศ.)</option>
+            <option value="ALL">ทุกปีงบประมาณ</option>
           </select>
           <select id="filter-survey-period" class="cra-input !w-auto">
-            <option value="ALL">ทั้งปี (ม.ค. – ธ.ค.)</option>
-            <optgroup label="รายไตรมาส (ปีปฏิทิน)">
-              <option value="Q1">ไตรมาส 1 (ม.ค. – มี.ค.)</option>
-              <option value="Q2">ไตรมาส 2 (เม.ย. – มิ.ย.)</option>
-              <option value="Q3">ไตรมาส 3 (ก.ค. – ก.ย.)</option>
-              <option value="Q4">ไตรมาส 4 (ต.ค. – ธ.ค.)</option>
+            <option value="ALL">ทั้งปีงบประมาณ (ต.ค. – ก.ย.)</option>
+            <optgroup label="รายไตรมาส (ปีงบประมาณราชการ)">
+              <option value="Q1">ไตรมาส 1 (ต.ค. – ธ.ค.)</option>
+              <option value="Q2">ไตรมาส 2 (ม.ค. – มี.ค.)</option>
+              <option value="Q3">ไตรมาส 3 (เม.ย. – มิ.ย.)</option>
+              <option value="Q4">ไตรมาส 4 (ก.ค. – ก.ย.)</option>
             </optgroup>
-            <optgroup label="รายเดือน (ม.ค. – ธ.ค.)">
+            <optgroup label="รายเดือน (ต.ค. – ก.ย.)">
+              <option value="M10">เดือนตุลาคม</option>
+              <option value="M11">เดือนพฤศจิกายน</option>
+              <option value="M12">เดือนธันวาคม</option>
               <option value="M1">เดือนมกราคม</option>
               <option value="M2">เดือนกุมภาพันธ์</option>
               <option value="M3">เดือนมีนาคม</option>
@@ -1259,9 +1265,6 @@
               <option value="M7">เดือนกรกฎาคม</option>
               <option value="M8">เดือนสิงหาคม</option>
               <option value="M9">เดือนกันยายน</option>
-              <option value="M10">เดือนตุลาคม</option>
-              <option value="M11">เดือนพฤศจิกายน</option>
-              <option value="M12">เดือนธันวาคม</option>
             </optgroup>
           </select>
           <select id="filter-survey-service" class="cra-input !w-auto">
@@ -1288,7 +1291,7 @@
   <!-- Scripts -->
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
-  <script src="js/admin.js?v=2611"></script>
-  <script src="js/app.js?v=2611"></script>
+  <script src="js/admin.js?v=2612"></script>
+  <script src="js/app.js?v=2612"></script>
 </body>
 </html>
