@@ -43,13 +43,25 @@
 
   <!-- Embedded Core Styles & Dark Mode Date/Time Fix (ป้องกันหน้าเว็บพังและปรับขนาดตัวอักษรให้อ่านสบายตา) -->
   <style>
+    /* บังคับ color-scheme ตามโหมดของเว็บเพื่อไม่ให้ macOS แสดงเมนูสีเทาในโหมดสว่าง */
+    html:not(.dark) { color-scheme: light; }
+    html.dark { color-scheme: dark; }
+
     /* ขยายฐานตัวอักษรทั้งระบบให้เหมาะกับฟอนต์ไทย (ChulabhornLikit / Sarabun) */
     html { font-size: 18px; }
     @media (max-width: 640px) {
       html { font-size: 16.5px; }
     }
-    body {
+    body,
+    input,
+    select,
+    textarea,
+    button,
+    option,
+    .flatpickr-calendar {
       font-family: 'ChulabhornLikitText', 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    body {
       font-size: 1rem;
       line-height: 1.65;
     }
@@ -125,6 +137,98 @@
       border-color: #3B82F6;
       background-color: #0F172A;
       box-shadow: 0 0 0 3.5px rgba(59, 130, 246, 0.22);
+    }
+    /* Custom Select Popover & Custom Time Picker (แก้ปัญหาพื้นเทาและฟอนต์ Native บน macOS/Chrome) */
+    select.cra-input {
+      cursor: pointer;
+    }
+    .cra-custom-popover {
+      position: fixed;
+      z-index: 9999;
+      border-radius: 1rem;
+      border: 1px solid #E2E8F0;
+      background-color: #FFFFFF;
+      color: #0F172A;
+      box-shadow: 0 20px 44px -14px rgba(15, 23, 42, 0.24), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+      font-family: 'ChulabhornLikitText', 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow: hidden;
+    }
+    html.dark .cra-custom-popover {
+      background-color: #0F172A;
+      border-color: #334155;
+      color: #F8FAFC;
+      box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65);
+    }
+    .cra-select-option {
+      width: 100%;
+      text-align: left;
+      padding: 0.55rem 0.9rem;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      border-radius: 0.65rem;
+      color: #1E293B;
+      transition: background-color 0.12s ease, color 0.12s ease;
+      cursor: pointer;
+    }
+    .cra-select-option:hover {
+      background-color: #EFF6FF;
+      color: #1D4ED8;
+    }
+    .cra-select-option.selected {
+      background-color: #DBEAFE;
+      color: #1D4ED8;
+      font-weight: 700;
+    }
+    html.dark .cra-select-option {
+      color: #E2E8F0;
+    }
+    html.dark .cra-select-option:hover {
+      background-color: #1E293B;
+      color: #93C5FD;
+    }
+    html.dark .cra-select-option.selected {
+      background-color: rgba(37, 99, 235, 0.32);
+      color: #93C5FD;
+      font-weight: 700;
+    }
+    .cra-time-col {
+      max-height: 216px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+    .cra-time-cell {
+      width: 100%;
+      padding: 0.42rem 0.5rem;
+      border-radius: 0.6rem;
+      text-align: center;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #1E293B;
+      transition: background-color 0.12s ease, color 0.12s ease;
+      cursor: pointer;
+    }
+    .cra-time-cell:hover {
+      background-color: #EFF6FF;
+      color: #1D4ED8;
+    }
+    .cra-time-cell.active {
+      background-color: #1D4ED8;
+      color: #FFFFFF;
+    }
+    html.dark .cra-time-cell {
+      color: #E2E8F0;
+    }
+    html.dark .cra-time-cell:hover {
+      background-color: #1E293B;
+      color: #93C5FD;
+    }
+    html.dark .cra-time-cell.active {
+      background-color: #2563EB;
+      color: #FFFFFF;
     }
     /* แก้ไอคอนปฏิทินและนาฬิกาใน Dark Mode (ข้อ 9 & 15) */
     input[type="time"] {
@@ -604,31 +708,32 @@
 
             <!-- Step 3 -->
             <div id="wizard-panel-3" class="hidden space-y-5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">ระบุขอบเขตงานบริการ</h3>
-                  <p class="text-sm text-slate-500 mt-0.5">กรอกรายละเอียดเฉพาะบริการที่เลือกไว้</p>
-                </div>
-                <div id="wizard-service-tabs" class="flex flex-wrap gap-2"></div>
+              <div>
+                <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">ระบุขอบเขตงานบริการ</h3>
+                <p class="text-sm text-slate-500 mt-0.5">กรอกรายละเอียดเพิ่มเติมเฉพาะบริการที่ท่านเลือกไว้</p>
               </div>
+              <div id="wizard-service-tabs" class="flex flex-wrap gap-2"></div>
 
               <!-- Photo -->
               <div id="fields-photo" class="hidden p-5 rounded-2xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-800/60 space-y-4">
                 <div class="text-base font-bold text-blue-800 dark:text-blue-300">รายละเอียดงานถ่ายภาพนิ่ง (Photography)</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                  <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-700" value="พิธีการ / ทางการ" /><span>พิธีการ / ทางการ</span></label>
-                  <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-700" value="กิจกรรม / เป็นกันเอง" /><span>กิจกรรม / เป็นกันเอง</span></label>
-                  <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-700" value="ภาพผู้บริหาร / วิทยากร" /><span>ภาพผู้บริหาร / วิทยากร</span></label>
-                  <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-700" value="ภาพบรรยากาศ / สิ่งอำนวยความสะดวก" /><span>ภาพบรรยากาศ / สิ่งอำนวยความสะดวก</span></label>
+                <div class="space-y-2">
+                  <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">รูปแบบบรรยากาศที่ต้องการ (เลือกได้มากกว่า 1 ข้อ)</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-700" value="พิธีการ / ทางการ (Formal Ceremony)" /><span>พิธีการ / ทางการ (Formal Ceremony)</span></label>
+                    <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-700" value="บรรยากาศ / แคนดิด (Candid / Event)" /><span>บรรยากาศ / แคนดิด (Candid / Event)</span></label>
+                    <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-700" value="ภาพบุคคล / พอร์ตเทรต (Portrait / Executive)" /><span>ภาพบุคคล / พอร์ตเทรต (Portrait / Executive)</span></label>
+                    <label class="flex items-center gap-2.5 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 cursor-pointer"><input type="checkbox" class="photo-style-cb w-4 h-4 rounded text-blue-700" value="ภาพหมู่ / หมู่คณะ (Group Photo)" /><span>ภาพหมู่ / หมู่คณะ (Group Photo)</span></label>
+                  </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label for="photo-time-note" class="block text-sm font-semibold mb-1.5">หมายเหตุแยกช่วงเวลา (เช้า-บ่าย)</label>
-                    <input id="photo-time-note" type="text" class="cra-input" placeholder="เช่น เช้าพิธีเปิด บ่ายเวิร์กชอป" />
+                    <label for="photo-time-note" class="block text-sm font-semibold mb-1.5">หมายเหตุแยกช่วงเวลา (ไม่บังคับ)</label>
+                    <input id="photo-time-note" type="text" class="cra-input" placeholder="เช่น ช่วงเช้าพิธีเปิด 09:00 น. ช่วงบ่ายเวิร์กชอป" />
                   </div>
                   <div>
-                    <label for="photo-focus" class="block text-sm font-semibold mb-1.5">จุดเน้น / ภาพสำคัญที่ต้องการ</label>
-                    <input id="photo-focus" type="text" class="cra-input" placeholder="เช่น ภาพรับมอบโล่ ภาพกลุ่มผู้เข้าอบรม" />
+                    <label for="photo-focus" class="block text-sm font-semibold mb-1.5">จุดเน้น / ภาพสำคัญที่ต้องการ (ไม่บังคับ)</label>
+                    <input id="photo-focus" type="text" class="cra-input" placeholder="เช่น ภาพผู้บริหารรับมอบโล่, ป้ายชื่องาน" />
                   </div>
                 </div>
               </div>
@@ -648,12 +753,34 @@
                   <div id="video-format-specs-list" class="space-y-2.5"></div>
                 </div>
 
-                <div id="video-edu-location-box" class="hidden p-4 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800 space-y-2.5 text-sm">
-                  <div class="font-bold text-orange-800 dark:text-orange-300">สถานที่ถ่ายทำสื่อการสอน</div>
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="video-edu-location" value="ห้องสตูดิโอ (EdTech Studio)" checked /><span>ห้องสตูดิโอ (EdTech Studio)</span></label>
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="video-edu-location" value="ใช้สถานที่เดียวกับข้อมูลโครงการ" /><span>ใช้สถานที่เดียวกับข้อมูลโครงการ</span></label>
-                  <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="video-edu-location" value="ระบุสถานที่ใหม่" /><span>ระบุสถานที่ใหม่</span></label>
-                  <input id="video-edu-location-other" type="text" placeholder="ระบุสถานที่ถ่ายทำสื่อการสอน..." class="cra-input hidden" />
+                <div id="video-edu-location-box" class="hidden p-4 rounded-xl bg-white dark:bg-slate-900 border border-orange-200 dark:border-orange-800 space-y-4 text-sm">
+                  <div class="space-y-3">
+                    <div class="font-bold text-orange-800 dark:text-orange-300">รายละเอียดบทเรียนและระยะเวลาสื่อการสอน (คำนวณอัตโนมัติ)</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label for="video-edu-lessons" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">จำนวนบทเรียน (บท) *</label>
+                        <input id="video-edu-lessons" type="number" min="1" step="1" placeholder="เช่น 6" class="cra-input !py-2 !text-sm" />
+                      </div>
+                      <div>
+                        <label for="video-edu-mins-per-lesson" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">ความยาวต่อบทเรียน (นาที) *</label>
+                        <input id="video-edu-mins-per-lesson" type="number" min="1" step="1" placeholder="เช่น 15" class="cra-input !py-2 !text-sm" />
+                      </div>
+                      <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาทั้งหมด (อัตโนมัติ)</label>
+                        <div id="video-edu-total-duration-display" class="px-3.5 py-2 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/70 text-orange-800 dark:text-orange-200 font-bold text-sm min-h-[42px] flex items-center">
+                          กรอกจำนวนบทและเวลาต่อบท
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="pt-3 border-t border-orange-100 dark:border-orange-900/50 space-y-2.5">
+                    <div class="font-bold text-orange-800 dark:text-orange-300">สถานที่ถ่ายทำสื่อการสอน</div>
+                    <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="video-edu-location" value="ห้องสตูดิโอ (EdTech Studio)" checked /><span>ห้องสตูดิโอ (EdTech Studio)</span></label>
+                    <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="video-edu-location" value="ใช้สถานที่เดียวกับข้อมูลโครงการ" /><span>ใช้สถานที่เดียวกับข้อมูลโครงการ</span></label>
+                    <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="video-edu-location" value="ระบุสถานที่ใหม่" /><span>ระบุสถานที่ใหม่</span></label>
+                    <input id="video-edu-location-other" type="text" placeholder="ระบุสถานที่ถ่ายทำสื่อการสอน..." class="cra-input hidden" />
+                  </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1074,6 +1201,7 @@
         </div>
         <input id="edit-user-email" type="email" class="cra-input" />
         <select id="edit-user-dept" class="cra-input"></select>
+        <input id="edit-user-subdept" type="text" placeholder="ฝ่าย / งาน หรือ หลักสูตร (พิมพ์เพิ่มเติมได้)" class="cra-input" />
         <div class="grid grid-cols-2 gap-3">
           <select id="edit-user-role" class="cra-input">
             <option value="user">ผู้รับบริการ (user)</option>
@@ -1160,7 +1288,7 @@
   <!-- Scripts -->
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
-  <script src="js/admin.js?v=2606"></script>
-  <script src="js/app.js?v=2607"></script>
+  <script src="js/admin.js?v=2609"></script>
+  <script src="js/app.js?v=2609"></script>
 </body>
 </html>
