@@ -123,6 +123,67 @@
     return text.indexOf(f) > -1;
   }
 
+  /**
+   * ตรวจว่าคะแนนประเมินของเจ้าหน้าที่คนนั้นตรงกับบริการระดับงานย่อยที่กรองอยู่จริงหรือไม่
+   */
+  function matchesStaffRatingService(sr, surveyServices, svcFilter) {
+    if (!svcFilter || svcFilter === 'ALL') return true;
+    if (!sr || sr.notContacted) return false;
+
+    const staffServices = [];
+    if (Array.isArray(sr.services)) {
+      sr.services.forEach(function (v) {
+        const s = String(v || '').trim();
+        if (s && staffServices.indexOf(s) === -1) staffServices.push(s);
+      });
+    }
+    if (Array.isArray(sr.subtasks)) {
+      sr.subtasks.forEach(function (v) {
+        const s = String(v || '').trim();
+        if (s && staffServices.indexOf(s) === -1) staffServices.push(s);
+      });
+    }
+
+    // หากมีข้อมูลการจับคู่งานย่อยจากเซิร์ฟเวอร์ ให้กรองอย่างเข้มงวดเฉพาะงานย่อยที่รับผิดชอบจริง
+    if (staffServices.length > 0 || sr.subtaskMatched === true) {
+      return staffServices.length > 0 && matchesServiceFilter(staffServices.join(' , '), svcFilter);
+    }
+
+    // กรณีแบบประเมินเก่าที่ไม่มีข้อมูลงานย่อยใน Requests ให้ Fallback เทียบกับบริการรวมของใบคำขอ
+    return matchesServiceFilter(surveyServices, svcFilter);
+  }
+
+  function isMultiServiceSurvey(servicesStr) {
+    return String(servicesStr || '')
+      .split(',')
+      .map(function (s) { return s.trim(); })
+      .filter(Boolean).length > 1;
+  }
+
+  function getMatchedStaffNamesForSurvey(r, svcFilter, stFilter) {
+    const ratings = Array.isArray(r && r.staffRatings) ? r.staffRatings : [];
+    const matched = [];
+    ratings.forEach(function (sr) {
+      if (!sr || sr.notContacted) return;
+      const name = String(sr.staffName || '').trim();
+      if (!name) return;
+      if (stFilter && stFilter !== 'ALL' && name !== stFilter) return;
+      if (!matchesStaffRatingService(sr, r.services, svcFilter)) return;
+      if (matched.indexOf(name) === -1) matched.push(name);
+    });
+    if (matched.length > 0) return matched;
+
+    if (ratings.length === 0) {
+      return String((r && r.assignedStaff) || '')
+        .split(',')
+        .map(function (s) { return s.trim(); })
+        .filter(function (name) {
+          return name && (!stFilter || stFilter === 'ALL' || name === stFilter);
+        });
+    }
+    return [];
+  }
+
   function getRequestWorkDate(r) {
     if (!r) return '';
     if (r.Event_Date && String(r.Event_Date).trim()) return r.Event_Date;
@@ -343,7 +404,9 @@
       }
 
       (Array.isArray(sv.staffRatings) ? sv.staffRatings : []).forEach(function (sr) {
-        if (sr.notContacted) return;
+        if (!sr || sr.notContacted) return;
+        // กรองรายชื่อและคะแนนเจ้าหน้าที่หน้า Dashboard ให้ตรงระดับงานย่อยตามบริการที่เลือก
+        if (!matchesStaffRatingService(sr, sv.services, svcF)) return;
         const name = String(sr.staffName || '').trim();
         if (!name) return;
         if (!staffSurveyMap[name]) {
@@ -1110,12 +1173,58 @@
       if (!matchesFiscalPeriod(r.submittedAt, fyFilter, periodFilter)) return false;
       if (!matchesServiceFilter(r.services, sFilter)) return false;
       if (stFilter !== 'ALL') {
-        const inList = String(r.assignedStaff || '').indexOf(stFilter) > -1;
-        const inRatings = (r.staffRatings || []).some(function (sr) { return sr.staffName === stFilter; });
-        if (!inList && !inRatings) return false;
+        const ratings = Array.isArray(r.staffRatings) ? r.staffRatings : [];
+        if (ratings.length > 0) {
+          const matched = ratings.some(function (sr) {
+            return sr && !sr.notContacted &&
+              String(sr.staffName || '').trim() === stFilter &&
+              matchesStaffRatingService(sr, r.services, sFilter);
+          });
+          if (!matched) return false;
+        } else {
+          const inList = String(r.assignedStaff || '')
+            .split(',')
+            .map(function (s) { return s.trim(); })
+            .indexOf(stFilter) > -1;
+          if (!inList) return false;
+        }
       }
       return true;
     });
+  }
+
+  /**
+   * อัปเดตรายชื่อเจ้าหน้าที่ใน Dropdown ให้แสดงเฉพาะคนที่รับผิดชอบงานย่อยตรงกับช่วงเวลาและบริการที่เลือก
+   */
+  function syncSurveyStaffFilterOptions(preserveSelection) {
+    const staffSel = document.getElementById('filter-survey-staff');
+    if (!staffSel) return;
+
+    const records = (adminState.analytics && Array.isArray(adminState.analytics.surveyRecords))
+      ? adminState.analytics.surveyRecords
+      : [];
+    const fyFilter = document.getElementById('filter-survey-fy')?.value || 'ALL';
+    const periodFilter = document.getElementById('filter-survey-period')?.value || 'ALL';
+    const sFilter = document.getElementById('filter-survey-service')?.value || 'ALL';
+    const prevStaff = preserveSelection ? (staffSel.value || 'ALL') : 'ALL';
+
+    const staffNames = new Set();
+    records.forEach(function (r) {
+      if (!matchesFiscalPeriod(r.submittedAt, fyFilter, periodFilter)) return;
+      if (!matchesServiceFilter(r.services, sFilter)) return;
+      getMatchedStaffNamesForSurvey(r, sFilter, 'ALL').forEach(function (n) {
+        staffNames.add(n);
+      });
+    });
+
+    const sortedNames = Array.from(staffNames).sort(function (a, b) {
+      return String(a).localeCompare(String(b), 'th');
+    });
+    staffSel.innerHTML = '<option value="ALL">เจ้าหน้าที่ทุกคน</option>' + sortedNames.map(function (n) {
+      return '<option value="' + window.CRA_UI.escapeHtml(n) + '">' + window.CRA_UI.escapeHtml(n) + '</option>';
+    }).join('');
+
+    staffSel.value = (prevStaff !== 'ALL' && sortedNames.indexOf(prevStaff) > -1) ? prevStaff : 'ALL';
   }
 
   function populateSurveyReportFilters() {
@@ -1125,7 +1234,6 @@
     const fySel = document.getElementById('filter-survey-fy');
     const periodSel = document.getElementById('filter-survey-period');
     const svcSel = document.getElementById('filter-survey-service');
-    const staffSel = document.getElementById('filter-survey-staff');
 
     if (fySel) {
       const years = new Set();
@@ -1147,16 +1255,7 @@
     if (svcSel) {
       svcSel.value = document.getElementById('analytics-filter-service')?.value || 'ALL';
     }
-    if (staffSel) {
-      const staffNames = new Set();
-      records.forEach(function (r) {
-        String(r.assignedStaff || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean).forEach(function (s) { staffNames.add(s); });
-        (r.staffRatings || []).forEach(function (sr) { if (sr.staffName) staffNames.add(sr.staffName); });
-      });
-      staffSel.innerHTML = '<option value="ALL">เจ้าหน้าที่ทุกคน</option>' + Array.from(staffNames).sort().map(function (n) {
-        return '<option value="' + window.CRA_UI.escapeHtml(n) + '">' + window.CRA_UI.escapeHtml(n) + '</option>';
-      }).join('');
-    }
+    syncSurveyStaffFilterOptions(false);
   }
 
   function openSurveyReportModal() {
@@ -1172,11 +1271,13 @@
 
   function renderDetailedSurveyReport() {
     const rows = getFilteredSurveyRecords();
+    const sFilter = document.getElementById('filter-survey-service')?.value || 'ALL';
     const stFilter = document.getElementById('filter-survey-staff')?.value || 'ALL';
     const n = rows.length;
 
     let sumSp = 0, sumQ = 0, sumSv = 0, sumOv = 0;
     let npsCount = 0, npsSum = 0, promoters = 0, passives = 0, detractors = 0;
+    let legacyFallbackCount = 0;
     const staffMap = {};
 
     rows.forEach(function (r) {
@@ -1194,13 +1295,30 @@
         else detractors++;
       }
 
+      if (sFilter !== 'ALL' && isMultiServiceSurvey(r.services)) {
+        const hasUnmapped = (r.staffRatings || []).some(function (sr) {
+          return sr && !sr.notContacted &&
+            (!Array.isArray(sr.services) || sr.services.length === 0) &&
+            sr.subtaskMatched !== true;
+        });
+        if (hasUnmapped) legacyFallbackCount++;
+      }
+
       (r.staffRatings || []).forEach(function (sr) {
-        if (sr.notContacted) return;
+        if (!sr || sr.notContacted) return;
+        // แสดงเฉพาะเจ้าหน้าที่ที่มีงานย่อยรับผิดชอบตรงกับบริการที่กรอง
+        if (!matchesStaffRatingService(sr, r.services, sFilter)) return;
         const name = String(sr.staffName || '').trim();
         if (!name) return;
         if (stFilter !== 'ALL' && name !== stFilter) return;
         if (!staffMap[name]) {
-          staffMap[name] = { name: name, count: 0, comm: 0, punc: 0, qual: 0, avgSum: 0, tags: {} };
+          staffMap[name] = { name: name, count: 0, comm: 0, punc: 0, qual: 0, avgSum: 0, tags: {}, services: {} };
+        }
+        if (Array.isArray(sr.services)) {
+          sr.services.forEach(function (svcName) {
+            const cleanSvc = String(svcName || '').trim();
+            if (cleanSvc) staffMap[name].services[cleanSvc] = true;
+          });
         }
         const sc = sr.scores || {};
         if (Number(sr.avgScore || 0) > 0) {
@@ -1216,64 +1334,17 @@
       });
     });
 
-    const avg = function (sum, cnt) { return cnt > 0 ? Number((sum / cnt).toFixed(2)) : 0; };
-    const netNps = npsCount > 0 ? Math.round(((promoters - detractors) / npsCount) * 100) : null;
-
-    const kpiEl = document.getElementById('survey-report-kpi-row');
-    if (kpiEl) {
-      kpiEl.innerHTML = [
-        { label: 'จำนวนแบบประเมิน', val: n + ' รายการ', color: 'text-blue-700 dark:text-blue-400' },
-        { label: 'คะแนนภาพรวมเฉลี่ย', val: avg(sumOv, n) + ' / 5.0', color: 'text-amber-500' },
-        { label: 'คะแนน NPS เฉลี่ย', val: npsCount > 0 ? (avg(npsSum, npsCount) + ' / 10') : '-', color: 'text-indigo-600 dark:text-indigo-400' },
-        { label: 'Net Promoter Score', val: netNps !== null ? (netNps + '%') : '-', color: 'text-emerald-600 dark:text-emerald-400' }
-      ].map(function (c) {
-        return (
-          '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800">' +
-            '<div class="text-xs font-semibold text-slate-500">' + c.label + '</div>' +
-            '<div class="text-xl font-bold mt-1 ' + c.color + '">' + c.val + '</div>' +
-          '</div>'
-        );
-      }).join('');
-    }
-
-    const dimsEl = document.getElementById('survey-report-4dims');
-    if (dimsEl) {
-      const dims = [
-        { label: 'ความรวดเร็วและตรงต่อเวลา', val: avg(sumSp, n) },
-        { label: 'คุณภาพและความสวยงามของผลงาน', val: avg(sumQ, n) },
-        { label: 'การประสานงานและการให้บริการ', val: avg(sumSv, n) },
-        { label: 'ความพึงพอใจในภาพรวม', val: avg(sumOv, n) }
-      ];
-      dimsEl.innerHTML = dims.map(function (d) {
-        const pct = Math.round((d.val / 5) * 100);
-        return (
-          '<div class="space-y-1">' +
-            '<div class="flex justify-between text-xs"><span class="text-slate-600 dark:text-slate-300">' + d.label + '</span><span class="font-bold text-amber-600">' + d.val + ' / 5.0</span></div>' +
-            '<div class="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"><div class="h-full bg-gradient-to-r from-amber-400 to-orange-500" style="width:' + pct + '%"></div></div>' +
-          '</div>'
-        );
-      }).join('');
-    }
-
-    const npsEl = document.getElementById('survey-report-nps-box');
-    if (npsEl) {
-      if (!npsCount) {
-        npsEl.innerHTML = '<p class="text-xs text-slate-400">ยังไม่มีข้อมูลคะแนน NPS ในช่วงที่เลือก</p>';
+    const hintEl = document.getElementById('survey-report-filter-hint');
+    if (hintEl) {
+      if (sFilter === 'ALL') {
+        hintEl.classList.add('hidden');
+        hintEl.textContent = '';
+      } else if (legacyFallbackCount > 0) {
+        hintEl.className = 'text-xs px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200';
+        hintEl.textContent = 'มีแบบประเมินหลายบริการ ' + legacyFallbackCount + ' รายการที่ยังไม่มีข้อมูลจับคู่งานย่อย จึงแสดงรายชื่ออ้างอิงจากใบคำขอเดิม (แนะนำ Deploy backend/Code.gs เวอร์ชันล่าสุด)';
       } else {
-        const pPct = Math.round((promoters / npsCount) * 100);
-        const paPct = Math.round((passives / npsCount) * 100);
-        const dPct = Math.round((detractors / npsCount) * 100);
-        npsEl.innerHTML =
-          '<div class="w-full h-3 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800">' +
-            '<div class="bg-emerald-500 h-full" style="width:' + pPct + '%"></div>' +
-            '<div class="bg-amber-400 h-full" style="width:' + paPct + '%"></div>' +
-            '<div class="bg-rose-500 h-full" style="width:' + dPct + '%"></div>' +
-          '</div>' +
-          '<div class="grid grid-cols-3 gap-2 text-center text-xs">' +
-            '<div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300"><div class="font-bold">' + pPct + '%</div><div>พร้อมแนะนำ (9-10)</div></div>' +
-            '<div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300"><div class="font-bold">' + paPct + '%</div><div>ปานกลาง (7-8)</div></div>' +
-            '<div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300"><div class="font-bold">' + dPct + '%</div><div>ควรปรับปรุง (0-6)</div></div>' +
-          '</div>';
+        hintEl.className = 'text-xs px-3 py-2 rounded-xl bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200/70 dark:border-blue-800/60 text-blue-800 dark:text-blue-200';
+        hintEl.textContent = 'กรองรายชื่อเจ้าหน้าที่ระดับงานย่อยแล้ว: แสดงเฉพาะผู้ที่รับผิดชอบงานบริการนี้จริง (คะแนนภาพรวม/NPS ยังอ้างอิงจากใบประเมินที่มีบริการนี้)';
       }
     }
 
@@ -1283,15 +1354,24 @@
         return avg(b.avgSum, b.count) - avg(a.avgSum, a.count);
       });
       if (!staffArr.length) {
-        staffEl.innerHTML = '<p class="text-xs text-slate-400 col-span-2">ยังไม่มีคะแนนประเมินเจ้าหน้าที่รายบุคคลในช่วงที่เลือก</p>';
+        staffEl.innerHTML = '<p class="text-xs text-slate-400 col-span-2">ยังไม่มีคะแนนประเมินเจ้าหน้าที่ที่รับผิดชอบบริการนี้ในช่วงที่เลือก</p>';
       } else {
         staffEl.innerHTML = staffArr.map(function (st) {
           const topTags = Object.keys(st.tags).sort(function (a, b) { return st.tags[b] - st.tags[a]; }).slice(0, 5);
+          const matchedSvcNames = Object.keys(st.services || {});
+          const svcBadgesHtml = matchedSvcNames.length
+            ? '<div class="flex flex-wrap gap-1">' + matchedSvcNames.map(function (svName) {
+                return '<span class="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60 text-[10px] font-semibold">' + window.CRA_UI.escapeHtml(svName) + '</span>';
+              }).join('') + '</div>'
+            : '';
           return (
             '<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800 space-y-2.5">' +
-              '<div class="flex items-center justify-between gap-2">' +
-                '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.name) + '</div>' +
-                '<span class="text-xs font-bold text-amber-600">★ ' + avg(st.avgSum, st.count) + ' / 5 (' + st.count + ' ประเมิน)</span>' +
+              '<div class="flex items-start justify-between gap-2">' +
+                '<div class="space-y-1 min-w-0">' +
+                  '<div class="font-bold text-sm text-slate-900 dark:text-white">' + window.CRA_UI.escapeHtml(st.name) + '</div>' +
+                  svcBadgesHtml +
+                '</div>' +
+                '<span class="text-xs font-bold text-amber-600 shrink-0">★ ' + avg(st.avgSum, st.count) + ' / 5 (' + st.count + ' ประเมิน)</span>' +
               '</div>' +
               '<div class="grid grid-cols-3 gap-2 text-[11px] text-center">' +
                 '<div class="p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700"><div class="text-slate-400">สื่อสาร</div><div class="font-bold text-slate-800 dark:text-slate-100">' + avg(st.comm, st.count) + '</div></div>' +
@@ -1345,14 +1425,17 @@
       window.CRA_UI.showToast('ไม่มีข้อมูลแบบประเมินสำหรับส่งออก', 'warning');
       return;
     }
+    const sFilter = document.getElementById('filter-survey-service')?.value || 'ALL';
+    const stFilter = document.getElementById('filter-survey-staff')?.value || 'ALL';
     const headers = ['รหัสประเมิน', 'ประเภทบริการ', 'เจ้าหน้าที่ที่เกี่ยวข้อง', 'ความรวดเร็ว', 'คุณภาพผลงาน', 'การให้บริการ', 'ภาพรวม', 'NPS', 'สิ่งที่ประทับใจ', 'ข้อเสนอแนะ', 'บริการที่อยากให้เพิ่ม', 'วันที่ส่ง'];
     const csvCell = function (v) {
       const s = String(v === null || v === undefined ? '' : v).replace(/"/g, '""');
       return '"' + s + '"';
     };
     const lines = rows.map(function (r) {
+      const filteredStaffNames = getMatchedStaffNamesForSurvey(r, sFilter, stFilter).join(', ');
       return [
-        r.surveyId, r.services, r.assignedStaff, r.scoreSpeed, r.scoreQuality,
+        r.surveyId, r.services, filteredStaffNames, r.scoreSpeed, r.scoreQuality,
         r.scoreService, r.scoreOverall, r.npsScore !== null ? r.npsScore : '',
         r.strengthNote, r.comment, r.futureNeed, r.submittedAt
       ].map(csvCell).join(',');
@@ -1733,9 +1816,13 @@
     document.getElementById('btn-open-survey-report')?.addEventListener('click', openSurveyReportModal);
     document.getElementById('btn-open-survey-report-top')?.addEventListener('click', openSurveyReportModal);
     document.getElementById('btn-export-survey-csv')?.addEventListener('click', exportSurveysCsv);
-    ['filter-survey-fy', 'filter-survey-period', 'filter-survey-service', 'filter-survey-staff'].forEach(function (id) {
-      document.getElementById(id)?.addEventListener('change', renderDetailedSurveyReport);
+    ['filter-survey-fy', 'filter-survey-period', 'filter-survey-service'].forEach(function (id) {
+      document.getElementById(id)?.addEventListener('change', function () {
+        syncSurveyStaffFilterOptions(true);
+        renderDetailedSurveyReport();
+      });
     });
+    document.getElementById('filter-survey-staff')?.addEventListener('change', renderDetailedSurveyReport);
     document.getElementById('filter-user-status')?.addEventListener('change', renderUsersTable);
     document.getElementById('filter-holiday-year')?.addEventListener('change', renderHolidaysTable);
 
