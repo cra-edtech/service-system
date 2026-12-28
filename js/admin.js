@@ -174,6 +174,15 @@
       return r.Status !== 'Cancelled';
     });
 
+    const userDeptById = {};
+    const userDeptByEmail = {};
+    (adminState.users || []).forEach(function (u) {
+      const dep = String(u.Program_Department || '').trim();
+      if (!dep) return;
+      if (u.User_ID) userDeptById[String(u.User_ID).trim()] = dep;
+      if (u.Email) userDeptByEmail[String(u.Email).trim().toLowerCase()] = dep;
+    });
+
     const filteredReqs = allReqs.filter(function (r) {
       if (!matchesFiscalPeriod(getRequestWorkDate(r), fyF, periodF)) return false;
       if (!matchesServiceFilter(r.Services_List, svcF)) return false;
@@ -210,7 +219,14 @@
 
     filteredReqs.forEach(function (r) {
       if (pipeline[r.Status] !== undefined) pipeline[r.Status]++;
-      const dept = String(r.Requester_Dept || 'ไม่ระบุสังกัด').trim();
+      let dept = String(r.Requester_Dept || 'ไม่ระบุสังกัด').trim();
+      if (dept.indexOf(' - ') === -1) {
+        const latestUserDept = userDeptById[String(r.Requester_ID || '').trim()] ||
+          userDeptByEmail[String(r.Requester_Email || '').trim().toLowerCase()] || '';
+        if (latestUserDept && latestUserDept.indexOf(' - ') > -1) {
+          dept = latestUserDept;
+        }
+      }
       deptCounts[dept] = (deptCounts[dept] || 0) + 1;
 
       if (r.Status !== 'Completed' && r.Deadline) {
@@ -670,9 +686,11 @@
           '<div class="flex items-start justify-between gap-2 text-xs">' +
             '<div class="flex items-start gap-2 min-w-0">' +
               '<span class="w-5 h-5 mt-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-[11px] flex items-center justify-center shrink-0">' + (idx + 1) + '</span>' +
-              '<div class="min-w-0">' +
-                '<div class="font-semibold text-slate-800 dark:text-slate-200 truncate">' + window.CRA_UI.escapeHtml(mainDept) + '</div>' +
-                (subDept ? '<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">' + window.CRA_UI.escapeHtml(subDept) + '</div>' : '') +
+              '<div class="min-w-0 space-y-0.5">' +
+                '<div class="font-semibold text-slate-800 dark:text-slate-200 leading-snug">' + window.CRA_UI.escapeHtml(mainDept) + '</div>' +
+                (subDept
+                  ? '<div class="text-[11px] font-medium text-blue-700 dark:text-blue-300 leading-snug">↳ ' + window.CRA_UI.escapeHtml(subDept) + '</div>'
+                  : '<div class="text-[11px] text-slate-400 dark:text-slate-500 leading-snug">↳ ยังไม่ระบุฝ่าย/งาน/หลักสูตร</div>') +
               '</div>' +
             '</div>' +
             '<span class="font-bold text-blue-700 dark:text-blue-400 shrink-0">' + item.count + ' งาน <span class="text-[10px] font-normal text-slate-400">(' + pct + '%)</span></span>' +
@@ -1649,6 +1667,12 @@
   document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('btn-export-csv')?.addEventListener('click', exportRequestsCsv);
     document.getElementById('btn-print-report')?.addEventListener('click', function () { window.print(); });
+    document.getElementById('btn-open-survey-report')?.addEventListener('click', openSurveyReportModal);
+    document.getElementById('btn-open-survey-report-top')?.addEventListener('click', openSurveyReportModal);
+    document.getElementById('btn-export-survey-csv')?.addEventListener('click', exportSurveysCsv);
+    ['filter-survey-fy', 'filter-survey-period', 'filter-survey-service', 'filter-survey-staff'].forEach(function (id) {
+      document.getElementById(id)?.addEventListener('change', renderDetailedSurveyReport);
+    });
     document.getElementById('filter-user-status')?.addEventListener('change', renderUsersTable);
     document.getElementById('filter-holiday-year')?.addEventListener('change', renderHolidaysTable);
 
