@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * CRA EdTech — ลอจิกหลักหน้า Workspace (app.js v2605)
+ * CRA EdTech — ลอจิกหลักหน้า Workspace (app.js v2607)
  * งานเทคโนโลยีการศึกษา ราชวิทยาลัยจุฬาภรณ์ (ปีงบประมาณ พ.ศ. 2570)
  * ============================================================================
  */
@@ -595,13 +595,15 @@
     if (!el) return;
     const list = getVisibleRequestsForRole();
     const active = list.filter(function (r) { return r.Status !== 'Cancelled'; });
-    const pending = active.filter(function (r) { return r.Status === 'Pending_Review' || r.Status === 'Need_More_Info'; }).length;
+    const pendingReview = active.filter(function (r) { return r.Status === 'Pending_Review'; }).length;
+    const needMoreInfo = active.filter(function (r) { return r.Status === 'Need_More_Info'; }).length;
     const inProg = active.filter(function (r) { return r.Status === 'In_Progress'; }).length;
     const done = active.filter(function (r) { return r.Status === 'Completed'; }).length;
 
     const cards = [
       { label: 'คำขอทั้งหมด', val: active.length, filter: 'ALL', color: 'text-blue-700 dark:text-blue-400' },
-      { label: 'รอคัดกรอง / ขอข้อมูลเพิ่ม', val: pending, filter: 'Pending_Review', color: 'text-amber-600 dark:text-amber-400' },
+      { label: 'รอคัดกรอง', val: pendingReview, filter: 'Pending_Review', color: 'text-amber-600 dark:text-amber-400' },
+      { label: 'ขอข้อมูลเพิ่ม', val: needMoreInfo, filter: 'Need_More_Info', color: 'text-rose-600 dark:text-rose-400' },
       { label: 'กำลังดำเนินการ', val: inProg, filter: 'In_Progress', color: 'text-indigo-600 dark:text-indigo-400' },
       { label: 'ส่งมอบผลงานแล้ว', val: done, filter: 'Completed', color: 'text-emerald-600 dark:text-emerald-400' }
     ];
@@ -1273,7 +1275,6 @@
       return s.indexOf('สตูดิโอ') > -1;
     });
     document.getElementById('onsite-schedule-section')?.classList.toggle('hidden', !hasOnsite);
-    document.getElementById('online-only-notice')?.classList.toggle('hidden', hasOnsite || appState.selectedServices.length === 0);
     updateDeadlinePickerConstraints();
     if (hasOnsite) {
       if (!appState.eventSchedules.length) initEventSchedulesDefault();
@@ -1949,13 +1950,14 @@
       }
       const editVal = document.getElementById('video-edit')?.value || '';
       const editOther = document.getElementById('video-edit-other')?.value.trim() || '';
+      const isEditOther = editVal.indexOf('อื่น ๆ') > -1 || editVal.indexOf('อื่นๆ') > -1;
       details.video = {
         formats: formats,
         format: formats.join(', '),
         formatItems: formatItems,
         eduLocation: eduLoc,
         aspectRatio: document.getElementById('video-aspect')?.value || '',
-        editOption: (editVal.indexOf('อื่นๆ') > -1 && editOther) ? ('อื่นๆ: ' + editOther) : editVal,
+        editOption: (isEditOther && editOther) ? ('อื่น ๆ: ' + editOther) : editVal,
         note: document.getElementById('video-note')?.value.trim() || ''
       };
     }
@@ -2301,7 +2303,21 @@
     });
     document.getElementById('video-edit')?.addEventListener('change', function (e) {
       const otherEl = document.getElementById('video-edit-other');
-      if (otherEl) otherEl.classList.toggle('hidden', e.target.value.indexOf('อื่นๆ') === -1);
+      const val = String(e.target.value || '');
+      const isOther = val.indexOf('อื่น ๆ') > -1 || val.indexOf('อื่นๆ') > -1;
+      if (otherEl) otherEl.classList.toggle('hidden', !isOther);
+    });
+
+    // คลิกที่ใดก็ได้บนช่องเลือกเวลา (input[type="time"]) เพื่อเปิด Time Picker ทันที (ข้อ 9)
+    document.addEventListener('click', function (e) {
+      const target = e.target;
+      if (target && target.tagName === 'INPUT' && target.type === 'time' && typeof target.showPicker === 'function') {
+        try {
+          target.showPicker();
+        } catch (err) {
+          // ข้ามกรณีเบราว์เซอร์ไม่รองรับการเรียก showPicker ซ้ำ
+        }
+      }
     });
 
     document.getElementById('btn-insert-reschedule-msg')?.addEventListener('click', function () {
