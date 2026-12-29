@@ -27,6 +27,7 @@
     calendarYear: new Date().getFullYear(),
     calendarMonth: new Date().getMonth(),
     assignSubtasksDraft: [],
+    assignTargetReq: null,
     systemSurvey: {
       active: false,
       phase: 'Launch-2570',
@@ -146,12 +147,22 @@
     }
   }
 
+  function getThaiFlatpickrLocale() {
+    if (window.flatpickr && window.flatpickr.l10ns && window.flatpickr.l10ns.th) {
+      // กำหนดให้ปฏิทินเริ่มวันอาทิตย์ (0) และจบวันเสาร์ (6) ตรงกันทุกจุดในระบบ
+      window.flatpickr.l10ns.th.firstDayOfWeek = 0;
+      return Object.assign({}, window.flatpickr.l10ns.th, { firstDayOfWeek: 0 });
+    }
+    return { firstDayOfWeek: 0 };
+  }
+
   function initDatePickers() {
     if (typeof window.flatpickr !== 'function') return;
+    const thLocale = getThaiFlatpickrLocale();
     document.querySelectorAll('.cra-date-picker').forEach(function (inp) {
       if (inp._flatpickr) return;
       window.flatpickr(inp, {
-        locale: (window.flatpickr.l10ns && window.flatpickr.l10ns.th) ? 'th' : 'default',
+        locale: thLocale,
         dateFormat: 'Y-m-d',
         altInput: true,
         altFormat: 'd/m/Y',
@@ -1342,7 +1353,76 @@
   // ==========================================================================
   // 7. Action Modals
   // ==========================================================================
+  function getRequestSchedulesList(req) {
+    if (!req) return [];
+    const scs = (req.Service_Details && Array.isArray(req.Service_Details.eventSchedules) && req.Service_Details.eventSchedules.length)
+      ? req.Service_Details.eventSchedules
+      : (req.Event_Date ? [{ date: req.Event_Date, startTime: req.Start_Time || '09:00', endTime: req.End_Time || '12:00', location: req.Location || '' }] : []);
+    return scs
+      .map(function (sc) {
+        return {
+          date: formatSheetsDate(sc.date),
+          startTime: formatSheetsTime(sc.startTime, '09:00'),
+          endTime: formatSheetsTime(sc.endTime, '12:00'),
+          location: sc.location || ''
+        };
+      })
+      .filter(function (sc) { return Boolean(sc.date); });
+  }
+
+  function getStaffConflictsForRequest(targetReq) {
+    const conflictsByStaff = {};
+    const targetSchedules = getRequestSchedulesList(targetReq);
+    if (!targetSchedules.length) return conflictsByStaff;
+
+    (appState.requests || []).forEach(function (other) {
+      if (!other || String(other.Req_ID) === String(targetReq.Req_ID)) return;
+      if (other.Status === 'Cancelled' || other.Status === 'Completed') return;
+
+      const otherSchedules = getRequestSchedulesList(other);
+      if (!otherSchedules.length) return;
+
+      const overlapHits = [];
+      targetSchedules.forEach(function (tsc) {
+        otherSchedules.forEach(function (osc) {
+          if (tsc.date === osc.date && isTimeOverlapLocal(tsc.startTime, tsc.endTime, osc.startTime, osc.endTime)) {
+            overlapHits.push({
+              reqId: other.Req_ID,
+              projectName: other.Project_Name || '-',
+              date: osc.date,
+              startTime: osc.startTime,
+              endTime: osc.endTime
+            });
+          }
+        });
+      });
+
+      if (!overlapHits.length) return;
+
+      const assignedKeys = {};
+      (other.Subtasks || []).forEach(function (sub) {
+        (sub.assignees || []).forEach(function (a) {
+          const uid = String(a.userId || '').trim();
+          const em = String(a.email || '').trim().toLowerCase();
+          if (uid) assignedKeys['id:' + uid] = true;
+          if (em) assignedKeys['em:' + em] = true;
+        });
+      });
+
+      Object.keys(assignedKeys).forEach(function (k) {
+        if (!conflictsByStaff[k]) conflictsByStaff[k] = [];
+        const firstHit = overlapHits[0];
+        if (!conflictsByStaff[k].some(function (c) { return c.reqId === firstHit.reqId && c.date === firstHit.date; })) {
+          conflictsByStaff[k].push(firstHit);
+        }
+      });
+    });
+
+    return conflictsByStaff;
+  }
+
   function openAssignModal(req) {
+    appState.assignTargetReq = req;
     document.getElementById('assign-req-id').value = req.Req_ID;
     document.getElementById('assign-supervisor-note').value = (req.Status === 'In_Progress' && req.Supervisor_Note) ? req.Supervisor_Note : '';
     appState.assignSubtasksDraft = JSON.parse(JSON.stringify(req.Subtasks || []));
@@ -1354,14 +1434,54 @@
     const listEl = document.getElementById('assign-subtasks-list');
     if (!listEl) return;
 
-    listEl.innerHTML = appState.assignSubtasksDraft.map(function (sub, idx) {
+    const targetReq = appState.assignTargetReq;
+    const targetSchedules = getRequestSchedulesList(targetReq);
+    const conflictsMap = targetReq ? getStaffConflictsForRequest(targetReq) : {};
+
+    const scheduleBannerHtml = targetSchedules.length
+      ? '<div class="p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-800/70 text-xs space-y-1">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<span class="font-bold text-blue-800 dark:text-blue-300">ตรวจความว่างทีมงานตามวันจัดกิจกรรม (' + targetSchedules.length + ' วัน)</span>' +
+            '<span class="flex items-center gap-2.5 text-[11px] text-slate-600 dark:text-slate-300">' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> ว่าง</span>' +
+              '<span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span> ติดงานอื่นช่วงเวลาเดียวกัน</span>' +
+            '</span>' +
+          '</div>' +
+          '<div class="text-[11px] text-slate-600 dark:text-slate-300">' +
+            targetSchedules.slice(0, 3).map(function (sc) {
+              return formatDateDMY(sc.date) + ' (' + sc.startTime + '–' + sc.endTime + ' น.)';
+            }).join(' • ') +
+            (targetSchedules.length > 3 ? ' และอีก ' + (targetSchedules.length - 3) + ' วัน' : '') +
+          '</div>' +
+        '</div>'
+      : '';
+
+    const rowsHtml = appState.assignSubtasksDraft.map(function (sub, idx) {
       const selectedIds = (sub.assignees || []).map(function (a) { return String(a.userId); });
       const staffChecks = appState.staffList.map(function (st) {
         const checked = selectedIds.indexOf(String(st.User_ID)) > -1;
+        const stConflicts = conflictsMap['id:' + String(st.User_ID)] || conflictsMap['em:' + String(st.Email || '').trim().toLowerCase()] || [];
+        const isBusy = stConflicts.length > 0;
+        const firstHit = isBusy ? stConflicts[0] : null;
+        const busyTitle = isBusy
+          ? stConflicts.map(function (c) { return c.reqId + ': ' + c.projectName + ' (' + formatDateDMY(c.date) + ' ' + c.startTime + '-' + c.endTime + ' น.)'; }).join('\n')
+          : 'ว่างในช่วงเวลานี้';
+
+        const statusBadge = targetSchedules.length
+          ? (isBusy
+              ? '<span class="px-1.5 py-0.5 rounded-md bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-[10px] font-bold whitespace-nowrap">ติดงาน ' + window.CRA_UI.escapeHtml(firstHit.reqId) + ' (' + firstHit.startTime + '-' + firstHit.endTime + ')</span>'
+              : '<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold whitespace-nowrap">ว่าง</span>')
+          : '';
+
+        const labelTone = isBusy
+          ? 'border-rose-200 dark:border-rose-800/80 bg-rose-50/50 dark:bg-rose-950/25'
+          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800';
+
         return (
-          '<label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs cursor-pointer">' +
+          '<label title="' + escapeAttr(busyTitle) + '" class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg border ' + labelTone + ' text-xs cursor-pointer">' +
             '<input type="checkbox" data-sub-idx="' + idx + '" data-staff-id="' + escapeAttr(st.User_ID) + '" ' + (checked ? 'checked' : '') + ' class="rounded text-blue-700" />' +
-            '<span>' + window.CRA_UI.escapeHtml(st.FirstName + ' ' + st.LastName) + '</span>' +
+            '<span class="font-medium">' + window.CRA_UI.escapeHtml(st.FirstName + ' ' + st.LastName) + '</span>' +
+            statusBadge +
           '</label>'
         );
       }).join('');
@@ -1376,6 +1496,8 @@
         '</div>'
       );
     }).join('');
+
+    listEl.innerHTML = scheduleBannerHtml + rowsHtml;
 
     listEl.querySelectorAll('[data-sub-title]').forEach(function (inp) {
       inp.addEventListener('input', function () {
@@ -1557,27 +1679,43 @@
       if (window.CRA_API && typeof window.CRA_API.request === 'function' && !window.CRA_API.isDemoMode()) {
         const res = await window.CRA_API.request('getBusySlots', {}, true);
         if (res && res.success) {
+          appState.totalStaffCount = Math.max(1, Number(res.totalStaff || 1));
           appState.busySlots = (res.slots || []).map(function (sl) {
+            const st = formatSheetsTime(sl.startTime, sl.isHoliday ? '00:00' : '09:00');
+            const et = formatSheetsTime(sl.endTime, sl.isHoliday ? '23:59' : '12:00');
+            const ids = Array.isArray(sl.assignedStaffIds) ? sl.assignedStaffIds : [];
+            const isFullDay = sl.isFullDay !== undefined
+              ? Boolean(sl.isFullDay)
+              : (Boolean(sl.isHoliday) && timeToMinutesLocal(st) <= 0 && timeToMinutesLocal(et) >= 1439);
             return {
               date: formatSheetsDate(sl.date),
-              startTime: formatSheetsTime(sl.startTime, '09:00'),
-              endTime: formatSheetsTime(sl.endTime, '12:00'),
+              startTime: st,
+              endTime: et,
               isStudio: Boolean(sl.isStudio),
               isHoliday: Boolean(sl.isHoliday),
+              isFullDay: isFullDay,
               holidayTitle: sl.holidayTitle || '',
               holidayCategory: sl.holidayCategory || '',
-              assignedStaffIds: Array.isArray(sl.assignedStaffIds) ? sl.assignedStaffIds : []
+              staffCount: sl.staffCount !== undefined ? Number(sl.staffCount) : (ids.length > 0 ? ids.length : 1),
+              assignedStaffIds: ids
             };
           }).filter(function (sl) { return Boolean(sl.date); });
           appState.holidays = (res.holidays || []).map(function (h) {
+            const st = formatSheetsTime(h.startTime, '00:00');
+            const et = formatSheetsTime(h.endTime, '23:59');
+            const isFullDay = h.isFullDay !== undefined
+              ? Boolean(h.isFullDay)
+              : (timeToMinutesLocal(st) <= 0 && timeToMinutesLocal(et) >= 1439);
             return {
               id: h.id || '',
               date: formatSheetsDate(h.date),
               title: h.title || 'วันหยุด',
-              category: h.category || 'วันหยุดราชการ'
+              category: h.category || 'วันหยุดราชการ',
+              startTime: isFullDay ? '00:00' : st,
+              endTime: isFullDay ? '23:59' : et,
+              isFullDay: isFullDay
             };
           }).filter(function (h) { return Boolean(h.date); });
-          appState.totalStaffCount = Number(res.totalStaff || 0);
           redrawScheduleCalendars();
           evaluateScheduleConflicts();
           if (appState.currentView === 'calendar') renderCalendar();
@@ -1592,6 +1730,8 @@
       if (r.Status === 'Cancelled' || r.Status === 'Completed') return;
       const svcStr = String(r.Services_List || '');
       const isStudio = svcStr.indexOf('สตูดิโอ') > -1 || (r.Service_Details && r.Service_Details.video && String(r.Service_Details.video.eduLocation || '').indexOf('สตูดิโอ') > -1);
+      const studioPkg = String((r.Service_Details && r.Service_Details.studio && r.Service_Details.studio.packageType) || '');
+      const isStudioSpaceOnly = isStudio && svcStr.indexOf('ถ่ายภาพนิ่ง') === -1 && svcStr.indexOf('วิดีโอ') === -1 && studioPkg.indexOf('Space Only') > -1;
       const staffSet = {};
       (r.Subtasks || []).forEach(function (sub) {
         (sub.assignees || []).forEach(function (a) {
@@ -1599,6 +1739,7 @@
           if (k) staffSet[k] = true;
         });
       });
+      const assignedIds = Object.keys(staffSet);
       const scs = (r.Service_Details && Array.isArray(r.Service_Details.eventSchedules) && r.Service_Details.eventSchedules.length)
         ? r.Service_Details.eventSchedules
         : (r.Event_Date ? [{ date: r.Event_Date, startTime: r.Start_Time || '09:00', endTime: r.End_Time || '12:00' }] : []);
@@ -1610,12 +1751,15 @@
           startTime: formatSheetsTime(sc.startTime, '09:00'),
           endTime: formatSheetsTime(sc.endTime, '12:00'),
           isStudio: isStudio,
-          assignedStaffIds: Object.keys(staffSet)
+          isHoliday: false,
+          isFullDay: false,
+          staffCount: assignedIds.length > 0 ? assignedIds.length : (isStudioSpaceOnly ? 0 : 1),
+          assignedStaffIds: assignedIds
         });
       });
     });
     appState.busySlots = fallbackSlots;
-    appState.totalStaffCount = (appState.staffList && appState.staffList.length) ? appState.staffList.length : 3;
+    appState.totalStaffCount = Math.max(1, (appState.staffList && appState.staffList.length) ? appState.staffList.length : 3);
     redrawScheduleCalendars();
     evaluateScheduleConflicts();
   }
@@ -1681,18 +1825,68 @@
     return a1 < b2 && a2 < b1;
   }
 
+  function getCurrentRequestNeeds() {
+    const svcs = appState.selectedServices || [];
+    const hasStudioSvc = svcs.some(function (s) { return s.indexOf('สตูดิโอ') > -1; });
+    const hasEduStudio = Boolean(document.getElementById('video-format-edu-cb')?.checked) &&
+      String(document.querySelector('input[name="video-edu-location"]:checked')?.value || '').indexOf('สตูดิโอ') > -1;
+    const reqNeedsStudio = hasStudioSvc || hasEduStudio;
+
+    const studioPkg = String(document.querySelector('input[name="studio-package"]:checked')?.value || '');
+    const isStudioSpaceOnly = reqNeedsStudio &&
+      !svcs.some(function (s) { return s.indexOf('ถ่ายภาพนิ่ง') > -1 || s.indexOf('วิดีโอ') > -1; }) &&
+      studioPkg.indexOf('Space Only') > -1;
+    return {
+      needsStudio: reqNeedsStudio,
+      needsStaff: !isStudioSpaceOnly
+    };
+  }
+
+  function countConcurrentStaffUsedLocal(overlappingSlots) {
+    const uniqueAssigned = {};
+    let tentativeCount = 0;
+    (overlappingSlots || []).forEach(function (sl) {
+      if (sl.isHoliday) return;
+      const ids = Array.isArray(sl.assignedStaffIds) ? sl.assignedStaffIds : [];
+      if (ids.length > 0) {
+        ids.forEach(function (id) { uniqueAssigned[String(id)] = true; });
+      } else {
+        tentativeCount += Number(sl.staffCount || 0);
+      }
+    });
+    return Object.keys(uniqueAssigned).length + tentativeCount;
+  }
+
+  function isSegmentBlockedForCurrentRequest(daySlots, segStart, segEnd, needs, totalStaff) {
+    const segSlots = (daySlots || []).filter(function (sl) {
+      const a = timeToMinutesLocal(sl.startTime || '09:00');
+      const b = Math.max(a + 30, timeToMinutesLocal(sl.endTime || '12:00'));
+      return segStart < b && a < segEnd;
+    });
+    if (!segSlots.length) return false;
+    if (segSlots.some(function (sl) { return sl.isHoliday; })) return true;
+    if (needs.needsStudio && segSlots.some(function (sl) { return !sl.isHoliday && sl.isStudio; })) return true;
+    if (needs.needsStaff) {
+      const used = countConcurrentStaffUsedLocal(segSlots);
+      if (used >= totalStaff) return true;
+    }
+    return false;
+  }
+
   function getDayAvailability(isoDate) {
-    const empty = { status: 'available', isHoliday: false, holidayTitle: '', holidayCategory: '', blockedRanges: [], morningFree: true, afternoonFree: true };
+    const empty = { status: 'available', isHoliday: false, isFullDayHoliday: false, holidayTitle: '', holidayCategory: '', blockedRanges: [], morningFree: true, afternoonFree: true };
     if (!isoDate) return empty;
 
-    const holiday = (appState.holidays || []).find(function (h) { return h.date === isoDate; });
-    if (holiday) {
+    const dayHolidays = (appState.holidays || []).filter(function (h) { return h.date === isoDate; });
+    const fullHoliday = dayHolidays.find(function (h) { return h.isFullDay; });
+    if (fullHoliday) {
       return {
         status: 'full',
         isHoliday: true,
-        holidayTitle: holiday.title || 'วันหยุด',
-        holidayCategory: holiday.category || 'วันหยุดราชการ',
-        blockedRanges: [{ start: '00:00', end: '23:59', label: holiday.title || 'วันหยุด' }],
+        isFullDayHoliday: true,
+        holidayTitle: fullHoliday.title || 'วันหยุด',
+        holidayCategory: fullHoliday.category || 'วันหยุดราชการ',
+        blockedRanges: [{ start: '00:00', end: '23:59', label: fullHoliday.title || 'วันหยุด' }],
         morningFree: false,
         afternoonFree: false
       };
@@ -1701,16 +1895,14 @@
     const daySlots = (appState.busySlots || []).filter(function (sl) { return sl.date === isoDate; });
     if (!daySlots.length) return empty;
 
+    const needs = getCurrentRequestNeeds();
+    const totalStaff = Math.max(1, Number(appState.totalStaffCount || 3));
     const blockedIntervals = [];
+
     for (let m = 510; m < 990; m += 30) {
       const segStart = m;
       const segEnd = m + 30;
-      const isBlocked = daySlots.some(function (sl) {
-        const a = timeToMinutesLocal(sl.startTime || '09:00');
-        const b = Math.max(a + 30, timeToMinutesLocal(sl.endTime || '12:00'));
-        return segStart < b && a < segEnd;
-      });
-
+      const isBlocked = isSegmentBlockedForCurrentRequest(daySlots, segStart, segEnd, needs, totalStaff);
       if (isBlocked) {
         if (blockedIntervals.length && blockedIntervals[blockedIntervals.length - 1].end === segStart) {
           blockedIntervals[blockedIntervals.length - 1].end = segEnd;
@@ -1746,9 +1938,14 @@
       };
     });
 
+    const partialHoliday = dayHolidays[0] || null;
     const status = (!morningFree && !afternoonFree) ? 'full' : 'partial';
     return {
       status: status,
+      isHoliday: Boolean(partialHoliday),
+      isFullDayHoliday: false,
+      holidayTitle: partialHoliday ? partialHoliday.title : '',
+      holidayCategory: partialHoliday ? partialHoliday.category : '',
       blockedRanges: blockedRanges,
       morningFree: morningFree,
       afternoonFree: afternoonFree
@@ -1777,6 +1974,9 @@
   function renderEventSchedules() {
     const listEl = document.getElementById('event-schedules-list');
     if (!listEl) return;
+
+    const clearBtn = document.getElementById('btn-clear-schedules');
+    if (clearBtn) clearBtn.classList.toggle('hidden', appState.eventSchedules.length <= 1);
 
     const hasStudioOnly = appState.selectedServices.length > 0 && appState.selectedServices.every(function (s) {
       return s.indexOf('สตูดิโอ') > -1;
@@ -1824,10 +2024,11 @@
     }).join('');
 
     if (typeof window.flatpickr === 'function') {
+      const thLocale = getThaiFlatpickrLocale();
       listEl.querySelectorAll('.cra-schedule-date').forEach(function (inp) {
         const i = Number(inp.getAttribute('data-sc-idx'));
         window.flatpickr(inp, {
-          locale: (window.flatpickr.l10ns && window.flatpickr.l10ns.th) ? 'th' : 'default',
+          locale: thLocale,
           dateFormat: 'Y-m-d',
           altInput: true,
           altFormat: 'd/m/Y',
@@ -1846,16 +2047,17 @@
             const info = getDayAvailability(iso);
             if (info.status === 'full') {
               dayElem.classList.add('cra-day-full');
-              dayElem.title = info.isHoliday
-                ? ((info.holidayCategory || 'วันหยุด') + ': ' + info.holidayTitle + ' (ปิดรับงาน)')
+              dayElem.title = info.isFullDayHoliday
+                ? ((info.holidayCategory || 'วันหยุด') + ': ' + info.holidayTitle + ' (ปิดรับงานทั้งวัน)')
                 : 'คิวเต็มทั้งวัน (ล็อกไม่ให้เลือก)';
             } else if (info.status === 'partial') {
               dayElem.classList.add('cra-day-partial');
               const busyText = info.blockedRanges.map(function (b) { return b.label; }).join(', ');
+              const holPrefix = info.isHoliday ? ((info.holidayTitle || 'ปิดรับงานบางช่วง') + ' • ') : '';
               const freePart = info.afternoonFree && !info.morningFree
                 ? 'ว่างช่วงบ่าย'
                 : (info.morningFree && !info.afternoonFree ? 'ว่างช่วงเช้า' : 'มีช่วงเวลาว่างบางส่วน');
-              dayElem.title = 'ไม่ว่างช่วง ' + busyText + ' (' + freePart + ')';
+              dayElem.title = holPrefix + 'ไม่ว่างช่วง ' + busyText + ' (' + freePart + ')';
             }
           },
           onOpen: function (_selectedDates, _dateStr, fp) {
@@ -1914,6 +2116,9 @@
       return { hasBlockingConflict: false };
     }
 
+    const needs = getCurrentRequestNeeds();
+    const totalStaff = Math.max(1, Number(appState.totalStaffCount || 3));
+
     (appState.eventSchedules || []).forEach(function (sc, idx) {
       const hintEl = document.querySelector('[data-sc-hint-idx="' + idx + '"]');
       const iso = formatSheetsDate(sc.date);
@@ -1922,39 +2127,68 @@
         return;
       }
 
-      const dayInfo = getDayAvailability(iso);
-      if (dayInfo.isHoliday) {
+      const st = formatSheetsTime(sc.startTime, '09:00');
+      const et = formatSheetsTime(sc.endTime, '12:00');
+      if (timeToMinutesLocal(et) <= timeToMinutesLocal(st)) {
         hasBlockingConflict = true;
-        const holMsg = 'วันที่ ' + (idx + 1) + ' (' + formatDateDMY(iso) + ') เป็น' + (dayInfo.holidayCategory || 'วันหยุด') + ': ' + dayInfo.holidayTitle + ' (ปิดรับงาน)';
-        messages.push(holMsg);
+        messages.push('วันที่ ' + (idx + 1) + ' (' + formatDateDMY(iso) + '): เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น');
         if (hintEl) {
           hintEl.className = 'p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-200 font-semibold';
-          hintEl.textContent = '🚫 ' + (dayInfo.holidayCategory || 'วันหยุด') + ': ' + dayInfo.holidayTitle + ' (ไม่สามารถจองวันนี้ได้)';
+          hintEl.textContent = '⚠️ เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น';
         }
         return;
       }
-      const st = formatSheetsTime(sc.startTime, '09:00');
-      const et = formatSheetsTime(sc.endTime, '12:00');
 
+      const dayInfo = getDayAvailability(iso);
       const overlapping = (appState.busySlots || []).filter(function (sl) {
         return sl.date === iso && isTimeOverlapLocal(st, et, sl.startTime, sl.endTime);
       });
 
-      if (overlapping.length > 0) {
+      const hitHoliday = overlapping.find(function (sl) { return sl.isHoliday; });
+      const hitStudio = needs.needsStudio ? overlapping.find(function (sl) { return !sl.isHoliday && sl.isStudio; }) : null;
+
+      let maxUsedStaff = 0;
+      if (needs.needsStaff) {
+        const a = timeToMinutesLocal(st);
+        const b = Math.max(a + 30, timeToMinutesLocal(et));
+        for (let m = a; m < b; m += 30) {
+          const segEnd = Math.min(b, m + 30);
+          const segSlots = overlapping.filter(function (sl) {
+            if (sl.isHoliday) return false;
+            const sa = timeToMinutesLocal(sl.startTime || '09:00');
+            const sb = Math.max(sa + 30, timeToMinutesLocal(sl.endTime || '12:00'));
+            return m < sb && sa < segEnd;
+          });
+          const used = countConcurrentStaffUsedLocal(segSlots);
+          if (used > maxUsedStaff) maxUsedStaff = used;
+        }
+      }
+      const staffFull = needs.needsStaff && maxUsedStaff >= totalStaff;
+
+      if (hitHoliday || hitStudio || staffFull) {
         hasBlockingConflict = true;
-        const hit = overlapping[0];
-        const msg = 'วันที่ ' + (idx + 1) + ' (' + formatDateDMY(iso) + ') เวลา ' + st + '-' + et + ' น. ชนกับคิวที่มีอยู่แล้ว (' + hit.startTime + '-' + hit.endTime + ' น.)';
-        messages.push(msg);
+        let reasonText = '';
+        if (hitHoliday) {
+          const holRange = hitHoliday.isFullDay ? 'ทั้งวัน' : ('ช่วง ' + hitHoliday.startTime + '–' + hitHoliday.endTime + ' น.');
+          reasonText = 'ปิดรับงาน (' + holRange + '): ' + (hitHoliday.holidayTitle || 'วันหยุด');
+        } else if (hitStudio) {
+          reasonText = 'ห้องสตูดิโอถูกจองแล้วช่วง ' + hitStudio.startTime + '–' + hitStudio.endTime + ' น.';
+        } else {
+          reasonText = 'ทีมงานติดภารกิจครบทุกท่านแล้ว (' + maxUsedStaff + '/' + totalStaff + ' คน)';
+        }
+        messages.push('วันที่ ' + (idx + 1) + ' (' + formatDateDMY(iso) + ') เวลา ' + st + '–' + et + ' น. — ' + reasonText);
 
         if (hintEl) {
           let quickBtn = '';
-          if (dayInfo.afternoonFree && timeToMinutesLocal(st) < 780) {
-            quickBtn = ' <button type="button" data-quick-slot="' + idx + '" data-qs="13:00" data-qe="16:00" class="mt-2 sm:mt-0 sm:ml-2 px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">เลือกช่วงบ่ายแทน (13:00–16:00 น.)</button>';
-          } else if (dayInfo.morningFree && timeToMinutesLocal(st) >= 720) {
-            quickBtn = ' <button type="button" data-quick-slot="' + idx + '" data-qs="09:00" data-qe="12:00" class="mt-2 sm:mt-0 sm:ml-2 px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">เลือกช่วงเช้าแทน (09:00–12:00 น.)</button>';
+          if (!dayInfo.isFullDayHoliday) {
+            if (dayInfo.afternoonFree && timeToMinutesLocal(st) < 780) {
+              quickBtn = ' <button type="button" data-quick-slot="' + idx + '" data-qs="13:00" data-qe="16:00" class="mt-2 sm:mt-0 sm:ml-2 px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">เลือกช่วงบ่ายแทน (13:00–16:00 น.)</button>';
+            } else if (dayInfo.morningFree && timeToMinutesLocal(st) >= 720) {
+              quickBtn = ' <button type="button" data-quick-slot="' + idx + '" data-qs="09:00" data-qe="12:00" class="mt-2 sm:mt-0 sm:ml-2 px-3 py-1 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold">เลือกช่วงเช้าแทน (09:00–12:00 น.)</button>';
+            }
           }
           hintEl.className = 'p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2';
-          hintEl.innerHTML = '<span>⚠️ ช่วงเวลา ' + st + '-' + et + ' น. ไม่ว่าง (มีคิว ' + hit.startTime + '-' + hit.endTime + ' น.)</span>' + quickBtn;
+          hintEl.innerHTML = '<span>⚠️ ' + window.CRA_UI.escapeHtml(reasonText) + '</span>' + quickBtn;
           hintEl.querySelector('[data-quick-slot]')?.addEventListener('click', function (ev) {
             const b = ev.currentTarget;
             const targetIdx = Number(b.getAttribute('data-quick-slot'));
@@ -1966,8 +2200,11 @@
           });
         }
       } else if (hintEl) {
+        const remainText = (needs.needsStaff && maxUsedStaff > 0)
+          ? ' (เหลือทีมงานว่างอีก ' + (totalStaff - maxUsedStaff) + '/' + totalStaff + ' คน)'
+          : '';
         hintEl.className = 'p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-700 dark:text-emerald-300 font-semibold';
-        hintEl.textContent = '✓ ช่วงเวลา ' + st + '-' + et + ' น. ว่างสามารถจองได้';
+        hintEl.textContent = '✓ ช่วงเวลา ' + st + '–' + et + ' น. ว่างสามารถจองได้' + remainText;
       }
     });
 
@@ -2436,7 +2673,8 @@
 
     for (let day = 1; day <= daysInMonth; day++) {
       const dateStr = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-      const dayHoliday = (appState.holidays || []).find(function (h) { return h.date === dateStr; });
+      const dayHolidays = (appState.holidays || []).filter(function (h) { return h.date === dateStr; });
+      const hasFullHoliday = dayHolidays.some(function (h) { return h.isFullDay; });
       const dayReqs = visibleReqs.filter(function (r) {
         const scs = (r.Service_Details && Array.isArray(r.Service_Details.eventSchedules) && r.Service_Details.eventSchedules.length)
           ? r.Service_Details.eventSchedules
@@ -2447,9 +2685,14 @@
         return formatSheetsDate(r.Event_Date) === dateStr || (!r.Event_Date && formatSheetsDate(r.Deadline) === dateStr);
       });
 
-      const holidayBadgeHtml = dayHoliday
-        ? '<div class="px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-bold truncate" title="' + escapeAttr((dayHoliday.category || 'วันหยุด') + ': ' + dayHoliday.title) + '">🚫 ' + window.CRA_UI.escapeHtml(dayHoliday.title) + '</div>'
-        : '';
+      const holidayBadgeHtml = dayHolidays.map(function (h) {
+        const isFull = h.isFullDay;
+        const badgeCls = isFull
+          ? 'bg-rose-100 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+          : 'bg-amber-100 dark:bg-amber-950/60 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-300';
+        const timePrefix = isFull ? '🚫 ' : ('⏰ ' + (h.startTime || '') + '-' + (h.endTime || '') + ' ');
+        return '<div class="px-1.5 py-0.5 rounded border ' + badgeCls + ' text-[11px] font-bold truncate" title="' + escapeAttr((h.category || 'วันหยุด') + ' (' + (isFull ? 'ทั้งวัน' : (h.startTime + '-' + h.endTime + ' น.')) + '): ' + h.title) + '">' + timePrefix + window.CRA_UI.escapeHtml(h.title) + '</div>';
+      }).join('');
 
       const itemsHtml = dayReqs.slice(0, 3).map(function (r) {
         const dot = r.Status === 'Completed' ? 'bg-emerald-500' : (r.Status === 'In_Progress' ? 'bg-blue-600' : 'bg-amber-500');
@@ -2457,8 +2700,8 @@
       }).join('');
 
       cells.push(
-        '<div class="cal-day-cell p-1.5 rounded-xl border ' + (dayHoliday ? 'border-rose-300 dark:border-rose-800/80 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/60') + ' space-y-1">' +
-          '<div class="text-xs font-bold ' + (dayHoliday ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300') + '">' + day + '</div>' +
+        '<div class="cal-day-cell p-1.5 rounded-xl border ' + (hasFullHoliday ? 'border-rose-300 dark:border-rose-800/80 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/60') + ' space-y-1">' +
+          '<div class="text-xs font-bold ' + (hasFullHoliday ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-300') + '">' + day + '</div>' +
           holidayBadgeHtml +
           itemsHtml +
         '</div>'
@@ -2617,6 +2860,96 @@
       const firstLoc = (appState.eventSchedules[0] && appState.eventSchedules[0].location) || '';
       appState.eventSchedules.push({ date: '', startTime: '09:00', endTime: '12:00', location: firstLoc });
       renderEventSchedules();
+    });
+    document.getElementById('btn-toggle-range-panel')?.addEventListener('click', function () {
+      const panel = document.getElementById('schedule-range-panel');
+      if (!panel) return;
+      const willShow = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !willShow);
+      if (willShow) {
+        initDatePickers();
+        const locInp = document.getElementById('range-location');
+        if (locInp && !locInp.value.trim()) {
+          const firstLoc = (appState.eventSchedules[0] && appState.eventSchedules[0].location) || '';
+          locInp.value = firstLoc;
+        }
+        refreshIcons();
+      }
+    });
+    document.getElementById('btn-cancel-schedule-range')?.addEventListener('click', function () {
+      document.getElementById('schedule-range-panel')?.classList.add('hidden');
+    });
+    document.getElementById('btn-clear-schedules')?.addEventListener('click', function () {
+      initEventSchedulesDefault();
+    });
+    document.getElementById('btn-apply-schedule-range')?.addEventListener('click', function () {
+      const sInp = document.getElementById('range-start-date');
+      const eInp = document.getElementById('range-end-date');
+      const startIso = sInp && sInp._flatpickr ? formatSheetsDate(sInp._flatpickr.selectedDates[0] || sInp.value) : formatSheetsDate(sInp ? sInp.value : '');
+      const endIso = eInp && eInp._flatpickr ? formatSheetsDate(eInp._flatpickr.selectedDates[0] || eInp.value) : formatSheetsDate(eInp ? eInp.value : '');
+      const startTime = document.getElementById('range-start-time')?.value || '09:00';
+      const endTime = document.getElementById('range-end-time')?.value || '12:00';
+      const location = (document.getElementById('range-location')?.value || '').trim();
+
+      if (!startIso || !endIso) {
+        window.CRA_UI.showToast('กรุณาเลือกวันที่เริ่มต้นและวันที่สิ้นสุด', 'warning');
+        return;
+      }
+      if (endIso < startIso) {
+        window.CRA_UI.showToast('วันที่สิ้นสุดต้องไม่น้อยกว่าวันที่เริ่มต้น', 'warning');
+        return;
+      }
+      if (timeToMinutesLocal(endTime) <= timeToMinutesLocal(startTime)) {
+        window.CRA_UI.showToast('เวลาสิ้นสุดต้องมากกว่าเวลาเริ่มต้น', 'warning');
+        return;
+      }
+
+      const sp = startIso.split('-');
+      const ep = endIso.split('-');
+      const cur = new Date(Number(sp[0]), Number(sp[1]) - 1, Number(sp[2]));
+      const end = new Date(Number(ep[0]), Number(ep[1]) - 1, Number(ep[2]));
+      const diffDays = Math.round((end.getTime() - cur.getTime()) / 86400000) + 1;
+      if (diffDays > 30) {
+        window.CRA_UI.showToast('สามารถสร้างช่วงวันติดกันได้สูงสุดครั้งละ 30 วัน', 'warning');
+        return;
+      }
+
+      const generated = [];
+      const skippedDates = [];
+      while (cur <= end) {
+        const iso = formatDateObjToIso(cur);
+        const dayInfo = getDayAvailability(iso);
+        if (dayInfo.status === 'full') {
+          skippedDates.push(formatDateDMY(iso));
+        } else {
+          generated.push({ date: iso, startTime: startTime, endTime: endTime, location: location });
+        }
+        cur.setDate(cur.getDate() + 1);
+      }
+
+      if (!generated.length) {
+        window.CRA_UI.showToast('ทุกวันในช่วงที่เลือกเป็นวันหยุดหรือคิวเต็มทั้งหมด', 'error');
+        return;
+      }
+
+      const existingFilled = appState.eventSchedules.filter(function (sc) { return Boolean(formatSheetsDate(sc.date)); });
+      const merged = existingFilled.slice();
+      generated.forEach(function (g) {
+        const dup = merged.some(function (m) {
+          return formatSheetsDate(m.date) === g.date && m.startTime === g.startTime && m.endTime === g.endTime;
+        });
+        if (!dup) merged.push(g);
+      });
+      merged.sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+      appState.eventSchedules = merged;
+
+      document.getElementById('schedule-range-panel')?.classList.add('hidden');
+      if (sInp && sInp._flatpickr) sInp._flatpickr.clear();
+      if (eInp && eInp._flatpickr) eInp._flatpickr.clear();
+      renderEventSchedules();
+
+      const skipMsg = skippedDates.length ? (' (ข้ามวันหยุด/คิวเต็ม ' + skippedDates.length + ' วัน)') : '';
+      window.CRA_UI.showToast('เพิ่มกำหนดการเรียบร้อย ' + generated.length + ' วัน' + skipMsg, 'success');
     });
     document.querySelectorAll('input[name="studio-package"]').forEach(function (radio) {
       radio.addEventListener('change', function () {
@@ -2786,6 +3119,33 @@
       e.preventDefault();
       const reqId = document.getElementById('assign-req-id').value;
       const note = document.getElementById('assign-supervisor-note').value.trim();
+
+      // แจ้งเตือนแบบ Soft Warning หากหัวหน้างานเลือกเจ้าหน้าที่ที่ติดงานอื่นในช่วงเวลาเดียวกัน
+      if (appState.assignTargetReq) {
+        const conflictsMap = getStaffConflictsForRequest(appState.assignTargetReq);
+        const busyPicked = [];
+        (appState.assignSubtasksDraft || []).forEach(function (sub) {
+          (sub.assignees || []).forEach(function (a) {
+            const hits = conflictsMap['id:' + String(a.userId || '')] || conflictsMap['em:' + String(a.email || '').trim().toLowerCase()] || [];
+            if (hits.length > 0 && !busyPicked.some(function (x) { return x.name === a.name; })) {
+              busyPicked.push({ name: a.name || a.email, hit: hits[0] });
+            }
+          });
+        });
+        if (busyPicked.length > 0) {
+          const detailText = busyPicked.map(function (b) {
+            return '• ' + b.name + ' (ติดงาน ' + b.hit.reqId + ' วันที่ ' + formatDateDMY(b.hit.date) + ' เวลา ' + b.hit.startTime + '–' + b.hit.endTime + ' น.)';
+          }).join('\n');
+          const ok = await window.CRA_UI.showConfirm({
+            title: 'พบเจ้าหน้าที่ติดงานอื่นในช่วงเวลาเดียวกัน',
+            message: 'เจ้าหน้าที่ต่อไปนี้มีงานอื่นซ้อนเวลาอยู่:\n' + detailText + '\n\nยืนยันมอบหมายงานตามนี้ใช่หรือไม่?',
+            confirmText: 'ยืนยันมอบหมายงาน',
+            variant: 'warning'
+          });
+          if (!ok) return;
+        }
+      }
+
       const res = await window.CRA_API.assignSubtasks(reqId, appState.assignSubtasksDraft, note);
       if (!res.success) {
         window.CRA_UI.showToast(res.error || 'มอบหมายงานไม่สำเร็จ', 'error');
