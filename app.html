@@ -705,16 +705,66 @@
               </div>
 
               <div id="onsite-schedule-section" class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div class="text-base font-bold text-slate-900 dark:text-white">ข้อมูลวัน-เวลา และสถานที่จัดกิจกรรม / ถ่ายทำ / ใช้ห้องสตูดิโอ</div>
-                    <p class="text-sm text-slate-500">รองรับงานที่จัดหลายวัน (ทั้งวันติดกันและวันเว้นระยะ เช่น วันที่ 13 และ 20 ม.ค.) ระบบจะตรวจสอบคิวว่างอัตโนมัติ</p>
+                    <p class="text-sm text-slate-500">รองรับทั้งงานวันเดียว, งานหลายวันติดกัน (สร้างรวดเดียวสูงสุด 30 วัน) และงานวันเว้นระยะ ระบบตรวจสอบกำลังคนและคิวว่างอัตโนมัติ</p>
                   </div>
-                  <button type="button" id="btn-add-schedule-row" class="px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-blue-200 dark:border-slate-700 text-sm font-semibold text-blue-700 dark:text-blue-400 hover:bg-blue-50">+ เพิ่มวันจัดกิจกรรม</button>
+                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <button type="button" id="btn-toggle-range-panel" class="px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-sm font-semibold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 inline-flex items-center gap-1.5 transition">
+                      <i data-lucide="calendar-range" class="w-4 h-4"></i>
+                      <span>+ เพิ่มช่วงวันติดกัน</span>
+                    </button>
+                    <button type="button" id="btn-add-schedule-row" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition">+ เพิ่มวันเดียว</button>
+                  </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-slate-600 dark:text-slate-300 pt-1">
-                  <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-rose-100 border border-rose-400 inline-block shrink-0"></span> สีแดง = คิวเต็มทั้งวัน (ล็อกไม่ให้เลือก)</span>
-                  <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-100 border border-amber-400 inline-block shrink-0"></span> สีส้ม = ไม่ว่างบางช่วงเวลา (เลือกช่วงเช้า/บ่ายที่ว่างได้)</span>
+
+                <!-- แผงสร้างรายการหลายวันติดกัน -->
+                <div id="schedule-range-panel" class="hidden p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/70 space-y-3.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-sm font-bold text-blue-800 dark:text-blue-300">สร้างกำหนดการหลายวันติดกัน (สูงสุด 30 วัน/ครั้ง)</div>
+                    <span class="text-xs text-slate-500 dark:text-slate-400">รวมเสาร์–อาทิตย์ • ข้ามเฉพาะวันหยุดหรือวันคิวเต็มอัตโนมัติ</span>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                      <label for="range-start-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">ตั้งแต่วันที่ *</label>
+                      <input id="range-start-date" type="text" autocomplete="off" placeholder="วว/ดด/ปปปป" class="cra-input cra-date-picker !py-2 !text-sm" />
+                    </div>
+                    <div>
+                      <label for="range-end-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">ถึงวันที่ *</label>
+                      <input id="range-end-date" type="text" autocomplete="off" placeholder="วว/ดด/ปปปป" class="cra-input cra-date-picker !py-2 !text-sm" />
+                    </div>
+                    <div>
+                      <label for="range-start-time" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาเริ่ม</label>
+                      <div class="relative">
+                        <input id="range-start-time" type="text" readonly value="09:00" class="cra-input cra-time-picker !py-2 !text-sm pr-9 cursor-pointer" />
+                        <i data-lucide="clock" class="w-4 h-4 text-slate-500 dark:text-slate-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                      </div>
+                    </div>
+                    <div>
+                      <label for="range-end-time" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">เวลาสิ้นสุด</label>
+                      <div class="relative">
+                        <input id="range-end-time" type="text" readonly value="12:00" class="cra-input cra-time-picker !py-2 !text-sm pr-9 cursor-pointer" />
+                        <i data-lucide="clock" class="w-4 h-4 text-slate-500 dark:text-slate-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <label for="range-location" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">สถานที่จัดกิจกรรม (ใช้กับทุกวันในชุดนี้)</label>
+                    <input id="range-location" type="text" placeholder="เช่น หอประชุมใหญ่ อาคารสำนักงานราชวิทยาลัยจุฬาภรณ์" class="cra-input !py-2 !text-sm" />
+                  </div>
+                  <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <button type="button" id="btn-cancel-schedule-range" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-semibold">ยกเลิก</button>
+                    <button type="button" id="btn-apply-schedule-range" class="btn-cra-primary px-4 py-2 text-xs sm:text-sm">สร้างรายการตามช่วงวันที่</button>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div class="flex flex-wrap items-center gap-3 sm:gap-4 text-xs text-slate-600 dark:text-slate-300">
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-rose-100 border border-rose-400 inline-block shrink-0"></span> สีแดง = วันหยุดทั้งวัน / คิวเต็มทั้งวัน</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="w-3.5 h-3.5 rounded bg-amber-100 border border-amber-400 inline-block shrink-0"></span> สีส้ม = ปิดรับงาน / ไม่ว่างบางช่วงเวลา</span>
+                  </div>
+                  <button type="button" id="btn-clear-schedules" class="hidden text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline">ล้างรายการทั้งหมด</button>
                 </div>
                 <div id="event-schedules-list" class="space-y-3"></div>
                 <div id="schedule-conflict-alert" class="hidden p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-sm text-rose-800 dark:text-rose-200 space-y-1"></div>
@@ -1096,7 +1146,7 @@
               <i data-lucide="calendar-off" class="w-5 h-5 text-rose-600 dark:text-rose-400"></i>
               <span>จัดการวันหยุดราชการและวันปิดรับงานเฉพาะกิจ</span>
             </h2>
-            <p class="text-sm text-slate-600 dark:text-slate-300">วันที่บันทึกไว้ในหน้านี้จะถูกล็อกเป็นสีแดงบนปฏิทินคำขอทันที ผู้ขอรับบริการจะไม่สามารถเลือกจองวันดังกล่าวได้</p>
+            <p class="text-sm text-slate-600 dark:text-slate-300">ปิดทั้งวันจะล็อกเป็นสีแดงบนปฏิทิน และหากปิดครึ่งวัน/ระบุช่วงเวลา ปฏิทินจะขึ้นสีส้มให้ผู้ขอจองช่วงเวลาที่เหลือได้</p>
           </div>
           <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto">
             <select id="holiday-import-year" class="cra-input w-full sm:w-auto !py-2 !text-sm">
@@ -1114,13 +1164,22 @@
         <form id="add-holiday-form" class="bento-card p-4 sm:p-5 space-y-4">
           <div class="text-base font-bold text-slate-900 dark:text-white">เพิ่มวันหยุด / วันปิดรับงานเฉพาะกิจ</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-3.5 items-end">
-            <div class="xl:col-span-3">
+            <div class="xl:col-span-2">
               <label for="holiday-start-date" class="block text-sm font-semibold mb-1.5">วันที่เริ่ม *</label>
               <input id="holiday-start-date" type="text" autocomplete="off" placeholder="วว/ดด/ปปปป" class="cra-input cra-date-picker" required />
             </div>
-            <div class="xl:col-span-3">
+            <div class="xl:col-span-2">
               <label for="holiday-end-date" class="block text-sm font-semibold mb-1.5">วันที่สิ้นสุด <span class="text-slate-400 font-normal">(ถ้าหลายวัน)</span></label>
-              <input id="holiday-end-date" type="text" autocomplete="off" placeholder="เว้นว่างหากปิดวันเดียว" class="cra-input cra-date-picker" />
+              <input id="holiday-end-date" type="text" autocomplete="off" placeholder="เว้นว่างหากวันเดียว" class="cra-input cra-date-picker" />
+            </div>
+            <div class="xl:col-span-3">
+              <label for="holiday-time-mode" class="block text-sm font-semibold mb-1.5">ช่วงเวลาที่ปิด</label>
+              <select id="holiday-time-mode" class="cra-input">
+                <option value="full">ทั้งวัน (00:00 – 23:59 น.)</option>
+                <option value="morning">ครึ่งเช้า (08:00 – 12:00 น.)</option>
+                <option value="afternoon">ครึ่งบ่าย (13:00 – 16:00 น.)</option>
+                <option value="custom">ระบุช่วงเวลาเอง</option>
+              </select>
             </div>
             <div class="xl:col-span-2">
               <label for="holiday-category" class="block text-sm font-semibold mb-1.5">ประเภท</label>
@@ -1129,11 +1188,33 @@
                 <option value="วันหยุดราชการ">วันหยุดราชการ</option>
               </select>
             </div>
-            <div class="sm:col-span-2 xl:col-span-4">
+            <div class="sm:col-span-2 xl:col-span-3">
               <label for="holiday-title" class="block text-sm font-semibold mb-1.5">ชื่อวันหยุด / เหตุผล *</label>
-              <input id="holiday-title" type="text" placeholder="เช่น ประชุมสัมมนาหน่วยงาน, ออกกองใหญ่ทั้งทีม" class="cra-input" required />
+              <input id="holiday-title" type="text" placeholder="เช่น ประชุมทีม, ออกกองใหญ่ทั้งทีม" class="cra-input" required />
             </div>
           </div>
+
+          <!-- ช่องเลือกเวลาเอง (แสดงเมื่อเลือก "ระบุช่วงเวลาเอง") -->
+          <div id="holiday-custom-time-wrap" class="hidden p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/70 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <div>
+              <label for="holiday-start-time" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">ปิดรับงานตั้งแต่เวลา *</label>
+              <div class="relative">
+                <input id="holiday-start-time" type="text" readonly value="08:30" class="cra-input cra-time-picker !py-2 !text-sm pr-9 cursor-pointer" />
+                <i data-lucide="clock" class="w-4 h-4 text-slate-500 dark:text-slate-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              </div>
+            </div>
+            <div>
+              <label for="holiday-end-time" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">ถึงเวลา *</label>
+              <div class="relative">
+                <input id="holiday-end-time" type="text" readonly value="12:00" class="cra-input cra-time-picker !py-2 !text-sm pr-9 cursor-pointer" />
+                <i data-lucide="clock" class="w-4 h-4 text-slate-500 dark:text-slate-300 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              </div>
+            </div>
+            <div class="sm:col-span-2 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+              ระบบจะล็อกเฉพาะช่วงเวลาที่ระบุ ผู้ขอรับบริการยังสามารถจองช่วงเวลาอื่นที่เหลือในวันเดียวกันได้
+            </div>
+          </div>
+
           <div class="flex justify-end">
             <button type="submit" id="btn-save-holiday" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold inline-flex items-center gap-1.5 transition">
               <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -1146,7 +1227,7 @@
         <div class="bento-card overflow-hidden">
           <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="font-bold text-base text-slate-900 dark:text-white">
-              รายการวันหยุด / วันปิดรับงานที่ล็อกไว้ (<span id="holidays-count-text">0</span> วัน)
+              รายการวันหยุด / วันปิดรับงานที่ล็อกไว้ (<span id="holidays-count-text">0</span> รายการ)
             </div>
             <select id="filter-holiday-year" class="cra-input w-full sm:w-auto !py-2 !text-sm">
               <option value="ALL">ทุกปี พ.ศ.</option>
@@ -1157,6 +1238,7 @@
               <thead class="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 text-slate-500">
                 <tr>
                   <th class="py-3.5 px-4">วันที่</th>
+                  <th class="py-3.5 px-4">ช่วงเวลา</th>
                   <th class="py-3.5 px-4">ชื่อวันหยุด / เหตุผล</th>
                   <th class="py-3.5 px-4">ประเภท</th>
                   <th class="py-3.5 px-4">บันทึกโดย</th>
@@ -1649,7 +1731,7 @@
   <!-- Scripts -->
   <script src="js/config.js?v=2591"></script>
   <script src="js/api.js?v=2591"></script>
-  <script src="js/admin.js?v=2623"></script>
-  <script src="js/app.js?v=2623"></script>
+  <script src="js/admin.js?v=2624"></script>
+  <script src="js/app.js?v=2624"></script>
 </body>
 </html>
