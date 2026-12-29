@@ -3488,7 +3488,7 @@
     const subEl = document.getElementById('sys-survey-modal-subtitle');
     const submitTextEl = document.getElementById('btn-submit-sys-survey-text');
 
-    if (titleEl) titleEl.textContent = isFollowup ? 'แจ้งปัญหา / เสนอแนะการใช้งานระบบเพิ่มเติม' : 'แบบประเมินการใช้งานระบบ CRA EdTech';
+    if (titleEl) titleEl.textContent = isFollowup ? 'แจ้งปัญหา / เสนอแนะการใช้งานระบบเพิ่มเติม' : 'แบบประเมินการใช้งานระบบ CRA EdTech Hub';
     if (subEl) subEl.textContent = isFollowup ? 'ส่งรายงานปัญหาหรือข้อเสนอแนะเพิ่มเติมได้ตลอดเวลา (ไม่นับคะแนนสถิติซ้ำ)' : 'ใช้เวลาประมาณ 1 นาที • ความคิดเห็นของท่านมีส่วนสำคัญในการพัฒนาระบบ';
     if (submitTextEl) submitTextEl.textContent = isFollowup ? 'ส่งข้อเสนอแนะเพิ่มเติม' : 'ส่งแบบประเมินระบบ';
 
